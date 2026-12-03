@@ -1274,6 +1274,7 @@
     "aFolderNamedAlreadyExistsHere": "A folder named “{value1}” already exists here.",
     "moveOrDeleteItsSubfoldersFirst": "Move or delete its subfolders first.",
     "couldNotDeleteFolder": "Could not delete folder ({value1}).",
+    "archivedPlural": "Archived | Archived {count} messages",
     "markedAsJunkPlural": "Marked as junk | Marked {count} messages as junk",
     "movedToInboxPlural": "Moved {count} message to Inbox | Moved {count} messages to Inbox",
     "sendingCanceledTheMessageIsBackInDraftsPlural": "Sending canceled. The message is back in Drafts. | Sending canceled for {count} messages. They are back in Drafts.",
