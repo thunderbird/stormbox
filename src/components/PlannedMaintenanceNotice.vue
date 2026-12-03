@@ -4,6 +4,8 @@ import { X } from '@lucide/vue';
 import { NoticeBar, NoticeBarTypes } from '@thunderbirdops/services-ui';
 import { THUNDERMAIL_STATUS_URL, useMaintenanceWindow } from '../composables/useMaintenanceWindow';
 import AppIconButton from './AppIconButton.vue';
+import LocalizedText from './LocalizedText.vue';
+import { t } from '../i18n/messages';
 
 const emit = defineEmits<{ dismiss: [] }>();
 const phase = useMaintenanceWindow({ durationMs: 10 * 60 * 1_000 });
@@ -18,11 +20,11 @@ function dismiss() {
 <template>
   <div v-if="(phase === 'upcoming' || phase === 'ongoing') && !dismissed">
     <NoticeBar class="maintenance-notice" :type="NoticeBarTypes.Warning">
-      Planned maintenance between 01:00 UTC / 5 PM PST and 05:00 UTC / 9 PM PST, see
-      <a :href="THUNDERMAIL_STATUS_URL" target="_blank" rel="noopener noreferrer">status page</a>
-      for updates.
+      <LocalizedText keypath="maintenanceNotice.planned">
+        <template #statusPage><a :href="THUNDERMAIL_STATUS_URL" target="_blank" rel="noopener noreferrer">{{ t('maintenanceNotice.statusPage') }}</a></template>
+      </LocalizedText>
       <template #cta>
-        <AppIconButton aria-label="Dismiss maintenance notice" title="Dismiss maintenance notice" @click="dismiss">
+        <AppIconButton :aria-label="t('maintenanceNotice.dismiss')" :title="t('maintenanceNotice.dismiss')" @click="dismiss">
           <X :size="18" aria-hidden="true" />
         </AppIconButton>
       </template>

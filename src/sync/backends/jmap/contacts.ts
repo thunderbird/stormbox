@@ -1,3 +1,4 @@
+import { t } from '../../../i18n/messages';
 /**
  * JMAP-Contacts sync (read-only for MVP).
  *
@@ -239,7 +240,7 @@ export async function inventoryAddressBook({
   if (!addressBookRemoteId) {
     throw addressBookInventoryError(
       ADDRESSBOOK_ERROR.MISSING,
-      'Address book is not available',
+      t('contacts.addressBookIsNotAvailable'),
     );
   }
   if (localId == null) {
@@ -1040,7 +1041,7 @@ export async function createTrustedContactCards({
   }
   const unique = [...byEmail.values()];
   if (unique.length === 0) {
-    return { ok: false, error: { type: 'invalidArguments', message: 'no sender email' } };
+    return { ok: false, error: { type: 'invalidArguments', message: t('contacts.noSenderEmail') } };
   }
 
   const recoveredIds = new Set<string>();
@@ -1155,7 +1156,7 @@ export async function createContactCard({
 }): Promise<ContactWriteResult> {
   const durableUid = uid == null ? createContactUid() : uid;
   if (!isContactUid(durableUid)) {
-    return { ok: false, error: { type: 'invalidArguments', message: 'invalid contact uid' } };
+    return { ok: false, error: { type: 'invalidArguments', message: t('contacts.invalidContactUid') } };
   }
   const fields = withContactDetailKeys(
     contact ?? legacyCreateContactFields(name, emails),
@@ -1208,7 +1209,7 @@ export async function createContactCard({
       ok: false,
       error: {
         type: 'duplicateContacts',
-        message: 'The supplied addresses belong to more than one existing contact.',
+        message: t('contacts.theSuppliedAddressesBelongToMoreThanOneExisting'),
       },
     };
   }
@@ -1290,12 +1291,12 @@ export async function updateContactCard({
 }): Promise<ContactWriteResult> {
   const id = String(remoteId ?? '').trim();
   if (!id) {
-    return { ok: false, error: { type: 'invalidArguments', message: 'no remote id' } };
+    return { ok: false, error: { type: 'invalidArguments', message: t('contacts.noRemoteId') } };
   }
   if (contact && contactFieldsAreEmpty(contact)) {
     return {
       ok: false,
-      error: { type: 'invalidArguments', message: 'contact card is empty' },
+      error: { type: 'invalidArguments', message: t('contacts.contactCardIsEmpty') },
     };
   }
   const fresh = await fetchContactCard({ transport, account, id, useWebSocket });
@@ -1368,37 +1369,37 @@ function contactFieldsFromCard(card: any): ContactMutationFields {
 function contactValidationError(issue: ContactFieldValidationIssue): string {
   switch (issue) {
     case 'duplicate-map-key':
-      return 'duplicate contact detail map key';
+      return t('contacts.duplicateContactDetailMapKey');
     case 'empty-contact':
-      return 'contact card is empty';
+      return t('contacts.contactCardIsEmpty');
     case 'empty-email':
-      return 'email address is empty';
+      return t('contacts.emailAddressIsEmpty');
     case 'empty-organization':
-      return 'organization is empty';
+      return t('contacts.organizationIsEmpty');
     case 'empty-phone':
-      return 'phone number is empty';
+      return t('contacts.phoneNumberIsEmpty');
     case 'empty-website':
-      return 'website is empty';
+      return t('contacts.websiteIsEmpty');
     case 'invalid-anniversary':
-      return 'invalid anniversary';
+      return t('contacts.invalidAnniversary');
     case 'invalid-collection':
-      return 'invalid contact detail collection';
+      return t('contacts.invalidContactDetailCollection');
     case 'invalid-email':
-      return 'invalid email address';
+      return t('contacts.invalidEmailAddress');
     case 'invalid-fields':
-      return 'invalid contact fields';
+      return t('contacts.invalidContactFields');
     case 'invalid-map-key':
-      return 'invalid contact detail map key';
+      return t('contacts.invalidContactDetailMapKey');
     case 'invalid-note':
-      return 'invalid note';
+      return t('contacts.invalidNote');
     case 'invalid-organization-reference':
-      return 'invalid title organization reference';
+      return t('contacts.invalidTitleOrganizationReference');
     case 'invalid-photo':
-      return 'invalid contact photo';
+      return t('contacts.invalidContactPhoto');
     case 'invalid-title':
-      return 'invalid title';
+      return t('contacts.invalidTitle');
     case 'invalid-website':
-      return 'website must be an absolute HTTP or HTTPS URL';
+      return t('contacts.websiteMustBeAnAbsoluteHTTPOrHTTPSURL');
     default: {
       const exhaustive: never = issue;
       return exhaustive;
@@ -1474,8 +1475,8 @@ async function findContactCardIdByUid({
     error: {
       type: 'uidProbeInconclusive',
       message: exact.length > 1
-        ? 'more than one card has the requested uid'
-        : 'the server ignored the uid filter',
+        ? t('contacts.moreThanOneCardHasTheRequestedUid')
+        : t('contacts.theServerIgnoredTheUidFilter'),
     },
   };
 }
@@ -1749,14 +1750,14 @@ function applySparsePhotoPatch(
   if (baseline && desired && samePhoto(baseline, desired)) return null;
   if (!baseline && !desired) return null;
   if (currentValue != null && !isPlainObject(currentValue)) {
-    return { type: 'invalidProperties', message: 'media is not a keyed map' };
+    return { type: 'invalidProperties', message: t('contacts.mediaIsNotAKeyedMap') };
   }
   const current = isPlainObject(currentValue) ? currentValue : {};
   if (!baseline && desired) {
     if (hasOwn(current, desired.mapKey)) {
       return rawMatchesPhoto(current[desired.mapKey], desired)
         ? null
-        : { type: 'stateMismatch', message: 'media map key is already in use' };
+        : { type: 'stateMismatch', message: t('contacts.mediaMapKeyIsAlreadyInUse') };
     }
     if (currentValue == null) {
       patch.media = { [desired.mapKey]: buildPhoto(desired) };
@@ -1770,12 +1771,12 @@ function applySparsePhotoPatch(
   if (currentPhoto == null) {
     return desired == null
       ? null
-      : { type: 'stateMismatch', message: 'contact photo changed on the server' };
+      : { type: 'stateMismatch', message: t('contacts.contactPhotoChangedOnTheServer') };
   }
   if (!rawMatchesPhoto(currentPhoto, baseline)) {
     return desired && rawMatchesPhoto(currentPhoto, desired)
       ? null
-      : { type: 'stateMismatch', message: 'contact photo changed on the server' };
+      : { type: 'stateMismatch', message: t('contacts.contactPhotoChangedOnTheServer') };
   }
   if (!desired) {
     patch[`media/${jmapPatchSegment(baseline.mapKey)}`] = null;
@@ -1783,7 +1784,7 @@ function applySparsePhotoPatch(
   }
   if (desired.mapKey !== baseline.mapKey) {
     if (hasOwn(current, desired.mapKey)) {
-      return { type: 'stateMismatch', message: 'media map key is already in use' };
+      return { type: 'stateMismatch', message: t('contacts.mediaMapKeyIsAlreadyInUse') };
     }
     patch[`media/${jmapPatchSegment(baseline.mapKey)}`] = null;
     patch[`media/${jmapPatchSegment(desired.mapKey)}`] = buildPhoto(desired);
@@ -1821,7 +1822,7 @@ function applySparseMapPatch<T extends KeyedContactDetail>(
   if (parentPresent && !isPlainObject(config.currentValue)) {
     return {
       type: 'invalidProperties',
-      message: `${config.property} is not a keyed map`,
+      message: t('contacts.isNotAKeyedMap', { value1: config.property }),
     };
   }
   const current = isPlainObject(config.currentValue) ? config.currentValue : {};
@@ -1835,7 +1836,7 @@ function applySparseMapPatch<T extends KeyedContactDetail>(
   if (!resolvedBaseline.ok) {
     return {
       type: 'contactNeedsSync',
-      message: `${config.property} legacy keys could not be resolved uniquely`,
+      message: t('contacts.legacyKeysCouldNotBeResolvedUniquely', { value1: config.property }),
       terminal: true,
     };
   }
@@ -1848,7 +1849,7 @@ function applySparseMapPatch<T extends KeyedContactDetail>(
   if (!resolvedDesired.ok) {
     return {
       type: 'contactNeedsSync',
-      message: `${config.property} legacy edit could not be resolved uniquely`,
+      message: t('contacts.legacyEditCouldNotBeResolvedUniquely', { value1: config.property }),
       terminal: true,
     };
   }
@@ -1885,7 +1886,7 @@ function applySparseMapPatch<T extends KeyedContactDetail>(
       if (!config.matches(current[key], after)) {
         return {
           type: 'stateMismatch',
-          message: `${config.property} map key is already in use`,
+          message: t('contacts.mapKeyIsAlreadyInUse', { value1: config.property }),
         };
       }
       continue;

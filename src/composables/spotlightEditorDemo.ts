@@ -17,8 +17,6 @@ export const TOUR_EDITOR_TARGETS = {
   image: `${EDITOR_SELECTOR} img`,
 } as const;
 
-export const TOUR_BODY_TEXT = 'Details are on the Thunderbird site.';
-export const TOUR_LINK_TEXT = 'Thunderbird site';
 export const TOUR_LINK_URL = 'https://www.thunderbird.net/';
 
 const TOUR_IMAGE_WIDTH = 280;
