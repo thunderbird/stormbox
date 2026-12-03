@@ -212,21 +212,24 @@ describe('scheduled send (shared SEND operation)', () => {
       capability: { maxDelayedSend: MAX_DELAYED_SEND },
       scheduledAt: TARGET_AT,
       errorType: 'scheduleCapabilityUnavailable',
+      descriptionKey: 'scheduleCapability.thisAccountDoesNotAdvertiseFUTURERELEASEWithAValid',
     },
     {
       name: 'target already passed',
       capability: { maxDelayedSend: MAX_DELAYED_SEND, submissionExtensions: { FUTURERELEASE: [] } },
       scheduledAt: new Date(Date.now() - 60_000).toISOString(),
       errorType: 'scheduleExpired',
+      descriptionKey: 'scheduleTime.theScheduledTimePassedBeforeTheMessageCouldBe',
     },
     {
       name: 'target beyond maxDelayedSend',
       capability: { maxDelayedSend: 60, submissionExtensions: { FUTURERELEASE: [] } },
       scheduledAt: TARGET_AT,
       errorType: 'scheduleTooFar',
+      descriptionKey: 'scheduleTime.theServerAcceptsDelayedSendsUpToSeconds',
     },
   ])('rejects terminally and destroys the phase-1 Email: $name', async ({
-    capability, scheduledAt, errorType,
+    capability, scheduledAt, errorType, descriptionKey,
   }) => {
     const { transport, calls } = scheduledSendTransport(sessionWithSubmission(capability));
     const row = scheduledSendRow();
@@ -240,6 +243,7 @@ describe('scheduled send (shared SEND operation)', () => {
     expect(result.ok).toBe(false);
     expect(result.error.type).toBe(errorType);
     expect(result.error.terminal).toBe(true);
+    expect(result.error.descriptionKey).toBe(descriptionKey);
     // Definitive rejection before submission: no submission created, and
     // the created Email was destroyed so no orphan lingers in Scheduled.
     expect(calls.submissionSet).toHaveLength(0);

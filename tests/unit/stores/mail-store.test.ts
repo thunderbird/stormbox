@@ -1705,7 +1705,7 @@ describe('tag views (MK-3.4)', () => {
   });
 
   describe.each([
-    { action: 'junkMessages', destination: 5 },
+    { action: 'junkMessages', destination: 7 },
     { action: 'destroyMessages', destination: 6 },
   ])('after $action', async ({ action, destination }) => {
     it('advances a checkbox-only tag selection', async () => {
@@ -1724,6 +1724,7 @@ describe('tag views (MK-3.4)', () => {
 
       await mailStore[action]([4], { sourceFolderId: tagId });
 
+      expect(mailStore.rowsForFolder(tagId).map((row) => row?.id)).toEqual([1]);
       expect(mailStore.selectedMessageId).toBe(1);
       expect(mailStore.openMessageFolderId).toBe(tagId);
       expect(mailStore.focusedMessageId).toBe(1);
@@ -1745,7 +1746,7 @@ describe('tag views (MK-3.4)', () => {
         repo.runMutation = async () => {
           const moved = repo._views.get(2).rows;
           repo.setView(2, { rows: [], total: 0 });
-          repo.setView(6, { rows: moved, total: 1 });
+          repo.setView(destination, { rows: moved, total: 1 });
           return { attempted: 1, failed: 0, result: { succeededIds: [4] } };
         };
 
@@ -1834,7 +1835,7 @@ describe('tag views (MK-3.4)', () => {
 
     await mailStore.destroyMessages([1], { sourceFolderId: tagId, permanent: true });
 
-    expect(mailStore.error).toContain('Open the message');
+    expect(mailStore.error).toBe("Open the message's folder to delete it.");
     expect(insert).not.toHaveBeenCalled();
   });
 

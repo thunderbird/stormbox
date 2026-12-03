@@ -1,3 +1,4 @@
+import { t, LocalizedError } from '../../../../../i18n/messages';
 import { MUTATION_TYPE, SEND_PHASE } from '../../../../../constants/states';
 import { DB_RPC, type SendMutationProgress } from '../../../../../db/protocol';
 import { wlog } from '../../../../../db/worker-log';
@@ -200,7 +201,7 @@ async function runSend({
         type: 'outcomeUnknown',
         terminal: true,
         reason: 'unrecognizedPhase',
-        description: 'This send recorded a phase this build cannot interpret.',
+        description: t('send.thisSendRecordedAPhaseThisBuildCannotInterpret'), descriptionKey: 'send.thisSendRecordedAPhaseThisBuildCannotInterpret', descriptionParams: {},
       },
     };
   }
@@ -213,7 +214,7 @@ async function runSend({
         type: 'outcomeUnknown',
         terminal: true,
         reason: 'alreadyParked',
-        description: 'A previous attempt left the outcome of this send unknown.',
+        description: t('send.aPreviousAttemptLeftTheOutcomeOfThisSend'), descriptionKey: 'send.aPreviousAttemptLeftTheOutcomeOfThisSend', descriptionParams: {},
       },
     };
   }
@@ -227,7 +228,7 @@ async function runSend({
         type: 'outcomeUnknown',
         terminal: true,
         reason: 'unreadableCheckpoint',
-        description: 'This send recorded progress but its checkpoint is unreadable.',
+        description: t('send.thisSendRecordedProgressButItsCheckpointIsUnreadable'), descriptionKey: 'send.thisSendRecordedProgressButItsCheckpointIsUnreadable', descriptionParams: {},
       },
     };
   }
@@ -359,7 +360,7 @@ async function runSend({
           type: 'outcomeUnknown',
           terminal: true,
           reason: 'noEvidence',
-          description: 'Interrupted while submitting, and the server shows no evidence either way.',
+          description: t('send.interruptedWhileSubmittingAndTheServerShowsNoEvidence'), descriptionKey: 'send.interruptedWhileSubmittingAndTheServerShowsNoEvidence', descriptionParams: {},
         },
       };
     }
@@ -383,6 +384,10 @@ async function runSend({
         type: err?.type ?? 'scheduledMailboxUnavailable',
         message: err?.message ?? String(err),
         ...(terminal ? { terminal: true as const, description: err?.message } : {}),
+        ...(err instanceof LocalizedError ? {
+          descriptionKey: err.messageKey,
+          descriptionParams: err.messageParams,
+        } : {}),
       }, !terminal);
     }
   }
@@ -411,8 +416,9 @@ async function runSend({
         error: {
           type: 'createProbeFailed',
           terminal: true,
-          description: 'Could not check whether an earlier attempt already '
-            + 'created this message.',
+          description: t('send.couldNotCheckWhetherAnEarlierAttemptAlreadyCombined'),
+          descriptionKey: 'send.couldNotCheckWhetherAnEarlierAttemptAlreadyCombined',
+          descriptionParams: {},
           detail: { reason: probe.reason, ...probe.detail },
         },
       };
@@ -569,6 +575,10 @@ async function runSend({
             type: err?.type ?? 'scheduleRejected',
             terminal: true as const,
             description: err?.description ?? err?.message ?? String(err),
+            ...(err instanceof LocalizedError ? {
+              descriptionKey: err.messageKey,
+              descriptionParams: err.messageParams,
+            } : {}),
           };
           await rewindDefinitiveSubmissionRejection({
             transport,
@@ -871,7 +881,7 @@ async function resumeCacheReconciliation({
         type: 'outcomeUnknown',
         terminal: true,
         reason: 'incompleteCheckpoint',
-        description: 'This send was submitted but its record of what was sent is incomplete.',
+        description: t('send.thisSendWasSubmittedButItsRecordOfWhat'), descriptionKey: 'send.thisSendWasSubmittedButItsRecordOfWhat', descriptionParams: {},
       },
     };
   }

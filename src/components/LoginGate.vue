@@ -1,19 +1,23 @@
 <script setup lang="ts">
+import { t } from '../i18n/messages';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useOnline } from '@vueuse/core';
 import { Loader2 } from '@lucide/vue';
-import { NoticeWarningIcon } from '@thunderbirdops/services-ui';
+import { NoticeBar, NoticeBarTypes, NoticeWarningIcon } from '@thunderbirdops/services-ui';
 import AppButton from './AppButton.vue';
 
+import { THUNDERMAIL_STATUS_URL, useMaintenanceWindow } from '../composables/useMaintenanceWindow';
 import { useAuthStore } from '../stores/auth-store';
 import { AUTH_STATE } from '../constants/states';
 import { hasAutoLoginFlag, withoutAutoLoginFlag } from '../utils/staff-redirect';
 import ThundermailLogo from './ThundermailLogo.vue';
+import LocalizedText from './LocalizedText.vue';
 
 const authStore = useAuthStore();
 const username = ref('');
 const password = ref('');
 const isOnline = useOnline();
+const maintenancePhase = useMaintenanceWindow({ paddingMs: 60 * 60 * 1_000 });
 
 if (typeof window !== 'undefined' && hasAutoLoginFlag(window.location.search)) {
   window.history.replaceState(window.history.state, '', withoutAutoLoginFlag(window.location.href));
@@ -24,13 +28,16 @@ const isBusy = computed(() =>
   || authStore.status === AUTH_STATE.CONNECTING,
 );
 const isFailed = computed(() => authStore.status === AUTH_STATE.FAILED);
+const showMaintenanceNotice = computed(() =>
+  maintenancePhase.value === 'ongoing' && isFailed.value && authStore.authServerUnavailable && isOnline.value,
+);
 const statusLabel = computed(() => {
-  if (!isOnline.value && !isFailed.value) return 'You are offline. Waiting for a connection…';
+  if (!isOnline.value && !isFailed.value) return t('loginGate.youAreOfflineWaitingForAConnection');
   switch (authStore.status) {
-    case AUTH_STATE.OIDC_LOADING: return 'Initialising…';
-    case AUTH_STATE.CONNECTING: return 'Connecting…';
-    case AUTH_STATE.FAILED: return 'Could not connect.';
-    default: return 'Connecting to your account…';
+    case AUTH_STATE.OIDC_LOADING: return t('loginGate.initialising');
+    case AUTH_STATE.CONNECTING: return t('loginGate.connecting');
+    case AUTH_STATE.FAILED: return t('loginGate.couldNotConnect');
+    default: return t('loginGate.connectingToYourAccount');
   }
 });
 
@@ -52,17 +59,17 @@ onBeforeUnmount(() => window.removeEventListener('pageshow', onPageShow));
     <div v-if="authStore.appPasswordMode && !authStore.databaseUnavailable" class="login-stack">
       <p class="login-warning" role="note">
         <NoticeWarningIcon class="login-warning__icon" aria-hidden="true" />
-        <span>Webmail is in early alpha and subject to frequent changes and instability</span>
+        <span>{{ t('loginGate.webmailIsInEarlyAlphaAndSubjectToFrequent') }}</span>
       </p>
 
       <div class="login-card">
         <ThundermailLogo :size="56" class="login-card__logo" />
         <h1 class="login-card__title">Thundermail</h1>
-        <p class="login-card__subtitle">Sign in with your app password.</p>
+        <p class="login-card__subtitle">{{ t('loginGate.signInWithYourAppPassword') }}</p>
 
         <form class="login-card__password" @submit="submitPassword">
           <label>
-            <span>Username</span>
+            <span>{{ t('loginGate.username') }}</span>
             <input
               v-model="username"
               type="text"
@@ -72,7 +79,7 @@ onBeforeUnmount(() => window.removeEventListener('pageshow', onPageShow));
             />
           </label>
           <label>
-            <span>App password</span>
+            <span>{{ t('loginGate.appPassword') }}</span>
             <input
               v-model="password"
               type="password"
@@ -82,7 +89,7 @@ onBeforeUnmount(() => window.removeEventListener('pageshow', onPageShow));
             />
           </label>
           <AppButton form-action="submit" :disabled="isBusy">
-            Sign in
+            {{ t('loginGate.signIn') }}
           </AppButton>
         </form>
         <div v-if="isBusy || isFailed" class="login-card__busy" role="status" aria-live="polite">
@@ -92,14 +99,21 @@ onBeforeUnmount(() => window.removeEventListener('pageshow', onPageShow));
         <p v-if="authStore.error" class="login-card__error" role="alert">{{ authStore.error }}</p>
       </div>
     </div>
-    <div v-else class="login-progress">
-      <div class="login-card__busy" role="status" aria-live="polite">
-        <Loader2 v-if="!isFailed" :size="32" :stroke-width="2" class="login-card__spinner" aria-hidden="true" />
-        <p class="login-card__status">{{ statusLabel }}</p>
-      </div>
-      <p v-if="authStore.error" class="login-card__error" role="alert">{{ authStore.error }}</p>
+    <div v-else class="login-progress" :class="{ 'login-progress--maintenance': showMaintenanceNotice }">
+      <NoticeBar v-if="showMaintenanceNotice" :type="NoticeBarTypes.Critical" role="alert">
+        <LocalizedText keypath="maintenanceNotice.ongoing">
+          <template #statusPage><a :href="THUNDERMAIL_STATUS_URL" target="_blank" rel="noopener noreferrer">{{ t('maintenanceNotice.statusPage') }}</a></template>
+        </LocalizedText>
+      </NoticeBar>
+      <template v-else>
+        <div class="login-card__busy" role="status" aria-live="polite">
+          <Loader2 v-if="!isFailed" :size="32" :stroke-width="2" class="login-card__spinner" aria-hidden="true" />
+          <p class="login-card__status">{{ statusLabel }}</p>
+        </div>
+        <p v-if="authStore.error" class="login-card__error" role="alert">{{ authStore.error }}</p>
+      </template>
       <AppButton v-if="isFailed" class="login-card__retry" @click="authStore.retryOidc">
-        Try again
+        {{ t('loginGate.tryAgain') }}
       </AppButton>
     </div>
   </div>
@@ -130,6 +144,10 @@ onBeforeUnmount(() => window.removeEventListener('pageshow', onPageShow));
   align-items: center;
   gap: 12px;
   max-width: 360px;
+}
+
+.login-progress--maintenance {
+  max-width: 520px;
 }
 
 /* Our own warning banner; only the warning glyph comes from services-ui.

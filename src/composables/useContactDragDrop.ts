@@ -1,3 +1,4 @@
+import { t } from '../i18n/messages';
 import { createListDragDrop } from './useListDragDrop';
 import type { ListDragEvent } from './useListDragDrop';
 
@@ -6,7 +7,7 @@ export const CONTACT_DRAG_MIME = 'application/x-stormbox-contact-ids';
 const contactDragDrop = createListDragDrop<number, number>({
   dragImageClass: 'stormbox-contact-drag-image',
   effectAllowed: 'move',
-  itemLabel: 'contact',
+  dragLabel: (count) => t('useContactDragDrop.dragCount', { count }, count),
   mimeType: CONTACT_DRAG_MIME,
   normalizeId(value) {
     const id = Number(value);

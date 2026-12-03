@@ -1,3 +1,4 @@
+import { t } from '../../../i18n/messages';
 /**
  * Worker-side outbox runner. One instance per account, owned by the
  * JmapBackend. Replaces the "callers must remember to call drainOutbox"
@@ -266,7 +267,7 @@ export class OutboxRunner {
             type: 'outcomeUnknown',
             terminal: true,
             reason: 'interrupted',
-            description: 'Interrupted while sending; the outcome is unknown.',
+            description: t('outboxRunner.interruptedWhileSendingTheOutcomeIsUnknown'), descriptionKey: 'outboxRunner.interruptedWhileSendingTheOutcomeIsUnknown', descriptionParams: {},
           }),
           this._now(),
           this._accountId,

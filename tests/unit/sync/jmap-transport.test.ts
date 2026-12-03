@@ -916,6 +916,8 @@ describe('JmapTransport HTTP', () => {
       });
       const rejected = expect(pending).rejects.toMatchObject({
         type: 'httpIdleTimeout',
+        message: 'JMAP HTTP transfer download blob-stalled made no progress for 25ms',
+        messageKey: 'transport.transferIdleTimeout',
       });
 
       await vi.advanceTimersByTimeAsync(25);
@@ -1013,6 +1015,8 @@ describe('JmapTransport HTTP', () => {
       const rejected = expect(pending).rejects.toMatchObject({
         type: 'httpIdleTimeout',
         elapsedMs: 15_000,
+        message: 'JMAP HTTP transfer upload application/octet-stream made no progress for 15000ms',
+        messageKey: 'transport.transferIdleTimeout',
       });
 
       await vi.advanceTimersByTimeAsync(14_999);
