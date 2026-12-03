@@ -1776,5 +1776,11 @@
   },
   "useListDragDrop": {
     "itemCount": "{count} {item}"
+  },
+  "maintenanceNotice": {
+    "planned": "Planned maintenance between 01:00 UTC / 5 PM PST and 05:00 UTC / 9 PM PST, see {statusPage} for updates.",
+    "ongoing": "Our services are currently undergoing planned maintenance until 05:00 UTC / 9PM PST, see {statusPage} for updates.",
+    "statusPage": "status page",
+    "dismiss": "Dismiss maintenance notice"
   }
 }
