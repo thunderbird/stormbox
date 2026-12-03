@@ -131,6 +131,14 @@ outside that scope must not displace core read/send reliability.
 - Important selection and loading transitions shall have regression
   tests that assert DOM identity and expected focus behavior.
 
+### XI. Localizable User-Facing Text
+
+All app-written text users read or hear shall be localizable. This includes
+visible and accessible labels, announcements, errors shown to users, and
+generated copy such as reply headers. The localization catalog shall be the
+sole source of this text, and all messages shall follow the
+[Stormbox string requirements](../../docs/localization/README.md).
+
 ## Technology Commitments
 
 - Frontend: Vue 3 + Pinia, Vite, TypeScript.
@@ -178,7 +186,7 @@ architectural constraints. Feature specs, plans, and tasks must call
 out any conflict before implementation begins. Amendments require an
 update to this file with a brief reason.
 
-**Version**: 1.6.0 | **Ratified**: 2026-05-21 | **Last Amended**: 2026-08-30
+**Version**: 1.7.0 | **Ratified**: 2026-05-21 | **Last Amended**: 2026-12-03
 
 <!-- 1.2.0: Mutation Pipeline (IV) now requires every mail operation to
 support both single and batched messages, with the single action as the
@@ -196,4 +204,6 @@ instead of replacing the entire surface.
 1.6.0: Mutation Pipeline (IV) now permits ephemeral cancellable JMAP
 upload/download byte-transfer RPCs that create no durable mail object,
 while keeping every Email/set, draft replacement, send, and submission
-mutation on the outbox path. -->
+mutation on the outbox path.
+1.7.0: New principle XI requires catalog messages for all app-written
+user-facing text so it can be translated consistently. -->
