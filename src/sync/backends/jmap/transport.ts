@@ -545,11 +545,9 @@ export class JmapTransport {
           'jmap-transport',
           `${label} ${idle ? 'idle ' : ''}timeout after ${elapsedMs}ms`,
         );
-        const timeoutErr: any = new Error(
-          idle
-            ? `JMAP HTTP transfer ${label} made no progress for ${timeoutMs}ms`
-            : `JMAP HTTP request ${label} timed out after ${elapsedMs}ms`,
-        );
+        const timeoutErr: any = idle
+          ? new LocalizedError('transport.transferIdleTimeout', { transfer: label, milliseconds: timeoutMs })
+          : new Error(`JMAP HTTP request ${label} timed out after ${elapsedMs}ms`);
         timeoutErr.type = idle ? 'httpIdleTimeout' : 'httpRequestTimeout';
         timeoutErr.elapsedMs = elapsedMs;
         throw timeoutErr;
@@ -722,7 +720,7 @@ export class JmapTransport {
       const timeoutError = () => {
         const elapsedMs = Date.now() - started;
         wlog.warn('jmap-transport', `${label} idle timeout after ${elapsedMs}ms`);
-        const error: any = new LocalizedError('transport.uploadIdleTimeout', {
+        const error: any = new LocalizedError('transport.transferIdleTimeout', {
           transfer: label, milliseconds: this._httpUploadIdleTimeoutMs,
         });
         error.type = 'httpIdleTimeout';

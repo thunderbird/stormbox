@@ -1479,7 +1479,7 @@
     "uploadHttpErrorWithDetail": "JMAP upload failed: {status} {statusText}\n{detail}",
     "uploadStatusError": "JMAP upload failed: {statusText}",
     "uploadNetworkError": "JMAP upload failed: network error",
-    "uploadIdleTimeout": "JMAP HTTP transfer {transfer} made no progress for {milliseconds}ms",
+    "transferIdleTimeout": "JMAP HTTP transfer {transfer} made no progress for {milliseconds}ms",
     "sessionMissingUploadProperty": "JMAP session does not advertise an {property}"
   },
   "contactPhoto": {
