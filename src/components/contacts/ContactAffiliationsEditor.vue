@@ -284,7 +284,7 @@ function removeSelectedOrganization(): void {
       <strong>{{ t('contactAffiliationsEditor.otherPreservedTitles') }}</strong>
       <ul>
         <li v-for="title in unlinkedTitles" :key="title.formKey">
-          {{ t(title.kind === 'title' ? 'contactAffiliationsEditor.titleValue' : 'contactAffiliationsEditor.roleValue', { name: title.value }) }}
+          {{ title.kind === 'title' ? t('contactAffiliationsEditor.titleValue', { title: title.value }) : t('contactAffiliationsEditor.roleValue', { role: title.value }) }}
         </li>
       </ul>
     </div>

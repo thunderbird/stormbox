@@ -289,10 +289,10 @@ async function adopt(keyword: string) {
             <template #keyword>{{ definition.keyword }}</template>
           </LocalizedText>
         </code>
-        <template v-if="index < 9">
+        <kbd v-if="index < 9" class="tag-editor__digit">
           <span class="tag-editor__sr">{{ t('tagDefinitionsEditor.shortcutHint', { key: index + 1 }) }}</span>
-          <kbd class="tag-editor__digit" aria-hidden="true">{{ index + 1 }}</kbd>
-        </template>
+          <span aria-hidden="true">{{ index + 1 }}</span>
+        </kbd>
         <span v-else class="tag-editor__digit tag-editor__digit--none" aria-hidden="true" />
         <button
           type="button"

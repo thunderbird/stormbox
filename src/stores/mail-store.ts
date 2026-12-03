@@ -2434,7 +2434,10 @@ export const useMailStore = defineStore('mail', () => {
       } else if (trusted) {
         setNotice(senderCount === 1
           ? t('mailStore.whitelistedSender', { sender, count }, count)
-          : t('mailStore.whitelistedSenders', { senderCount, count }, count));
+          : t('mailStore.whitelistedSenders', {
+            senders: t('mailStore.whitelistedSenderCount', { count: senderCount }, senderCount),
+            count,
+          }, count));
       } else {
         // Messages moved, but the trust write did not apply — don't claim
         // the senders were whitelisted.
@@ -3120,27 +3123,56 @@ export const useMailStore = defineStore('mail', () => {
     total: number;
   }): string {
     const keys = {
-      delete: 'mailStore.deleteMessageFailed',
-      move: 'mailStore.moveMessageFailed',
-      copy: 'mailStore.copyMessageFailed',
-    };
-    const base = describeMutationFailure(result, detail, keys[action]);
-    if (succeeded <= 0) return base;
-    const trimmed = base.endsWith('.') ? base.slice(0, -1) : base;
-    return t('mailStore.ofSucceeded', { value1: trimmed, value2: succeeded, value3: total });
+      delete: {
+        failed: 'mailStore.deleteMessageFailed', withReason: 'mailStore.deleteMessageFailedWithReason',
+        partial: 'mailStore.deleteMessagePartiallySucceeded',
+        partialWithReason: 'mailStore.deleteMessagePartiallySucceededWithReason',
+      },
+      move: {
+        failed: 'mailStore.moveMessageFailed', withReason: 'mailStore.moveMessageFailedWithReason',
+        partial: 'mailStore.moveMessagePartiallySucceeded',
+        partialWithReason: 'mailStore.moveMessagePartiallySucceededWithReason',
+      },
+      copy: {
+        failed: 'mailStore.copyMessageFailed', withReason: 'mailStore.copyMessageFailedWithReason',
+        partial: 'mailStore.copyMessagePartiallySucceeded',
+        partialWithReason: 'mailStore.copyMessagePartiallySucceededWithReason',
+      },
+    }[action];
+    const reason = mutationFailureReason(result, detail);
+    if (succeeded > 0) {
+      return reason
+        ? t(keys.partialWithReason, { reason, succeeded, total })
+        : t(keys.partial, { succeeded, total });
+    }
+    return reason ? t(keys.withReason, { reason }) : t(keys.failed);
   }
 
-  function describeMutationFailure(
+  function mutationFailureReason(
     result: MutationOutcome | null | undefined,
     detail: { error_json?: string | null } | null | undefined,
-    key: string,
   ): string {
     let reason = '';
     if (detail?.error_json) {
       try { reason = JSON.parse(detail.error_json)?.type ?? 'error'; } catch { /* No structured server error. */ }
     }
-    if (!reason && (result?.attempted ?? 0) === 0) reason = t('mailStore.noBackend');
-    return t(key, { detail: reason ? ` (${reason})` : '' });
+    return reason || ((result?.attempted ?? 0) === 0 ? t('mailStore.noBackend') : '');
+  }
+
+  function describeFolderMutationFailure(
+    result: MutationOutcome | null | undefined,
+    detail: { error_json?: string | null } | null | undefined,
+    action: 'create' | 'rename' | 'delete' | 'subscribe' | 'unsubscribe',
+  ): string {
+    const keys = {
+      delete: ['mailStore.deleteFolderFailed', 'mailStore.deleteFolderFailedWithReason'],
+      create: ['mailStore.createFolderFailed', 'mailStore.createFolderFailedWithReason'],
+      rename: ['mailStore.renameFolderFailed', 'mailStore.renameFolderFailedWithReason'],
+      subscribe: ['mailStore.subscribeFolderFailed', 'mailStore.subscribeFolderFailedWithReason'],
+      unsubscribe: ['mailStore.unsubscribeFolderFailed', 'mailStore.unsubscribeFolderFailedWithReason'],
+    }[action];
+    const reason = mutationFailureReason(result, detail);
+    return reason ? t(keys[1], { reason }) : t(keys[0]);
   }
 
   /**
@@ -3511,11 +3543,7 @@ export const useMailStore = defineStore('mail', () => {
           error.value = t('mailStore.someFoldersAlreadyHaveASubscriptionChangeInProgress');
         } else {
           const detail = mutation?.id != null ? await loadMutationError(mutation.id) : null;
-          error.value = describeMutationFailure(
-            result,
-            detail,
-            isSubscribed ? 'mailStore.subscribeFolderFailed' : 'mailStore.unsubscribeFolderFailed',
-          );
+          error.value = describeFolderMutationFailure(result, detail, isSubscribed ? 'subscribe' : 'unsubscribe');
         }
       }
       return allOk;
@@ -3620,7 +3648,7 @@ export const useMailStore = defineStore('mail', () => {
   async function runFolderMutation(
     mutationType: MutationType,
     request: Record<string, unknown>,
-    failureKey: string,
+    action: 'create' | 'rename' | 'delete',
   ): Promise<FolderOpResult> {
     if (!repo || authStore.accountId == null) {
       return { ok: false, reason: 'noBackend' };
@@ -3637,7 +3665,7 @@ export const useMailStore = defineStore('mail', () => {
     if ((result?.failed ?? 0) > 0 || (result?.succeeded ?? 0) === 0) {
       const detail = mutation?.id != null ? await loadMutationError(mutation.id) : null;
       const failure = folderOpFailure(detail, 'serverFail');
-      error.value = describeMutationFailure(result, detail, failureKey);
+      error.value = describeFolderMutationFailure(result, detail, action);
       return {
         ...failure,
         succeededIds: result.result?.succeededIds ?? [],
@@ -3689,7 +3717,7 @@ export const useMailStore = defineStore('mail', () => {
       return await runFolderMutation(
         MUTATION_TYPE.CREATE_MAILBOX,
         { operations: [{ clientId: 'c1', name: trimmed, parentFolderId }] },
-        'mailStore.createFolderFailed',
+        'create',
       );
     } catch (err) {
       error.value = err?.message ?? String(err);
@@ -3758,7 +3786,7 @@ export const useMailStore = defineStore('mail', () => {
       return await runFolderMutation(
         MUTATION_TYPE.UPDATE_MAILBOX,
         { operations: [request] },
-        'mailStore.renameFolderFailed',
+        'rename',
       );
     } catch (err) {
       error.value = err?.message ?? String(err);
@@ -3866,7 +3894,7 @@ export const useMailStore = defineStore('mail', () => {
                 && folderDeleteMailboxHasEmailIds.has(folderId),
             })),
           },
-          'mailStore.deleteFolderFailed',
+          'delete',
         );
         let confirmed = new Set(
           (result.succeededIds ?? (result.ok ? layer : [])).map(Number),
@@ -3895,7 +3923,7 @@ export const useMailStore = defineStore('mail', () => {
                 onDestroyRemoveEmails: true,
               })),
             },
-            'mailStore.deleteFolderFailed',
+            'delete',
           );
           for (const id of newlyDestructive) delete layerErrors[String(id)];
           const retried = new Set(

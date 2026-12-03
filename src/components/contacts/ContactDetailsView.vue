@@ -180,7 +180,7 @@ defineExpose({ focusHeading });
           v-for="title in titlesForOrganization(organization.mapKey)"
           :key="title.mapKey ?? title.position"
         >
-          {{ t(title.kind === 'title' ? 'contactDetailsView.titleValue' : 'contactDetailsView.roleValue', { name: title.value }) }}
+          {{ title.kind === 'title' ? t('contactDetailsView.titleValue', { title: title.value }) : t('contactDetailsView.roleValue', { role: title.value }) }}
         </p>
       </div>
       <p
@@ -188,7 +188,7 @@ defineExpose({ focusHeading });
         :key="title.mapKey ?? title.position"
         class="contact-detail__affiliation"
       >
-        {{ t(title.kind === 'title' ? 'contactDetailsView.titleValue' : 'contactDetailsView.roleValue', { name: title.value }) }}
+        {{ title.kind === 'title' ? t('contactDetailsView.titleValue', { title: title.value }) : t('contactDetailsView.roleValue', { role: title.value }) }}
       </p>
     </section>
 

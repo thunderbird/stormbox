@@ -1,4 +1,4 @@
-import { t, LocalizedError } from '../../../i18n/messages';
+import { t } from '../../../i18n/messages';
 /**
  * Worker-side outbox runner. One instance per account, owned by the
  * JmapBackend. Replaces the "callers must remember to call drainOutbox"

@@ -186,6 +186,8 @@ const fontOptions = [
   { get label() { return t('richTextEditor.verdana'); }, value: 'Verdana, sans-serif' },
   { get label() { return t('richTextEditor.times'); }, value: '"Times New Roman", serif' },
 ];
+const textColorGlyph = 'A';
+const linkPlaceholderUrl = 'https://example.com';
 const fontSizeOptions = [
   { get label() { return t('richTextEditor.small'); }, value: '12px' },
   { get label() { return t('richTextEditor.normal'); }, value: normalFontSize },
@@ -1375,7 +1377,7 @@ defineExpose({
           </div>
         </AppDropdown>
         <label class="toolbar-color" :title="t('richTextEditor.textColor')">
-          <span>{{ 'A' }}</span>
+          <span>{{ textColorGlyph }}</span>
           <input
             type="color"
             :value="toolbarState.textColor"
@@ -1796,7 +1798,7 @@ defineExpose({
           type="url"
           inputmode="url"
           autocomplete="url"
-          :placeholder="'https://example.com'"
+          :placeholder="linkPlaceholderUrl"
           :aria-invalid="linkError ? 'true' : undefined"
           :aria-describedby="linkError ? 'editor-link-error' : undefined"
         >

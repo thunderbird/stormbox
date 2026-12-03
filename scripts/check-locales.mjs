@@ -219,6 +219,11 @@ export function validateCatalogs(directory = path.resolve('src/locales')) {
           || [...expected.names].some((name) => !actual.names.has(name) && !optional.has(name))) {
         throw new Error(`${label}: named parameters must match English (${[...expected.names].join(', ')})`);
       }
+      for (const name of optional) {
+        if (expected.formNames.at(-1).has(name) && !actual.formNames.at(-1).has(name)) {
+          throw new Error(`${label}: the other form needs parameter ${name}`);
+        }
+      }
       for (const name of expected.names) {
         if (optional.has(name) || !expected.formNames.every((form) => form.has(name))) continue;
         if (!actual.formNames.every((form) => form.has(name))) {

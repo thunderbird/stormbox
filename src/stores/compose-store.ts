@@ -1,4 +1,4 @@
-import { t, LocalizedError, errorDescription, sourceText } from '../i18n/messages';
+import { t, errorDescription, sourceText } from '../i18n/messages';
 /**
  * Compose state. Holds the in-flight draft and the identity picker.
  * Send is implemented as a pending_mutations row plus a drainOutbox

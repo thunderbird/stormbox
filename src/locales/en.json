@@ -67,7 +67,7 @@
     "subject": "Subject",
     "attachments": "Attachments",
     "uploadFailed": "· Upload failed",
-    "uploading": "Uploading {value1}: {value2}%",
+    "uploading": "Uploading {filename}: {percent}%",
     "retry": "Retry {value1}",
     "cancelUploadOf": "Cancel upload of {value1}",
     "remove": "Remove {value1}",
@@ -82,7 +82,8 @@
     "donTSave": "Don't Save",
     "saveDraft2": "Save draft",
     "selectedCombined": "Selected {arg1}. Click Send to schedule this message.",
-    "someAttachmentsHaveNotFinishedUploadingKeepThisWindowCombined": "Some attachments have not finished uploading. Keep this window open to finish or retry them, or close without saving those attachments."
+    "someAttachmentsHaveNotFinishedUploadingKeepThisWindowCombined": "Some attachments have not finished uploading. Keep this window open to finish or retry them, or close without saving those attachments.",
+    "uploadProgress": "{percent}%"
   },
   "composeManager": {
     "sendFailed": "Send failed",
@@ -369,7 +370,7 @@
     "hideMessageDetails": "Hide message details",
     "showMessageDetails": "Show message details",
     "tag": "Tag",
-    "scheduledToSend": "Scheduled to send {value1}{value2}.",
+    "scheduledToSend": "Scheduled to send {date}.",
     "thisMessageWasSentAndIsMovingToYour": "This message was sent and is moving to your Sent folder.",
     "sendingWasCanceledThisMessageIsMovingBackTo": "Sending was canceled; this message is moving back to Drafts.",
     "messageDetail": "Message detail",
@@ -402,7 +403,8 @@
     "date": "Date",
     "messageBody": "Message body",
     "loadingMessage": "Loading message…",
-    "tags2": "Tags: {value1}"
+    "tags2": "Tags: {value1}",
+    "scheduledToSendWithRelativeTime": "Scheduled to send {date} ({relative})."
   },
   "recipientInput": {
     "remove": "Remove {value1}",
@@ -634,8 +636,8 @@
     "additionalPreservedAffiliationDetails": "Additional preserved affiliation details",
     "removeThisWorkAffiliation": "Remove this work affiliation",
     "otherPreservedTitles": "Other preserved titles",
-    "titleValue": "Title: {name}",
-    "roleValue": "Role: {name}"
+    "titleValue": "Title: {title}",
+    "roleValue": "Role: {role}"
   },
   "contactDateSection": {
     "noYear": "No year",
@@ -683,8 +685,8 @@
     "addressBooks": "Address books",
     "none": "None",
     "noAdditionalContactDetails": "No additional contact details.",
-    "titleValue": "Title: {name}",
-    "roleValue": "Role: {name}"
+    "titleValue": "Title: {title}",
+    "roleValue": "Role: {role}"
   },
   "contactLabelDropdown": {
     "custom": "Custom",
@@ -868,8 +870,8 @@
     "death": "Death",
     "home": "Home",
     "department": "Department: {value1}",
-    "titleValue": "Title: {name}",
-    "roleValue": "Role: {name}"
+    "titleValue": "Title: {title}",
+    "roleValue": "Role: {role}"
   },
   "directoryTypes": {
     "noName": "(no name)",
@@ -1272,19 +1274,18 @@
     "aFolderNamedAlreadyExistsHere": "A folder named “{value1}” already exists here.",
     "moveOrDeleteItsSubfoldersFirst": "Move or delete its subfolders first.",
     "couldNotDeleteFolder": "Could not delete folder ({value1}).",
-    "ofSucceeded": "{value1} ({value2} of {value3} succeeded).",
     "markedAsJunkPlural": "Marked as junk | Marked {count} messages as junk",
     "movedToInboxPlural": "Moved {count} message to Inbox | Moved {count} messages to Inbox",
     "sendingCanceledTheMessageIsBackInDraftsPlural": "Sending canceled. The message is back in Drafts. | Sending canceled for {count} messages. They are back in Drafts.",
     "couldNotCancelOfScheduledSendsYetCombined": "Could not cancel {arg1} of {arg2} scheduled sends yet; they will keep retrying in the background.",
-    "deleteMessageFailed": "Could not delete message{detail}.",
-    "deleteFolderFailed": "Could not delete folder{detail}.",
-    "moveMessageFailed": "Could not move message{detail}.",
-    "copyMessageFailed": "Could not copy message{detail}.",
-    "createFolderFailed": "Could not create folder{detail}.",
-    "renameFolderFailed": "Could not rename folder{detail}.",
-    "subscribeFolderFailed": "Could not subscribe to folder{detail}.",
-    "unsubscribeFolderFailed": "Could not unsubscribe from folder{detail}.",
+    "deleteMessageFailed": "Could not delete message.",
+    "deleteFolderFailed": "Could not delete folder.",
+    "moveMessageFailed": "Could not move message.",
+    "copyMessageFailed": "Could not copy message.",
+    "createFolderFailed": "Could not create folder.",
+    "renameFolderFailed": "Could not rename folder.",
+    "subscribeFolderFailed": "Could not subscribe to folder.",
+    "unsubscribeFolderFailed": "Could not unsubscribe from folder.",
     "noBackend": "no sync backend available",
     "cannotMoveIntoFolder": "Cannot move messages into that folder.",
     "cannotCopyIntoFolder": "Cannot copy messages into that folder.",
@@ -1298,9 +1299,24 @@
     "noJunkFolder": "No junk folder is configured for this account.",
     "openFolderToDelete": "Open the message's folder to delete it.",
     "whitelistedSender": "Whitelisted {sender} — moved to Inbox | Whitelisted {sender} — moved {count} messages to Inbox",
-    "whitelistedSenders": "Whitelisted {senderCount} senders — moved to Inbox | Whitelisted {senderCount} senders — moved {count} messages to Inbox",
+    "whitelistedSenders": "Whitelisted {senders} — moved to Inbox | Whitelisted {senders} — moved {count} messages to Inbox",
     "couldNotWhitelistSender": "Moved to Inbox, but {sender} could not be added to your trusted contacts — future mail from them may still be treated as junk. | Moved {count} messages to Inbox, but {sender} could not be added to your trusted contacts — future mail from them may still be treated as junk.",
-    "couldNotWhitelistSenders": "Moved to Inbox, but the senders could not be added to your trusted contacts — future mail from them may still be treated as junk. | Moved {count} messages to Inbox, but the senders could not be added to your trusted contacts — future mail from them may still be treated as junk."
+    "couldNotWhitelistSenders": "Moved to Inbox, but the senders could not be added to your trusted contacts — future mail from them may still be treated as junk. | Moved {count} messages to Inbox, but the senders could not be added to your trusted contacts — future mail from them may still be treated as junk.",
+    "whitelistedSenderCount": "{count} sender | {count} senders",
+    "deleteMessageFailedWithReason": "Could not delete message ({reason}).",
+    "deleteMessagePartiallySucceeded": "Could not delete message ({succeeded} of {total} succeeded).",
+    "deleteMessagePartiallySucceededWithReason": "Could not delete message ({reason}) ({succeeded} of {total} succeeded).",
+    "deleteFolderFailedWithReason": "Could not delete folder ({reason}).",
+    "moveMessageFailedWithReason": "Could not move message ({reason}).",
+    "moveMessagePartiallySucceeded": "Could not move message ({succeeded} of {total} succeeded).",
+    "moveMessagePartiallySucceededWithReason": "Could not move message ({reason}) ({succeeded} of {total} succeeded).",
+    "copyMessageFailedWithReason": "Could not copy message ({reason}).",
+    "copyMessagePartiallySucceeded": "Could not copy message ({succeeded} of {total} succeeded).",
+    "copyMessagePartiallySucceededWithReason": "Could not copy message ({reason}) ({succeeded} of {total} succeeded).",
+    "createFolderFailedWithReason": "Could not create folder ({reason}).",
+    "renameFolderFailedWithReason": "Could not rename folder ({reason}).",
+    "subscribeFolderFailedWithReason": "Could not subscribe to folder ({reason}).",
+    "unsubscribeFolderFailedWithReason": "Could not unsubscribe from folder ({reason})."
   },
   "formatBytes": {
     "gB": "GB",
@@ -1462,7 +1478,9 @@
     "uploadHttpError": "JMAP upload failed: {status} {statusText}",
     "uploadHttpErrorWithDetail": "JMAP upload failed: {status} {statusText}\n{detail}",
     "uploadStatusError": "JMAP upload failed: {statusText}",
-    "uploadNetworkError": "JMAP upload failed: network error"
+    "uploadNetworkError": "JMAP upload failed: network error",
+    "uploadIdleTimeout": "JMAP HTTP transfer {transfer} made no progress for {milliseconds}ms",
+    "sessionMissingUploadProperty": "JMAP session does not advertise an {property}"
   },
   "contactPhoto": {
     "chooseAPNGJPEGGIFOrWebPImage": "Choose a PNG, JPEG, GIF, or WebP image.",
@@ -1508,5 +1526,10 @@
   },
   "useMessageDragDrop": {
     "dragCount": "{count} message | {count} messages"
+  },
+  "limits": {
+    "sessionMissingLimit": "JMAP Session missing valid {property}",
+    "accountMissingLimit": "JMAP account {accountId} missing valid {property}",
+    "unknownAccountMissingLimit": "JMAP account (unknown) missing valid {property}"
   }
 }

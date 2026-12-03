@@ -817,9 +817,9 @@ function identityInitials(id: IdentityRow): string {
               <progress
                 :value="progress.progress"
                 max="100"
-                :aria-label="t('composeDialog.uploading', { value1: attachmentDisplayName(attachment.name), value2: progress.progress })"
+                :aria-label="t('composeDialog.uploading', { filename: attachmentDisplayName(attachment.name), percent: progress.progress })"
               />
-              <span>{{ progress.progress }}%</span>
+              <span>{{ t('composeDialog.uploadProgress', { percent: progress.progress }) }}</span>
             </div>
             <span
               v-if="progress.state === 'failed'"

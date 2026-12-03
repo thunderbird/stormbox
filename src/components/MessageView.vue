@@ -762,7 +762,9 @@ const scheduledBannerText = computed(() => {
   switch (scheduledStatus.value) {
     case 'pending': {
       const relative = describeTimeUntil(sendAt);
-      return t('messageView.scheduledToSend', { value1: fmtDate(sendAt), value2: relative ? ` (${relative})` : '' });
+      return relative
+        ? t('messageView.scheduledToSendWithRelativeTime', { date: fmtDate(sendAt), relative })
+        : t('messageView.scheduledToSend', { date: fmtDate(sendAt) });
     }
     case 'final':
       return t('messageView.thisMessageWasSentAndIsMovingToYour');

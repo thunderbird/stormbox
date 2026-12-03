@@ -722,9 +722,9 @@ export class JmapTransport {
       const timeoutError = () => {
         const elapsedMs = Date.now() - started;
         wlog.warn('jmap-transport', `${label} idle timeout after ${elapsedMs}ms`);
-        const error: any = new Error(
-          `JMAP HTTP transfer ${label} made no progress for ${this._httpUploadIdleTimeoutMs}ms`,
-        );
+        const error: any = new LocalizedError('transport.uploadIdleTimeout', {
+          transfer: label, milliseconds: this._httpUploadIdleTimeoutMs,
+        });
         error.type = 'httpIdleTimeout';
         error.elapsedMs = elapsedMs;
         return error;
@@ -988,7 +988,7 @@ export class JmapTransport {
     }
     const template = this._session?.uploadUrl;
     if (!template) {
-      throw new Error('JMAP session does not advertise an uploadUrl');
+      throw new LocalizedError('transport.sessionMissingUploadProperty', { property: 'uploadUrl' });
     }
     const url = template.replace('{accountId}', encodeURIComponent(accountId));
     const auth = await this._getAuthHeader();

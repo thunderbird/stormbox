@@ -40,6 +40,10 @@ describe('translation catalogs', () => {
         inbox: 'Eine Nachricht für {name} | {count} Nachrichten',
       }));
       expect(() => validateCatalogs(directory)).toThrow('every form needs parameter name');
+      writeFileSync(join(directory, 'de.json'), JSON.stringify({
+        inbox: 'Eine Nachricht für {name} | Nachrichten für {name}',
+      }));
+      expect(() => validateCatalogs(directory)).toThrow('the other form needs parameter count');
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
@@ -55,6 +59,12 @@ describe('translation catalogs', () => {
       `<template><LocalizedText :keypath="'example.missing'" /></template>`,
       messages, 'Link.vue',
     )).toThrow('unknown message example.missing');
+    expect(() => validateSourceText(
+      `<template><LocalizedText :keypath="'example.plural'" :plural="count">
+          <template #link>Details</template>
+        </LocalizedText></template>`,
+      { 'example.plural': 'One result at {link} | {count} results at {link}' }, 'Results.vue',
+    )).not.toThrow();
   });
 
   it('checks quoted template attributes and both Vue script blocks', () => {
