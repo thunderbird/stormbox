@@ -1,4 +1,3 @@
-import { LocalizedError } from '../../../../../i18n/messages';
 import { DB_RPC } from '../../../../../db/protocol';
 import { callJmap, pickResponse } from '../../invoke';
 import { maxObjectsInGet, maxObjectsInSet } from '../../limits';
@@ -528,11 +527,11 @@ async function refreshCopiedDestinationCounters({
     });
     const response = pickResponse(raw, 'Mailbox/get');
     if (!response) {
-      throw new LocalizedError('copyToFolders.mailboxGetFailedWhileRefreshingCopyDestination');
+      throw new Error('Mailbox/get failed while refreshing copy destination');
     }
     const returned = new Set((response.list ?? []).map((folder) => folder.id));
     if (ids.some((id) => !returned.has(id))) {
-      throw new LocalizedError('copyToFolders.mailboxGetOmittedACopiedDestinationFolder');
+      throw new Error('Mailbox/get omitted a copied destination folder');
     }
     await handlers[DB_RPC.FOLDER_UPDATE_COUNTS_MANY]({
       accountId: account.id,

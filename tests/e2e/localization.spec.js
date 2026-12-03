@@ -16,14 +16,14 @@ test('preserves the English interface and renders an injected test catalog', asy
 
   // Injected messages exercise Vue I18n without shipping another language or preference UI.
   await page.evaluate(async () => {
-    const { i18n } = await import('/src/i18n/index.ts');
-    i18n.global.setLocaleMessage('de', { settingsDialog: { settings: 'Einstellungen' } });
+    const { i18n, setLocaleMessages } = await import('/src/i18n/index.ts');
+    setLocaleMessages('de', { settingsDialog: { settings: 'Einstellungen' } });
     i18n.global.locale.value = 'de';
   });
   await expect(dialog.getByRole('heading', { name: 'Einstellungen' })).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Close settings', exact: true })).toBeVisible();
   await page.evaluate(async () => {
-    const { i18n } = await import('/src/i18n/index.ts');
+    const { i18n, setLocaleMessages } = await import('/src/i18n/index.ts');
     i18n.global.locale.value = 'en';
   });
   await expect(dialog.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();

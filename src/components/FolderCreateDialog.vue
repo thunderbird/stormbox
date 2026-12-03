@@ -118,7 +118,9 @@ async function submit() {
       failure.value = t('folderCreateDialog.foldersCannotBeNestedThisDeeplyChooseAParent');
       break;
     default:
-      failure.value = t('folderCreateDialog.couldNotCreateTheFolder', { value1: result.reason ? ` (${result.reason})` : '' });
+      failure.value = result.reason
+        ? t('folderCreateDialog.couldNotCreateFolderWithReason', { reason: result.reason })
+        : t('folderCreateDialog.couldNotCreateTheFolder');
   }
 }
 

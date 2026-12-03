@@ -10,8 +10,6 @@ import { LocalizedError, sourceText } from '../i18n/messages';
  * IDBBatchAtomicVFS dropped that dependency.
  */
 
-
-
 export const DATABASE_UNAVAILABLE_MESSAGE = sourceText('availability.databaseUnavailable');
 
 export class DatabaseUnavailableError extends LocalizedError {

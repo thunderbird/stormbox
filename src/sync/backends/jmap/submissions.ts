@@ -1,4 +1,3 @@
-import { LocalizedError } from '../../../i18n/messages';
 /**
  * Thin EmailSubmission synchronizer for Send Later.
  *
@@ -71,14 +70,14 @@ function submissionPagingError(reason: CompleteQueryFailureReason): Error {
   switch (reason) {
     case 'queryStateChanged':
     case 'queryTotalChanged':
-      return new LocalizedError('submissions.emailSubmissionQueryChangedWhilePaging');
+      return new Error('EmailSubmission query changed while paging');
     case 'truncated':
     case 'pageLimitReached':
-      return new LocalizedError('submissions.emailSubmissionQueryStoppedBeforeItsReportedTotal');
+      return new Error('EmailSubmission query stopped before its reported total');
     case 'queryStateMissing':
     case 'cursorStalled':
     case 'positionPastTotal':
-      return new LocalizedError('submissions.emailSubmissionPagingReturnedAMalformedResponse');
+      return new Error('EmailSubmission paging returned a malformed response');
     default: {
       const exhaustive: never = reason;
       return exhaustive;
@@ -166,7 +165,7 @@ export async function fetchSubmissionRecords({
         || !Array.isArray(got.list)
         || !Array.isArray(got.notFound)
       ) {
-        throw new LocalizedError('submissions.emailSubmissionPagingReturnedAMalformedResponse');
+        throw new Error('EmailSubmission paging returned a malformed response');
       }
       return {
         ids,
@@ -180,13 +179,13 @@ export async function fetchSubmissionRecords({
     visitPage: ({ ids, value: got }) => {
       const pageIds = ids as string[];
       if (got.notFound.length > 0 || got.list.length !== ids.length) {
-        throw new LocalizedError('submissions.emailSubmissionRecordsChangedWhilePaging');
+        throw new Error('EmailSubmission records changed while paging');
       }
       const byId = new Map(got.list.map((raw: any) => [raw?.id, raw]));
       for (const id of pageIds) {
         const record = toSubmissionRecord(byId.get(id));
         if (!record || seen.has(id)) {
-          throw new LocalizedError('submissions.emailSubmissionPagingReturnedIncompleteRecords');
+          throw new Error('EmailSubmission paging returned incomplete records');
         }
         seen.add(id);
         records.push(record);
@@ -222,11 +221,11 @@ async function fetchSubmissionRecordsById(
     });
     const got = requireResponse(payload, 'EmailSubmission/get');
     if (!Array.isArray(got.list)) {
-      throw new LocalizedError('submissions.emailSubmissionGetReturnedAMalformedResponse');
+      throw new Error('EmailSubmission/get returned a malformed response');
     }
     for (const raw of got.list) {
       const record = toSubmissionRecord(raw);
-      if (!record) throw new LocalizedError('submissions.emailSubmissionGetReturnedIncompleteRecords');
+      if (!record) throw new Error('EmailSubmission/get returned incomplete records');
       records.push(record);
     }
   }

@@ -1,4 +1,3 @@
-import { t, LocalizedError } from '../../../../../i18n/messages';
 import { ADDRESSBOOK_ERROR } from '../../../../../constants/addressbook-errors';
 import {
   ADDRESSBOOK_PHASE,
@@ -418,14 +417,14 @@ async function fetchAddressBooks({
     const methodError = pickResponse(result, 'error');
     throw new AddressBookOperationError(
       addressBookErrorType(methodError, 'noResponse', 'update'),
-      t('addressbooks.addressBookGetDidNotReturnACompleteSnapshot'),
+      'AddressBook/get did not return a complete snapshot',
       methodError ?? undefined,
     );
   }
   if (typeof response.state !== 'string' || !response.state) {
     throw new AddressBookOperationError(
       ADDRESSBOOK_ERROR.SERVER_UNAVAILABLE,
-      t('addressbooks.addressBookGetDidNotReturnAStableState'),
+      'AddressBook/get did not return a stable state',
     );
   }
   const ids = new Set<string>();
@@ -436,7 +435,7 @@ async function fetchAddressBooks({
   })) {
     throw new AddressBookOperationError(
       ADDRESSBOOK_ERROR.SERVER_UNAVAILABLE,
-      t('addressbooks.addressBookGetReturnedInvalidOrDuplicateIds'),
+      'AddressBook/get returned invalid or duplicate ids',
     );
   }
   return {
@@ -580,7 +579,7 @@ async function reconcileAcceptedWrite({
     }),
     cacheRepairErrorType: ADDRESSBOOK_ERROR.CACHE_REPAIR_FAILED,
     failureLog: (message) =>
-      t('addressbooks.addressBookWriteAppliedButCacheReconciliationFailed', { value1: message }),
+      `address book write applied but cache reconciliation failed: ${message}`,
     repair: async () => {
       const addressBooks = await syncAddressBooks({
         transport,
@@ -589,7 +588,7 @@ async function reconcileAcceptedWrite({
         useWebSocket,
       });
       if (!addressBooks.complete) {
-        throw new LocalizedError('addressbooks.addressBookGetReconciliationWasIncomplete');
+        throw new Error('AddressBook/get reconciliation was incomplete');
       }
       if (operation === 'destroy') {
         const contacts = await syncContacts({
@@ -599,7 +598,7 @@ async function reconcileAcceptedWrite({
           useWebSocket,
         });
         if (contacts.unstable || contacts.needsFullSync) {
-          throw new LocalizedError('addressbooks.contactCardReconciliationWasIncomplete');
+          throw new Error('ContactCard reconciliation was incomplete');
         }
       }
       const addressbooks = await handlers[DB_RPC.ADDRESSBOOK_LIST]({
@@ -611,8 +610,8 @@ async function reconcileAcceptedWrite({
       if (operation === 'destroy' ? addressbook !== null : addressbook === null) {
         throw new Error(
           operation === 'destroy'
-            ? t('addressbooks.destroyedAddressBookIsStillPresentAfterReconciliation')
-            : t('addressbooks.addressBookIsMissingAfterReconciliation'),
+            ? 'Destroyed address book is still present after reconciliation'
+            : 'Address book is missing after reconciliation',
         );
       }
       return { addressbooks, addressbook };

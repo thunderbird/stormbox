@@ -95,7 +95,7 @@ async function verifySendAttachmentSources({
   if (!attachments.some((attachment) => attachment.partId != null)) return;
   const ids = normalizedDraftEmailIds(draftEmailIds);
   if (!draftsRemoteId || ids.length === 0) {
-    const error: any = new LocalizedError('send.canonicalSendAttachmentHasNoLiveDraftOwner');
+    const error: any = new Error('Canonical send attachment has no live draft owner');
     error.type = 'blobNotFound';
     throw error;
   }
@@ -136,7 +136,7 @@ async function verifySendAttachmentSources({
       || new Set(returnedIds).size !== returnedIds.length
       || returnedIds.length !== chunk.length
     ) {
-      const error: any = new LocalizedError('send.canonicalSendAttachmentOwnerCouldNotBeConfirmed');
+      const error: any = new Error('Canonical send attachment owner could not be confirmed');
       error.type = 'blobNotFound';
       throw error;
     }
@@ -267,7 +267,7 @@ async function runSend({
   if (rcptTo.length === 0 && resumePhase !== SEND_PHASE.SUBMITTING) {
     const detail = {
       type: 'noRecipients',
-      description: t('send.atLeastOneToCcOrBccRecipientIs'),
+      description: 'At least one To, Cc, or Bcc recipient is required.',
     };
     const error = submissionError('notSubmitted', detail);
     return rejectedSendOutcome(error, isRetryableSubmissionError(detail));
@@ -827,7 +827,7 @@ async function rewindDefinitiveSubmissionRejection({
         wlog.warn(
           'jmap-outbox',
           `terminally rejected Email not destroyed: ${
-            failure?.description ?? failure?.type ?? t('send.serverDidNotConfirmDestroy')
+            failure?.description ?? failure?.type ?? 'server did not confirm destroy'
           }`,
         );
       }
@@ -1017,7 +1017,9 @@ async function reconcileSentLocally(args): Promise<SendOutcome> {
       },
     });
     if (cleanup.ok === false) {
-      const error: any = new LocalizedError('send.sentDraftCleanupWasNotConfirmedForDraftS', { value1: cleanup.remainingIds.length });
+      const error: any = new Error(
+        `Sent draft cleanup was not confirmed for ${cleanup.remainingIds.length} draft(s)`,
+      );
       error.type = 'draftCleanupFailed';
       error.detail = cleanup.error;
       throw error;

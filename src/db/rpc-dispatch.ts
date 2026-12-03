@@ -214,7 +214,9 @@ export function serveRpcPort(
         response = {
           type: RPC_RESPONSE,
           id: message.id,
-          error: serializeRpcError(new LocalizedError('rpcDispatch.databaseFailedToInitialise', { value1: error?.message ?? error })),
+          error: serializeRpcError(new LocalizedError('rpcDispatch.databaseFailedToInitialise', {
+            detail: String(error?.message ?? error),
+          })),
         };
       } finally {
         if (inFlight.get(message.id) === controller) {

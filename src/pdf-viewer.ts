@@ -64,7 +64,7 @@ if (!token || !status || !frame) {
     window.clearTimeout(timeout);
     channel.close();
     const url = URL.createObjectURL(message.blob);
-    document.title = message.name || t('pdfViewer.pDFAttachment');
+    document.title = message.name || t('pdfViewer.attachment');
     frame.addEventListener('load', () => {
       status.hidden = true;
     }, { once: true });

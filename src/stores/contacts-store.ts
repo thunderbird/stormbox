@@ -1288,7 +1288,7 @@ export const useContactsStore = defineStore('contacts', () => {
         const failed = complete.failures.length;
         error.value = succeeded > 0
           ? t('contactsStore.contactUpdatedCouldNotBeUpdatedPlural', { count: succeeded, failed }, succeeded)
-          : t('contactsStore.couldNotUpdate', { value1: t('contactsStore.theContactPlural', {  }, failed) });
+          : t('contactsStore.couldNotUpdateContacts', {}, failed);
       }
       return {
         ...complete,

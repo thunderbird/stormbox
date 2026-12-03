@@ -1,4 +1,4 @@
-import { t, LocalizedError } from '../../../i18n/messages';
+import { LocalizedError } from '../../../i18n/messages';
 /**
  * JMAP transport over HTTP and WebSocket.
  *
@@ -46,14 +46,27 @@ function httpResponseError(
   response: { status: number; statusText: string },
   detail = '',
 ) {
-  const error: any = new LocalizedError('transport.text', { value1: label, value2: response.status, value3: response.statusText, value4: detail ? `\n${detail}` : '' });
+  const error: any = new Error(
+    `${label}: ${response.status} ${response.statusText}${detail ? `\n${detail}` : ''}`,
+  );
   error.type = 'httpError';
   error.status = response.status;
   return error;
 }
 
+function uploadResponseError(response: { status: number; statusText: string }, detail: string) {
+  const { status, statusText } = response;
+  const error = detail
+    ? new LocalizedError('transport.uploadHttpErrorWithDetail', { status, statusText, detail })
+    : new LocalizedError('transport.uploadHttpError', { status, statusText });
+  return Object.assign(error, { type: 'httpError', status });
+}
+
 function downloadTooLargeError(maxBytes: number, actualBytes?: number) {
-  const error: any = new LocalizedError(actualBytes == null ? 'transport.downloadTooLarge' : 'transport.downloadKnownTooLarge', { maxBytes, actualBytes });
+  const error: any = new LocalizedError(
+    actualBytes == null ? 'transport.downloadTooLarge' : 'transport.downloadKnownTooLarge',
+    { maxBytes, actualBytes },
+  );
   error.type = 'tooLarge';
   error.status = 413;
   error.maxBytes = maxBytes;
@@ -211,7 +224,9 @@ async function readDownloadBody(response: any, {
   }
 
   if (truncateAtMaxBytes && maxBytes != null) {
-    const error: any = new LocalizedError('transport.boundedTruncatingDownloadRequiresAReadableResponseStream');
+    const error: any = new Error(
+      'Bounded truncating download requires a readable response stream',
+    );
     error.type = 'streamingUnavailable';
     await response.body?.cancel?.(error).catch(() => {});
     throw error;
@@ -321,14 +336,14 @@ export function isAuthenticationError(error: any): boolean {
  * mistaken for a server-side rejection.
  */
 function abortedError(label: string, elapsedMs: number) {
-  const err: any = new LocalizedError('transport.jMAPRequestWasAborted', { value1: label });
+  const err: any = new Error(`JMAP request ${label} was aborted`);
   err.type = 'transportAborted';
   err.elapsedMs = elapsedMs;
   return err;
 }
 
 function cancelledError(label: string, elapsedMs: number) {
-  const err: any = new LocalizedError('transport.jMAPTransferWasCancelled', { value1: label });
+  const err: any = new Error(`JMAP transfer ${label} was cancelled`);
   err.name = 'AbortError';
   err.type = 'cancelled';
   err.elapsedMs = elapsedMs;
@@ -336,7 +351,9 @@ function cancelledError(label: string, elapsedMs: number) {
 }
 
 function wsRequestTimeoutError(requestId: string, elapsedMs: number) {
-  const err: any = new LocalizedError('transport.jMAPWebSocketRequestTimedOutAfterMs', { value1: requestId, value2: elapsedMs });
+  const err: any = new Error(
+    `JMAP WebSocket request ${requestId} timed out after ${elapsedMs}ms`,
+  );
   err.type = 'wsRequestTimeout';
   err.requestId = requestId;
   err.elapsedMs = elapsedMs;
@@ -528,7 +545,11 @@ export class JmapTransport {
           'jmap-transport',
           `${label} ${idle ? 'idle ' : ''}timeout after ${elapsedMs}ms`,
         );
-        const timeoutErr: any = new LocalizedError(idle ? 'transport.idleTimeout' : 'transport.requestTimeout', { label, timeoutMs, elapsedMs });
+        const timeoutErr: any = new Error(
+          idle
+            ? `JMAP HTTP transfer ${label} made no progress for ${timeoutMs}ms`
+            : `JMAP HTTP request ${label} timed out after ${elapsedMs}ms`,
+        );
         timeoutErr.type = idle ? 'httpIdleTimeout' : 'httpRequestTimeout';
         timeoutErr.elapsedMs = elapsedMs;
         throw timeoutErr;
@@ -619,7 +640,7 @@ export class JmapTransport {
         });
         if (!response.ok) {
           const detail = await response.text().catch(() => '');
-          throw httpResponseError(t('transport.jMAPUploadFailed2'), response, detail);
+          throw uploadResponseError(response, detail);
         }
         const result = await response.json();
         reportTransferProgress(onProgress, {
@@ -701,7 +722,9 @@ export class JmapTransport {
       const timeoutError = () => {
         const elapsedMs = Date.now() - started;
         wlog.warn('jmap-transport', `${label} idle timeout after ${elapsedMs}ms`);
-        const error: any = new LocalizedError('transport.jMAPHTTPTransferMadeNoProgressForMs', { value1: label, value2: this._httpUploadIdleTimeoutMs });
+        const error: any = new Error(
+          `JMAP HTTP transfer ${label} made no progress for ${this._httpUploadIdleTimeoutMs}ms`,
+        );
         error.type = 'httpIdleTimeout';
         error.elapsedMs = elapsedMs;
         return error;
@@ -766,16 +789,14 @@ export class JmapTransport {
         }
       };
       const onError = () => {
-        rejectOnce(new LocalizedError('transport.jMAPUploadFailed', { value1: request.statusText || 'network error' }));
+        rejectOnce(request.statusText
+          ? new LocalizedError('transport.uploadStatusError', { statusText: request.statusText })
+          : new LocalizedError('transport.uploadNetworkError'));
       };
       const onLoad = () => {
         markUploadFinished();
         if (request.status < 200 || request.status >= 300) {
-          rejectOnce(httpResponseError(
-            t('transport.jMAPUploadFailed2'),
-            request,
-            request.responseText || '',
-          ));
+          rejectOnce(uploadResponseError(request, request.responseText || ''));
           return;
         }
         try {
@@ -838,7 +859,7 @@ export class JmapTransport {
       label: 'session',
       consume: async (response) => {
         if (!response.ok) {
-          throw httpResponseError(t('transport.jMAPSessionFetchFailed'), response);
+          throw httpResponseError('JMAP session fetch failed', response);
         }
         return response.json();
       },
@@ -925,7 +946,7 @@ export class JmapTransport {
           wlog.info('jmap-transport', `httpResponse ${summary} status=${response.status}`);
           if (!response.ok) {
             const detail = await response.text().catch(() => '');
-            throw httpResponseError(t('transport.jMAPRequestFailed'), response, detail);
+            throw httpResponseError('JMAP request failed', response, detail);
           }
           return response.json();
         },
@@ -967,7 +988,7 @@ export class JmapTransport {
     }
     const template = this._session?.uploadUrl;
     if (!template) {
-      throw new LocalizedError('transport.jMAPSessionDoesNotAdvertiseAnUploadUrl');
+      throw new Error('JMAP session does not advertise an uploadUrl');
     }
     const url = template.replace('{accountId}', encodeURIComponent(accountId));
     const auth = await this._getAuthHeader();
@@ -1042,7 +1063,7 @@ export class JmapTransport {
     }
     const template = this._session?.downloadUrl;
     if (!template) {
-      throw new LocalizedError('transport.jMAPSessionDoesNotAdvertiseADownloadUrl');
+      throw new Error('JMAP session does not advertise a downloadUrl');
     }
     const url = template
       .replace('{accountId}', encodeURIComponent(accountId))
@@ -1063,7 +1084,7 @@ export class JmapTransport {
       consume: async (response, onActivity) => {
         if (!response.ok) {
           const detail = await response.text().catch(() => '');
-          throw httpResponseError(t('transport.jMAPDownloadFailed'), response, detail);
+          throw httpResponseError('JMAP download failed', response, detail);
         }
         return readDownloadBody(response, {
           maxBytes: byteLimit,
@@ -1100,7 +1121,7 @@ export class JmapTransport {
       }
       const wsCap = this._session.capabilities?.[JMAP_WEBSOCKET_CAP];
       if (!wsCap?.url) {
-        throw new LocalizedError('transport.serverDoesNotAdvertiseUrnIetfParamsJmapWebsocket');
+        throw new Error('Server does not advertise urn:ietf:params:jmap:websocket');
       }
       // If a proxy URL is configured, the credential rides on the
       // query string and the proxy converts it to an Authorization
@@ -1162,7 +1183,7 @@ export class JmapTransport {
       return Promise.reject(abortedError('wsRequest', 0));
     }
     if (!this._ws || this._ws.readyState !== this._ws.OPEN) {
-      return Promise.reject(new LocalizedError('transport.webSocketIsNotOpen'));
+      return Promise.reject(new Error('WebSocket is not open'));
     }
     const requestId = `r${this._nextWsId}`;
     this._nextWsId += 1;
@@ -1261,7 +1282,7 @@ export class JmapTransport {
     this._ws = null;
     this._wsReadyPromise = null;
     for (const pending of this._wsPending.values()) {
-      pending.reject(new LocalizedError('transport.webSocketClosed'));
+      pending.reject(new Error('WebSocket closed'));
     }
     this._wsPending.clear();
   }
@@ -1293,7 +1314,7 @@ export class JmapTransport {
         if (pending) {
           this._wsPending.delete(payload.requestId);
           const error: any = new Error(
-            payload.detail || payload.type || t('transport.requestError'),
+            payload.detail || payload.type || 'JMAP RequestError',
           );
           error.type = payload.type ?? 'jmapRequestError';
           if (Number.isFinite(payload.status)) {
@@ -1325,7 +1346,7 @@ export class JmapTransport {
 
   _onWsClose(event?: any) {
     for (const pending of this._wsPending.values()) {
-      pending.reject(new LocalizedError('transport.webSocketClosedMidRequest'));
+      pending.reject(new Error('WebSocket closed mid-request'));
     }
     this._wsPending.clear();
     this._ws = null;
@@ -1353,7 +1374,7 @@ function waitForOpen(ws: WebSocket, timeoutMs: number): Promise<void> {
     return Promise.resolve();
   }
   if (ws.readyState === ws.CLOSING || ws.readyState === ws.CLOSED) {
-    return Promise.reject(new LocalizedError('transport.webSocketClosedBeforeOpen'));
+    return Promise.reject(new Error('WebSocket closed before open'));
   }
   return new Promise<void>((resolve, reject) => {
     const started = Date.now();
@@ -1373,12 +1394,12 @@ function waitForOpen(ws: WebSocket, timeoutMs: number): Promise<void> {
     };
     const onError = (event: any) => {
       cleanup();
-      reject(new Error(event?.message ?? t('transport.webSocketOpenFailed')));
+      reject(new Error(event?.message ?? 'WebSocket open failed'));
     };
     const onClose = (event: any) => {
       cleanup();
       const suffix = event?.reason ? `: ${event.reason}` : '';
-      reject(new LocalizedError('transport.webSocketClosedBeforeOpen2', { value1: suffix }));
+      reject(new Error(`WebSocket closed before open${suffix}`));
     };
     ws.addEventListener('open', onOpen);
     ws.addEventListener('error', onError);

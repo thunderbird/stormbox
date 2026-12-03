@@ -79,7 +79,6 @@ const title = computed(() => {
 
 const description = computed(() => {
   const count = Math.max(1, props.count);
-  const contacts = t('contactsConfirmationDialog.thisContactPlural', { count }, count);
   switch (props.kind) {
     case 'unsaved':
       return t('contactsConfirmationDialog.saveBeforeContinuingDiscardYourEditsOrCancelTo');
@@ -95,12 +94,16 @@ const description = computed(() => {
       } else if (props.permanentCount > 0) {
         knownConsequence = t('contactsConfirmationDialog.selectedContactCurrentlyNoOtherAddressBookMembershipAndPlural', { count: props.permanentCount }, props.permanentCount);
       }
-      return t('contactsConfirmationDialog.willBeRemovedFromAnyContactWhoseFinalMembership', { value1: contacts, value2: scope, value3: knownConsequence });
+      return t('contactsConfirmationDialog.removeFromAddressBook', {
+        count, addressBook: scope, consequence: knownConsequence,
+      }, count);
     }
     case 'delete-contact-trash':
-      return t('contactsConfirmationDialog.willBeRemovedFromTrashImmediatelyThisActionCannot', { value1: contacts });
+      return t('contactsConfirmationDialog.removeFromTrash', { count }, count);
     case 'delete-identity':
-      return t('contactsConfirmationDialog.willBeRemoved', { value1: props.subject || t('contactsConfirmationDialog.thisIdentity') });
+      return props.subject
+        ? t('contactsConfirmationDialog.willBeRemoved', { name: props.subject })
+        : t('contactsConfirmationDialog.unnamedIdentityWillBeRemoved');
     default: {
       const exhaustive: never = props.kind;
       return exhaustive;

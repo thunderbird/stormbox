@@ -274,7 +274,7 @@ export async function prepareComposeEmail({
 }) {
   const sourceHtml = String(request.htmlBody ?? '');
   if (hasInternalProvenanceAttribute(sourceHtml)) {
-    throw new LocalizedError('composeEmail.composeHTMLContainsAnInternalProvenanceAttribute');
+    throw new Error('Compose HTML contains an internal provenance attribute');
   }
   const regularSources = regularAttachmentSources(request.attachments);
   const extracted = extractDataUriImages(sourceHtml);

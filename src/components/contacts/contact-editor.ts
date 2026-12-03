@@ -717,7 +717,7 @@ export function organizationAdditionalDetails(
       continue;
     }
     if (title.value.trim()) {
-      details.push(`${title.kind === 'title' ? t('contactEditor.title') : t('contactEditor.role')}: ${title.value.trim()}`);
+      details.push(t(title.kind === 'title' ? 'contactEditor.titleValue' : 'contactEditor.roleValue', { name: title.value.trim() }));
     }
   }
   return details;

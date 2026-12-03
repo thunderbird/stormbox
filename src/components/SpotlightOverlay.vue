@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { t } from '../i18n/messages';
 import {
   computed,
   onBeforeUnmount,

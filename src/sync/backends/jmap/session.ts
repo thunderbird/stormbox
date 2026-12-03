@@ -53,7 +53,7 @@ function serviceKindFor(capability) {
  */
 export async function ingestSession({ session, serverOrigin, handlers }) {
   if (!session) {
-    throw new LocalizedError('session.ingestSessionRequiresASessionDocument');
+    throw new Error('ingestSession requires a session document');
   }
   const primaryAccounts = session.primaryAccounts ?? {};
   const remoteAccountId = primaryAccounts[JMAP_CAPS.MAIL]

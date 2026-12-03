@@ -150,7 +150,7 @@
     "youDoNotHavePermissionToCreateAFolder": "You do not have permission to create a folder here.",
     "thisAccountHasReachedItsFolderLimitDeleteSome": "This account has reached its folder limit. Delete some folders to make room.",
     "foldersCannotBeNestedThisDeeplyChooseAParent": "Folders cannot be nested this deeply. Choose a parent closer to the top level.",
-    "couldNotCreateTheFolder": "Could not create the folder{value1}.",
+    "couldNotCreateTheFolder": "Could not create the folder.",
     "newFolder": "New folder",
     "closeNewFolder": "Close new folder",
     "name": "Name",
@@ -160,7 +160,8 @@
     "cancel": "Cancel",
     "creating": "Creating…",
     "create": "Create",
-    "shared": "{value1} (shared)"
+    "shared": "{value1} (shared)",
+    "couldNotCreateFolderWithReason": "Could not create the folder ({reason})."
   },
   "folderManagerDialog": {
     "myAccount": "My account",
@@ -174,7 +175,7 @@
     "aFolderCannotBeMovedIntoItself": "A folder cannot be moved into itself.",
     "thisAccountHasReachedItsFolderLimitDeleteSome": "This account has reached its folder limit. Delete some folders to make room.",
     "foldersCannotBeNestedThisDeeplyChooseAParent": "Folders cannot be nested this deeply. Choose a parent closer to the top level.",
-    "couldNotUpdateTheFolder": "Could not update the folder{value1}.",
+    "couldNotUpdateTheFolder": "Could not update the folder.",
     "manageFolders": "Manage Folders",
     "closeManageFolders": "Close manage folders",
     "dragAFolderToMoveItOrSelectSeveral": "Drag a folder to move it, or select several to delete them.",
@@ -228,7 +229,8 @@
     "defaultFolders": "{value1} (default folders)",
     "deleteNamedFolder": "Delete “{name}”?",
     "deleteNamedNonemptyFolder": "“{name}” still contains mail. Deleting it will {action} any message not filed in another folder.",
-    "theyContainMessages": "They contain {count} message. | They contain {count} messages."
+    "theyContainMessages": "They contain {count} message. | They contain {count} messages.",
+    "couldNotUpdateFolderWithReason": "Could not update the folder ({reason})."
   },
   "folderNode": {
     "expandFolder": "Expand folder",
@@ -251,7 +253,6 @@
     "couldNotConnect": "Could not connect.",
     "connectingToYourAccount": "Connecting to your account…",
     "webmailIsInEarlyAlphaAndSubjectToFrequent": "Webmail is in early alpha and subject to frequent changes and instability",
-    "thundermail": "Thundermail",
     "signInWithYourAppPassword": "Sign in with your app password.",
     "username": "Username",
     "appPassword": "App password",
@@ -455,7 +456,6 @@
     "fontFamily": "Font family",
     "fontSize": "Font size",
     "textColor": "Text color",
-    "a": "A",
     "highlightColor": "Highlight color",
     "insertImage": "Insert image",
     "insertOrRemoveLink": "Insert or remove link",
@@ -484,7 +484,6 @@
     "redo": "Redo",
     "redoYShiftZ": "Redo ({value1}+Y / {value2}+Shift+Z)",
     "linkURL": "Link URL",
-    "httpsExampleCom": "https://example.com",
     "cancel": "Cancel",
     "removeLink": "Remove link",
     "applyLink": "Apply link",
@@ -541,9 +540,6 @@
   },
   "tagPickerPopover": {
     "tags": "Tags"
-  },
-  "thundermailLogo": {
-    "thundermail": "Thundermail"
   },
   "topNavMenu": {
     "openMenu": "Open menu",
@@ -638,7 +634,8 @@
     "additionalPreservedAffiliationDetails": "Additional preserved affiliation details",
     "removeThisWorkAffiliation": "Remove this work affiliation",
     "otherPreservedTitles": "Other preserved titles",
-    "title": "Title"
+    "titleValue": "Title: {name}",
+    "roleValue": "Role: {name}"
   },
   "contactDateSection": {
     "noYear": "No year",
@@ -683,11 +680,11 @@
     "notes": "Notes",
     "workAffiliations": "Work affiliations",
     "work": "Work",
-    "title": "Title",
-    "role": "Role",
     "addressBooks": "Address books",
     "none": "None",
-    "noAdditionalContactDetails": "No additional contact details."
+    "noAdditionalContactDetails": "No additional contact details.",
+    "titleValue": "Title: {name}",
+    "roleValue": "Role: {name}"
   },
   "contactLabelDropdown": {
     "custom": "Custom",
@@ -742,21 +739,20 @@
     "thisAddressBookWasRemovedWhileYouWereEditing": "This address book was removed while you were editing. Save to try your draft, discard it, or cancel to keep editing.",
     "basedOnTheCurrentContactDataNoneWillMove": "Based on the current contact data, none will move to Trash.",
     "thisIsCurrentlyTheContactSOnlyAddressBook": "This is currently the contact’s only address-book membership, so it will move to Trash and remain recoverable for 30 days.",
-    "thisIdentity": "This identity",
-    "willBeRemoved": "“{value1}” will be removed.",
+    "willBeRemoved": "“{name}” will be removed.",
     "deleteForever": "Delete forever",
     "cancel": "Cancel",
     "discard": "Discard",
     "saving": "Saving…",
     "save": "Save",
     "deleting": "Deleting…",
-    "willBeRemovedFromAnyContactWhoseFinalMembership": "{value1} will be removed from {value2}. Any contact whose final membership is removed will move to Trash. {value3}",
-    "willBeRemovedFromTrashImmediatelyThisActionCannot": "{value1} will be removed from Trash immediately. This action cannot be undone.",
     "deleteThisContactFromPlural": "Delete this contact from {addressBook}? | Delete {count} contacts from {addressBook}?",
     "deleteThisContactForeverPlural": "Delete this contact forever? | Delete {count} contacts forever?",
-    "thisContactPlural": "This contact | These {count} contacts",
     "selectedContactCurrentlyNoOtherAddressBookMembershipAndPlural": "{count} selected contact currently has no other address-book membership and will move to Trash for 30 days. | {count} selected contacts currently have no other address-book membership and will move to Trash for 30 days.",
-    "delete": "Delete"
+    "delete": "Delete",
+    "removeFromAddressBook": "This contact will be removed from {addressBook}. Any contact whose final membership is removed will move to Trash. {consequence} | These {count} contacts will be removed from {addressBook}. Any contact whose final membership is removed will move to Trash. {consequence}",
+    "removeFromTrash": "This contact will be removed from Trash immediately. This action cannot be undone. | These {count} contacts will be removed from Trash immediately. This action cannot be undone.",
+    "unnamedIdentityWillBeRemoved": "“This identity” will be removed."
   },
   "contactsRail": {
     "moveContactsTo": "Move contacts to {value1}",
@@ -870,10 +866,10 @@
     "birthday": "Birthday",
     "wedding": "Wedding",
     "death": "Death",
-    "title": "Title",
-    "role": "Role",
     "home": "Home",
-    "department": "Department: {value1}"
+    "department": "Department: {value1}",
+    "titleValue": "Title: {name}",
+    "roleValue": "Role: {name}"
   },
   "directoryTypes": {
     "noName": "(no name)",
@@ -946,8 +942,6 @@
     "namesCanUseAnyLanguageUpToCharacters": "Names can use any language, up to {value1} characters.",
     "colorOf": "Color of {value1}",
     "nameOf": "Name of {value1}",
-    "press": "Press",
-    "toToggle": "to toggle",
     "moveUp": "Move {value1} up",
     "moveDown": "Move {value1} down",
     "deleteTag": "Delete tag {value1}",
@@ -956,7 +950,7 @@
     "setByAnotherClientOrAMailRuleGive": "Set by another client or a mail rule. Give one a name and color to use it as a tag.",
     "useAsATag": "Use {value1} as a tag",
     "keywordLabel": "{label} {keyword}",
-    "shortcutHint": "{before} {key} {after}",
+    "shortcutHint": "Press {key} to toggle",
     "movedUp": "{name} moved up, now {position} of {total}.",
     "movedDown": "{name} moved down, now {position} of {total}."
   },
@@ -1140,7 +1134,6 @@
     "thisPDFViewerLinkIsInvalidCloseThisTab": "This PDF viewer link is invalid. Close this tab and try again.",
     "thePDFDidNotArriveCloseThisTabAnd": "The PDF did not arrive. Close this tab and try again.",
     "thePDFCouldNotBeOpened": "The PDF could not be opened.",
-    "pDFAttachment": "PDF attachment",
     "opening": "Opening PDF…",
     "attachment": "PDF attachment"
   },
@@ -1175,8 +1168,6 @@
   },
   "composeStore": {
     "fixInvalidRecipientsBeforeSavingOrSendingThisMessage": "Fix invalid recipients before saving or sending this message.",
-    "unhandledComposeOpenOrigin": "Unhandled compose open origin: {value1}",
-    "unhandledAttachmentStatus": "Unhandled attachment status: {value1}",
     "newMessage": "New message",
     "thisAttachmentIsMissingItsServerDataRemoveIt": "This attachment is missing its server data. Remove it or select the file again.",
     "draftCouldNotBeSaved": "Draft could not be saved.",
@@ -1214,7 +1205,8 @@
     "couldNotConfirmThisScheduleIfItWasAcceptedCombined": "Could not confirm this schedule. If it was accepted it is in your Scheduled folder; if not, the message is in Drafts.",
     "couldNotConfirmThisSendIfItWentOutCombined": "Could not confirm this send. If it went out it is in your Sent folder; if not, the message is in Drafts.",
     "couldNotConfirmWhetherThisMessageWasScheduledCheckCombined": "Could not confirm whether this message was scheduled. Check your Scheduled folder before scheduling it again.",
-    "couldNotConfirmWhetherThisMessageWasSentCheckCombined": "Could not confirm whether this message was sent. Check your Sent folder before sending it again."
+    "couldNotConfirmWhetherThisMessageWasSentCheckCombined": "Could not confirm whether this message was sent. Check your Sent folder before sending it again.",
+    "invalidRecipientsAndUnfinishedAttachments": "Fix invalid recipients before saving or sending this message. Some attachments have not finished uploading. Wait for them to finish, or retry or remove the ones that failed."
   },
   "contactsStore": {
     "thisContactNoLongerExistsDiscardTheseChangesOr": "This contact no longer exists. Discard these changes or create a new contact.",
@@ -1241,13 +1233,12 @@
     "oneOrMoreContactsAreInAReadOnly": "One or more contacts are in a read-only address book.",
     "couldNotMoveTheSelectedContactsPleaseTryAgain": "Could not move the selected contacts. Please try again.",
     "couldNotDeleteTheSelectedContactsPleaseTryAgain": "Could not delete the selected contacts. Please try again.",
-    "couldNotUpdate": "Could not update {value1}.",
     "chooseAWritableAddressBook": "Choose a writable address book.",
     "couldNotRestoreTheSelectedContactsPleaseTryAgain": "Could not restore the selected contacts. Please try again.",
     "couldNotDeleteTheSelectedContactsForeverPleaseTry": "Could not delete the selected contacts forever. Please try again.",
-    "theContactPlural": "the contact | the selected contacts",
     "contactCouldNotBeUpdatedPlural": "{count} contact could not be updated. | {count} contacts could not be updated.",
-    "contactUpdatedCouldNotBeUpdatedPlural": "{count} contact updated; {failed} could not be updated. | {count} contacts updated; {failed} could not be updated."
+    "contactUpdatedCouldNotBeUpdatedPlural": "{count} contact updated; {failed} could not be updated. | {count} contacts updated; {failed} could not be updated.",
+    "couldNotUpdateContacts": "Could not update the contact. | Could not update the selected contacts."
   },
   "mailStore": {
     "starred": "Starred",
@@ -1262,8 +1253,6 @@
     "cannotMoveTheseMessagesBecauseTheCurrentFolderIs": "Cannot move these messages because the current folder is no longer available.",
     "notJunkIsAvailableOnlyForYourPrimaryAccount": "Not junk is available only for your primary account.",
     "noInboxFolderIsConfigured": "No Inbox folder is configured.",
-    "whitelisted": "Whitelisted {value1} — {value2}",
-    "theSenders": "the senders",
     "couldNotDetermineTheSenderToWhitelist": "Could not determine the sender to whitelist.",
     "cannotDeleteMessagesBecauseTheCurrentFolderIsNo": "Cannot delete messages because the current folder is no longer available.",
     "youDoNotHavePermissionToRemoveMessagesFrom": "You do not have permission to remove messages from this folder.",
@@ -1283,28 +1272,18 @@
     "aFolderNamedAlreadyExistsHere": "A folder named “{value1}” already exists here.",
     "moveOrDeleteItsSubfoldersFirst": "Move or delete its subfolders first.",
     "couldNotDeleteFolder": "Could not delete folder ({value1}).",
-    "senders": "{value1} senders",
-    "butCouldNotBeAddedToYourTrustedContacts": "{value1}, but {value2} could not be added to your trusted contacts — future mail from them may still be treated as junk.",
     "ofSucceeded": "{value1} ({value2} of {value3} succeeded).",
     "markedAsJunkPlural": "Marked as junk | Marked {count} messages as junk",
-    "movedToInboxPlural": "moved to Inbox | moved {count} messages to Inbox",
-    "movedToInbox2Plural": "Moved {count} message to Inbox | Moved {count} messages to Inbox",
-    "movedToInbox3Plural": "Moved to Inbox | Moved {count} messages to Inbox",
+    "movedToInboxPlural": "Moved {count} message to Inbox | Moved {count} messages to Inbox",
     "sendingCanceledTheMessageIsBackInDraftsPlural": "Sending canceled. The message is back in Drafts. | Sending canceled for {count} messages. They are back in Drafts.",
     "couldNotCancelOfScheduledSendsYetCombined": "Could not cancel {arg1} of {arg2} scheduled sends yet; they will keep retrying in the background.",
     "deleteMessageFailed": "Could not delete message{detail}.",
     "deleteFolderFailed": "Could not delete folder{detail}.",
     "moveMessageFailed": "Could not move message{detail}.",
-    "moveFolderFailed": "Could not move folder{detail}.",
     "copyMessageFailed": "Could not copy message{detail}.",
-    "copyFolderFailed": "Could not copy folder{detail}.",
-    "createMessageFailed": "Could not create message{detail}.",
     "createFolderFailed": "Could not create folder{detail}.",
-    "renameMessageFailed": "Could not rename message{detail}.",
     "renameFolderFailed": "Could not rename folder{detail}.",
-    "subscribeMessageFailed": "Could not subscribe to message{detail}.",
     "subscribeFolderFailed": "Could not subscribe to folder{detail}.",
-    "unsubscribeMessageFailed": "Could not unsubscribe from message{detail}.",
     "unsubscribeFolderFailed": "Could not unsubscribe from folder{detail}.",
     "noBackend": "no sync backend available",
     "cannotMoveIntoFolder": "Cannot move messages into that folder.",
@@ -1317,7 +1296,11 @@
     "noTrashFolder": "No trash folder is configured for this account.",
     "noArchiveFolder": "No archive folder is configured for this account.",
     "noJunkFolder": "No junk folder is configured for this account.",
-    "openFolderToDelete": "Open the message's folder to delete it."
+    "openFolderToDelete": "Open the message's folder to delete it.",
+    "whitelistedSender": "Whitelisted {sender} — moved to Inbox | Whitelisted {sender} — moved {count} messages to Inbox",
+    "whitelistedSenders": "Whitelisted {senderCount} senders — moved to Inbox | Whitelisted {senderCount} senders — moved {count} messages to Inbox",
+    "couldNotWhitelistSender": "Moved to Inbox, but {sender} could not be added to your trusted contacts — future mail from them may still be treated as junk. | Moved {count} messages to Inbox, but {sender} could not be added to your trusted contacts — future mail from them may still be treated as junk.",
+    "couldNotWhitelistSenders": "Moved to Inbox, but the senders could not be added to your trusted contacts — future mail from them may still be treated as junk. | Moved {count} messages to Inbox, but the senders could not be added to your trusted contacts — future mail from them may still be treated as junk."
   },
   "formatBytes": {
     "gB": "GB",
@@ -1366,7 +1349,7 @@
     "workerRpcFailed": "Worker RPC failed"
   },
   "rpcDispatch": {
-    "databaseFailedToInitialise": "Database failed to initialise: {value1}"
+    "databaseFailedToInitialise": "Database failed to initialise: {detail}"
   },
   "workerLifecycle": {
     "workerCleanupExceededFiveSeconds": "Worker cleanup exceeded five seconds.",
@@ -1383,8 +1366,7 @@
   },
   "composeEmail": {
     "composeAttachmentHasAnInvalid": "Compose attachment {value1} has an invalid {value2}",
-    "jMAPUploadReturnedNoBlobId": "JMAP upload returned no blobId",
-    "composeHTMLContainsAnInternalProvenanceAttribute": "Compose HTML contains an internal provenance attribute"
+    "jMAPUploadReturnedNoBlobId": "JMAP upload returned no blobId"
   },
   "contactsTrash": {
     "contactsTrashDocumentContainsAMalformedEntry": "Contacts trash document contains a malformed entry",
@@ -1438,34 +1420,6 @@
     "moreThanOneCardHasTheRequestedUid": "more than one card has the requested uid",
     "theServerIgnoredTheUidFilter": "the server ignored the uid filter"
   },
-  "identities": {
-    "jMAPIdentityGetReturnedAnUnreadableSnapshot": "JMAP Identity/get returned an unreadable snapshot",
-    "jMAPIdentityGetReturnedAnIncompleteSnapshot": "JMAP Identity/get returned an incomplete snapshot",
-    "jMAPTargetedIdentityGetReturnedAnUnreadableResponse": "JMAP targeted Identity/get returned an unreadable response",
-    "jMAPTargetedIdentityGetDidNotReturn": "JMAP targeted Identity/get did not return {value1}",
-    "identityWasNotAvailableAfterCacheRepair": "Identity {value1} was not available after cache repair",
-    "identityWriteAppliedButTheCacheDidNotFollow": "identity write applied but the cache did not follow: {value1}"
-  },
-  "invoke": {
-    "jMAPReturnedNoPayload": "JMAP {value1} returned no payload ({value2})"
-  },
-  "messages": {
-    "emailGetReturnedNoPayloadForTheQueryWindow": "Email/get returned no payload for the query window",
-    "emailGetOmittedAMessageFromTheQueryWindow": "Email/get omitted a message from the query window"
-  },
-  "draftApply": {
-    "createdDraftCouldNotBeConfirmedInDrafts": "Created draft could not be confirmed in Drafts"
-  },
-  "addressbooks": {
-    "addressBookGetReconciliationWasIncomplete": "AddressBook/get reconciliation was incomplete",
-    "contactCardReconciliationWasIncomplete": "ContactCard reconciliation was incomplete",
-    "addressBookGetDidNotReturnACompleteSnapshot": "AddressBook/get did not return a complete snapshot",
-    "addressBookGetDidNotReturnAStableState": "AddressBook/get did not return a stable state",
-    "addressBookGetReturnedInvalidOrDuplicateIds": "AddressBook/get returned invalid or duplicate ids",
-    "addressBookWriteAppliedButCacheReconciliationFailed": "address book write applied but cache reconciliation failed: {value1}",
-    "destroyedAddressBookIsStillPresentAfterReconciliation": "Destroyed address book is still present after reconciliation",
-    "addressBookIsMissingAfterReconciliation": "Address book is missing after reconciliation"
-  },
   "cancelScheduledSend": {
     "thisMessageWasAlreadySentAndCanNoLonger": "This message was already sent and can no longer be canceled.",
     "theMessageNoLongerHasEnoughSchedulingStateTo": "The message no longer has enough scheduling state to confirm cancellation.",
@@ -1474,30 +1428,18 @@
     "emailGetFailed": "Email/get failed",
     "theScheduledTimeHasPassedAndTheServerNoCombined": "The scheduled time has passed and the server no longer reports this message. It may already have been sent."
   },
-  "copyToFolders": {
-    "mailboxGetFailedWhileRefreshingCopyDestination": "Mailbox/get failed while refreshing copy destination",
-    "mailboxGetOmittedACopiedDestinationFolder": "Mailbox/get omitted a copied destination folder"
-  },
   "moveToFolders": {
     "theMoveWouldLeaveTheEmailInNoMailbox": "The move would leave the Email in no mailbox."
   },
   "send": {
-    "canonicalSendAttachmentHasNoLiveDraftOwner": "Canonical send attachment has no live draft owner",
-    "canonicalSendAttachmentOwnerCouldNotBeConfirmed": "Canonical send attachment owner could not be confirmed",
     "thisSendRecordedAPhaseThisBuildCannotInterpret": "This send recorded a phase this build cannot interpret.",
     "aPreviousAttemptLeftTheOutcomeOfThisSend": "A previous attempt left the outcome of this send unknown.",
     "thisSendRecordedProgressButItsCheckpointIsUnreadable": "This send recorded progress but its checkpoint is unreadable.",
-    "atLeastOneToCcOrBccRecipientIs": "At least one To, Cc, or Bcc recipient is required.",
     "interruptedWhileSubmittingAndTheServerShowsNoEvidence": "Interrupted while submitting, and the server shows no evidence either way.",
     "thisSendWasSubmittedButItsRecordOfWhat": "This send was submitted but its record of what was sent is incomplete.",
-    "sentDraftCleanupWasNotConfirmedForDraftS": "Sent draft cleanup was not confirmed for {value1} draft(s)",
-    "serverDidNotConfirmDestroy": "server did not confirm destroy",
     "couldNotCheckWhetherAnEarlierAttemptAlreadyCombined": "Could not check whether an earlier attempt already created this message."
   },
   "outboxRunner": {
-    "outboxRunnerRequiresAccountId": "OutboxRunner requires accountId",
-    "outboxRunnerRequiresHandlers": "OutboxRunner requires handlers",
-    "outboxRunnerRequiresAProcessRowFunction": "OutboxRunner requires a processRow function",
     "interruptedWhileSendingTheOutcomeIsUnknown": "Interrupted while sending; the outcome is unknown."
   },
   "scheduleCapability": {
@@ -1509,47 +1451,18 @@
     "aTopLevelMailboxNamedExistsButHasACombined": "A top-level mailbox named {name} exists but has a different special role, so it cannot hold scheduled messages."
   },
   "session": {
-    "ingestSessionRequiresASessionDocument": "ingestSession requires a session document",
     "jMAPSessionHasNoPrimaryMailAccount": "JMAP session has no primary mail account"
   },
   "settings": {
     "settingsFolderWasNotCreated": "Settings folder was not created"
   },
-  "submissions": {
-    "emailSubmissionQueryChangedWhilePaging": "EmailSubmission query changed while paging",
-    "emailSubmissionQueryStoppedBeforeItsReportedTotal": "EmailSubmission query stopped before its reported total",
-    "emailSubmissionPagingReturnedAMalformedResponse": "EmailSubmission paging returned a malformed response",
-    "emailSubmissionRecordsChangedWhilePaging": "EmailSubmission records changed while paging",
-    "emailSubmissionPagingReturnedIncompleteRecords": "EmailSubmission paging returned incomplete records",
-    "emailSubmissionGetReturnedAMalformedResponse": "EmailSubmission/get returned a malformed response",
-    "emailSubmissionGetReturnedIncompleteRecords": "EmailSubmission/get returned incomplete records"
-  },
   "transport": {
-    "text": "{value1}: {value2} {value3}{value4}",
-    "boundedTruncatingDownloadRequiresAReadableResponseStream": "Bounded truncating download requires a readable response stream",
-    "jMAPRequestWasAborted": "JMAP request {value1} was aborted",
-    "jMAPTransferWasCancelled": "JMAP transfer {value1} was cancelled",
-    "jMAPWebSocketRequestTimedOutAfterMs": "JMAP WebSocket request {value1} timed out after {value2}ms",
-    "jMAPHTTPTransferMadeNoProgressForMs": "JMAP HTTP transfer {value1} made no progress for {value2}ms",
-    "jMAPUploadFailed": "JMAP upload failed: {value1}",
-    "jMAPSessionDoesNotAdvertiseAnUploadUrl": "JMAP session does not advertise an uploadUrl",
-    "jMAPSessionDoesNotAdvertiseADownloadUrl": "JMAP session does not advertise a downloadUrl",
-    "serverDoesNotAdvertiseUrnIetfParamsJmapWebsocket": "Server does not advertise urn:ietf:params:jmap:websocket",
-    "webSocketIsNotOpen": "WebSocket is not open",
-    "webSocketClosed": "WebSocket closed",
-    "webSocketClosedMidRequest": "WebSocket closed mid-request",
-    "webSocketClosedBeforeOpen": "WebSocket closed before open",
-    "webSocketClosedBeforeOpen2": "WebSocket closed before open{value1}",
     "downloadTooLarge": "JMAP download exceeds the {maxBytes} byte limit",
     "downloadKnownTooLarge": "JMAP download is {actualBytes} bytes, exceeding the {maxBytes} byte limit",
-    "idleTimeout": "JMAP HTTP transfer {label} made no progress for {timeoutMs}ms",
-    "requestTimeout": "JMAP HTTP request {label} timed out after {elapsedMs}ms",
-    "requestError": "JMAP RequestError",
-    "webSocketOpenFailed": "WebSocket open failed",
-    "jMAPUploadFailed2": "JMAP upload failed",
-    "jMAPSessionFetchFailed": "JMAP session fetch failed",
-    "jMAPRequestFailed": "JMAP request failed",
-    "jMAPDownloadFailed": "JMAP download failed"
+    "uploadHttpError": "JMAP upload failed: {status} {statusText}",
+    "uploadHttpErrorWithDetail": "JMAP upload failed: {status} {statusText}\n{detail}",
+    "uploadStatusError": "JMAP upload failed: {statusText}",
+    "uploadNetworkError": "JMAP upload failed: network error"
   },
   "contactPhoto": {
     "chooseAPNGJPEGGIFOrWebPImage": "Choose a PNG, JPEG, GIF, or WebP image.",
@@ -1580,10 +1493,6 @@
   },
   "counts": {
     "messages": "{count} message | {count} messages"
-  },
-  "limits": {
-    "jMAPSessionMissingValid": "JMAP Session missing valid {value1}",
-    "jMAPAccountMissingValidMaxSizeAttachmentsPerEmail": "JMAP account {value1} missing valid maxSizeAttachmentsPerEmail"
   },
   "bulkOperationOverlay": {
     "itemCount": "{count} {item}"

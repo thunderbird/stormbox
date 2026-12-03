@@ -64,7 +64,7 @@ onBeforeUnmount(() => window.removeEventListener('pageshow', onPageShow));
 
       <div class="login-card">
         <ThundermailLogo :size="56" class="login-card__logo" />
-        <h1 class="login-card__title">{{ t('loginGate.thundermail') }}</h1>
+        <h1 class="login-card__title">Thundermail</h1>
         <p class="login-card__subtitle">{{ t('loginGate.signInWithYourAppPassword') }}</p>
 
         <form class="login-card__password" @submit="submitPassword">

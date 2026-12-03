@@ -886,7 +886,9 @@ function describeFolderOpFailure(reason?: string): string {
     case 'tooDeep':
       return t('folderManagerDialog.foldersCannotBeNestedThisDeeplyChooseAParent');
     default:
-      return t('folderManagerDialog.couldNotUpdateTheFolder', { value1: reason ? ` (${reason})` : '' });
+      return reason
+        ? t('folderManagerDialog.couldNotUpdateFolderWithReason', { reason })
+        : t('folderManagerDialog.couldNotUpdateTheFolder');
   }
 }
 

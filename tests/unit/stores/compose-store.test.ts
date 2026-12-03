@@ -12,6 +12,7 @@ vi.mock('../../../src/services/auth', () => ({
 
 import { __resetRepositoryForTests, __setRepositoryForTests } from '../../../src/composables/useRepository';
 import { COMPOSE_STATE, MUTATION_TYPE } from '../../../src/constants/states';
+import { i18n, setLocaleMessages } from '../../../src/i18n';
 import { useAuthStore } from '../../../src/stores/auth-store';
 import { useMailStore } from '../../../src/stores/mail-store';
 import { useSettingsStore } from '../../../src/stores/settings-store';
@@ -1906,6 +1907,18 @@ describe('compose-store send safety', () => {
     await expect(composeStore.send()).resolves.toBe(false);
     expect(composeStore.error)
       .toBe('Fix invalid recipients before saving or sending this message.');
+
+    setLocaleMessages('de', {
+      composeStore: { fixInvalidRecipientsBeforeSavingOrSendingThisMessage: 'Empfänger korrigieren.' },
+    });
+    try {
+      i18n.global.locale.value = 'de';
+      expect(composeStore.error).toBe('Empfänger korrigieren.');
+      composeStore.setRecipientEntries('cc', []);
+      expect(composeStore.error).toBeNull();
+    } finally {
+      i18n.global.locale.value = 'en';
+    }
   });
 
   it('refuses a send whose recipients an unclosed comment hid', async () => {

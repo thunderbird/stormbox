@@ -1,6 +1,11 @@
 import english from '../locales/en.json' with { type: 'json' };
 
 export type MessageParams = Record<string, unknown>;
+
+function namedParams(value: unknown): MessageParams {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value as MessageParams : {};
+}
+
 type Translator = (key: string, params: MessageParams, count?: number) => string;
 let translate: Translator | undefined;
 
@@ -11,6 +16,7 @@ export function installTranslator(translator: Translator): void {
 
 /** English-only diagnostic fallback, without a Vue dependency in workers. */
 export function sourceText(key: string, params: MessageParams = {}, count?: number): string {
+  params = namedParams(params);
   let value: unknown = english;
   for (const segment of key.split('.')) {
     value = value && typeof value === 'object' && Object.hasOwn(value, segment)
@@ -44,7 +50,7 @@ export class LocalizedError extends Error {
 export function errorMessage(error: unknown): string {
   if (error && typeof error === 'object' && 'messageKey' in error
     && typeof error.messageKey === 'string') {
-    const message = t(error.messageKey, ('messageParams' in error ? error.messageParams : {}) as MessageParams);
+    const message = t(error.messageKey, namedParams('messageParams' in error ? error.messageParams : null));
     if (message !== error.messageKey) return message;
     if ('message' in error && typeof error.message === 'string') return error.message;
   }
@@ -54,7 +60,7 @@ export function errorMessage(error: unknown): string {
 export function errorDescription(error: unknown): string | null {
   if (!error || typeof error !== 'object') return null;
   if ('descriptionKey' in error && typeof error.descriptionKey === 'string') {
-    const description = t(error.descriptionKey, ('descriptionParams' in error ? error.descriptionParams : {}) as MessageParams);
+    const description = t(error.descriptionKey, namedParams('descriptionParams' in error ? error.descriptionParams : null));
     if (description !== error.descriptionKey) return description;
   }
   if ('description' in error && typeof error.description === 'string') return error.description;

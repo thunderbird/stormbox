@@ -158,12 +158,12 @@ const blockElementNames = new Set([
   'FIGURE',
   'FIGCAPTION',
   'FOOTER',
-  "H1",
-  "H2",
-  "H3",
-  "H4",
-  "H5",
-  "H6",
+  'H1',
+  'H2',
+  'H3',
+  'H4',
+  'H5',
+  'H6',
   'HEADER',
   'LI',
   'OL',
@@ -180,11 +180,11 @@ const blockElementNames = new Set([
   'UL',
 ]);
 const fontOptions = [
-  { get label() { return t('richTextEditor.sans'); }, value: "Arial, sans-serif" },
-  { get label() { return t('richTextEditor.serif'); }, value: "Georgia, serif" },
-  { get label() { return t('richTextEditor.mono'); }, value: "\"Courier New\", monospace" },
-  { get label() { return t('richTextEditor.verdana'); }, value: "Verdana, sans-serif" },
-  { get label() { return t('richTextEditor.times'); }, value: "\"Times New Roman\", serif" },
+  { get label() { return t('richTextEditor.sans'); }, value: 'Arial, sans-serif' },
+  { get label() { return t('richTextEditor.serif'); }, value: 'Georgia, serif' },
+  { get label() { return t('richTextEditor.mono'); }, value: '"Courier New", monospace' },
+  { get label() { return t('richTextEditor.verdana'); }, value: 'Verdana, sans-serif' },
+  { get label() { return t('richTextEditor.times'); }, value: '"Times New Roman", serif' },
 ];
 const fontSizeOptions = [
   { get label() { return t('richTextEditor.small'); }, value: '12px' },
@@ -946,22 +946,22 @@ function registerKeyboardShortcut(
 
 function registerKeyboardShortcuts() {
   if (!squire) return;
-  ["Ctrl-b", "Ctrl-B", "Meta-b", "Meta-B"].forEach((key) => registerKeyboardShortcut(
+  ['Ctrl-b', 'Ctrl-B', 'Meta-b', 'Meta-B'].forEach((key) => registerKeyboardShortcut(
     key,
     (editor, range) => toggleFormatInRange(editor, 'B', null, range),
   ));
-  ["Ctrl-i", "Ctrl-I", "Meta-i", "Meta-I"].forEach((key) => registerKeyboardShortcut(
+  ['Ctrl-i', 'Ctrl-I', 'Meta-i', 'Meta-I'].forEach((key) => registerKeyboardShortcut(
     key,
     (editor, range) => toggleFormatInRange(editor, 'I', null, range),
   ));
-  ["Ctrl-u", "Ctrl-U", "Meta-u", "Meta-U"].forEach((key) => registerKeyboardShortcut(
+  ['Ctrl-u', 'Ctrl-U', 'Meta-u', 'Meta-U'].forEach((key) => registerKeyboardShortcut(
     key,
     (editor, range) => toggleFormatInRange(editor, 'U', null, range),
   ));
-  ["Ctrl-z", "Meta-z"].forEach((key) => registerKeyboardShortcut(key, (editor) => editor.undo()));
-  ["Ctrl-y", "Meta-y", "Ctrl-Shift-z", "Ctrl-Shift-Z", "Meta-Shift-z", "Meta-Shift-Z"]
+  ['Ctrl-z', 'Meta-z'].forEach((key) => registerKeyboardShortcut(key, (editor) => editor.undo()));
+  ['Ctrl-y', 'Meta-y', 'Ctrl-Shift-z', 'Ctrl-Shift-Z', 'Meta-Shift-z', 'Meta-Shift-Z']
     .forEach((key) => registerKeyboardShortcut(key, (editor) => editor.redo()));
-  ["Ctrl-k", "Meta-k"].forEach((key) => {
+  ['Ctrl-k', 'Meta-k'].forEach((key) => {
     squire?.setKeyHandler(key, (_editor, event, range) => {
       event.preventDefault();
       lastSelection = range.cloneRange();
@@ -1028,7 +1028,7 @@ function scheduleToolbarOverflowUpdate() {
  * items inside the dropdowns are not toolbar stops; a <details> hides them
  * until its summary is activated.
  */
-const TOOLBAR_CONTROL_SELECTOR = "button, summary, input, select";
+const TOOLBAR_CONTROL_SELECTOR = 'button, summary, input, select';
 let toolbarTabStop: HTMLElement | null = null;
 
 function toolbarControls(): HTMLElement[] {
@@ -1375,7 +1375,7 @@ defineExpose({
           </div>
         </AppDropdown>
         <label class="toolbar-color" :title="t('richTextEditor.textColor')">
-          <span>{{ t('richTextEditor.a') }}</span>
+          <span>{{ 'A' }}</span>
           <input
             type="color"
             :value="toolbarState.textColor"
@@ -1796,7 +1796,7 @@ defineExpose({
           type="url"
           inputmode="url"
           autocomplete="url"
-          :placeholder="t('richTextEditor.httpsExampleCom')"
+          :placeholder="'https://example.com'"
           :aria-invalid="linkError ? 'true' : undefined"
           :aria-describedby="linkError ? 'editor-link-error' : undefined"
         >

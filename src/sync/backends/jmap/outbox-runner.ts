@@ -115,10 +115,10 @@ export class OutboxRunner {
     processRow: ProcessRow;
     options?: any;
   }) {
-    if (accountId == null) throw new LocalizedError('outboxRunner.outboxRunnerRequiresAccountId');
-    if (!handlers) throw new LocalizedError('outboxRunner.outboxRunnerRequiresHandlers');
+    if (accountId == null) throw new Error('OutboxRunner requires accountId');
+    if (!handlers) throw new Error('OutboxRunner requires handlers');
     if (typeof processRow !== 'function') {
-      throw new LocalizedError('outboxRunner.outboxRunnerRequiresAProcessRowFunction');
+      throw new Error('OutboxRunner requires a processRow function');
     }
     this._accountId = accountId;
     this._handlers = handlers;

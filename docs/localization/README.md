@@ -1,12 +1,17 @@
 # Stormbox string requirements
 
-- Put every app-owned string people read or hear in [the English catalog](../../src/locales/en.json). Include labels, accessible names, announcements, help, errors, and generated copy such as reply headers.
-- Keep code, HTML, CSS, URLs, identifiers, protocol values, shortcut bindings, developer diagnostics, and saved names out of the catalog. Keep user and server data as supplied. Pass any displayed data as an argument. Use stable values for comparisons, parsing, and storage.
-- Write complete messages with punctuation. Use named placeholders such as `{name}` and `{number}`. Translators can move them within the message and must preserve their names. Use `LocalizedText` with named slots for inline markup such as links or bold text. Render translations as text, never with `v-html`.
-- Write complete plural forms separated by ` | `. Use the same placeholder for the same value across forms and pass the numeric count to `t` as its third argument. Use the locale's CLDR categories in this order where applicable: zero, one, two, few, many, other. English uses one and other, with an optional explicit zero form. Register each catalog with `setLocaleMessages` so Vue I18n uses its plural rules.
-- Keep existing wording, date and number formatting, and behavior when extracting strings. English ships as the initial and fallback locale.
+Put every app-written string people read or hear in [the English catalog](../../src/locales/en.json). Include labels, accessible names, announcements, help, errors shown in the UI, and generated copy such as reply headers.
 
-For example, a display-only label can use `"copyLabel": "{name} (Copy {number})"`.
-Call `t('example.copyLabel', { name, number })`. A translator can write `"Copy {number} of {name}"` with the same arguments. The code that assigns a saved contact or identity name uses the existing fixed format.
+Keep these values in code or data:
 
-Run `npm run check:locales` in the dev container. It checks message syntax, placeholders, plural forms, and references. See [Vue I18n message syntax](https://vue-i18n.intlify.dev/guide/essentials/syntax) and [component interpolation](https://vue-i18n.intlify.dev/guide/advanced/component).
+- HTML, CSS, URLs, identifiers, protocol values, and keyboard bindings. Translate display labels such as `Ctrl` and `Esc` where appropriate.
+- Brand names and fixed values the app writes, such as default tag names and generated contact or identity copy names. Pass user and server data through as supplied. Use stable values when comparing or parsing data.
+- Developer diagnostics that the UI never displays.
+
+Write complete messages with punctuation. Give each new placeholder a name that describes its value and pass that name to `t`. Translators keep placeholder names and can move them. For example, the catalog has `"{name} moved up, now {position} of {total}."` and the code calls `t('tagDefinitionsEditor.movedUp', { name, position, total })`. A translation can use the order `"{position} of {total} — {name} moved up."`
+
+Use `LocalizedText` with named slots for inline links or other markup. Render translations as text and keep HTML in the template. Escape literal braces, pipes, and at signs with [Vue I18n literal interpolation](https://vue-i18n.intlify.dev/guide/essentials/syntax#literal-interpolation), for example `{'@'}`.
+
+For plurals, write complete forms separated by ` | ` and pass the numeric count as the third argument, as in `t('counts.messages', { count }, count)`. Include `{count}` in each form that displays it. Use the locale's CLDR categories in order: zero, one, two, few, many, other. English uses one and other, with an optional explicit zero form. Register catalogs with `setLocaleMessages` in [src/i18n/index.ts](../../src/i18n/index.ts).
+
+Preserve existing English wording, number and date formats, and behavior when extracting text. English is the initial and fallback locale. Run `npm run check:locales` in the dev container to check syntax, placeholders, plurals, and missing or unused keys.

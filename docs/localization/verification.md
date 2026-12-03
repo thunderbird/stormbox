@@ -1,6 +1,6 @@
 # Localization validation
 
-Validated on 2026-10-28 in the worktree's dev container. The patch extracts application strings while preserving existing English output and behavior. It adds no language selector or non-English production catalog. Existing test assertions remain unchanged.
+This record covers the 2026-10-28 validation in the worktree's dev container. The patch extracts application strings while preserving existing English output and behavior. It adds no language selector or non-English production catalog. Existing test assertions remain unchanged.
 
 ## Passing checks
 
@@ -19,4 +19,4 @@ The full local run recorded 255 passed, 11 skipped, one flaky test, and three fa
 
 The remaining Chromium method-error failure saw two empty Sent baseline reads followed by 50 older messages. Its retry sent over HTTP before the WebSocket-only fault injector connected. Firefox passed that test. The Firefox walkthrough's contact fixture reported an incomplete sync (`needsFullSync: true`), then passed on retry. Read-only review found no changed send/cache or contact-sync logic responsible for these readiness assumptions; the existing tests were not weakened.
 
-[Fresh-stack CI run 40752513810](https://github.com/thunderbird/stormbox/actions/runs/40752513810) passed Chromium, Firefox, unit tests, and typecheck at `177d666`. The final follow-up changes only this validation record and the task checklist. [PR #233 checks](https://github.com/thunderbird/stormbox/pull/233/checks) show any subsequent rerun. Repository-wide lint still has six existing `no-var` / `eqeqeq` errors in untouched BrowserStack tests; source lint passes.
+[Fresh-stack CI run 40752513810](https://github.com/thunderbird/stormbox/actions/runs/40752513810) passed Chromium, Firefox, unit tests, and typecheck at `177d666`. [PR #233 checks](https://github.com/thunderbird/stormbox/pull/233/checks) show any subsequent rerun. Repository-wide lint still has six existing `no-var` / `eqeqeq` errors in untouched BrowserStack tests; source lint passes.

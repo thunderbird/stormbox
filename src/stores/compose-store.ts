@@ -87,15 +87,15 @@ export type RecipientField = 'to' | 'cc' | 'bcc';
 type PendingDiscardIntent = 'discard-all' | 'keep-confirmed';
 
 export const RECIPIENT_FIELDS: readonly RecipientField[] = ['to', 'cc', 'bcc'];
-export const INVALID_RECIPIENT_MESSAGE =
-  sourceText('composeStore.fixInvalidRecipientsBeforeSavingOrSendingThisMessage');
+const INVALID_RECIPIENT_KEY = 'composeStore.fixInvalidRecipientsBeforeSavingOrSendingThisMessage';
+export const INVALID_RECIPIENT_MESSAGE = sourceText(INVALID_RECIPIENT_KEY);
 export const UNFINISHED_ATTACHMENT_MESSAGE =
   sourceText('composeStore.someAttachmentsHaveNotFinishedUploadingWaitForThemCombined');
-const invalidRecipientMessages = new Set([INVALID_RECIPIENT_MESSAGE]);
-function invalidRecipientMessage(): string {
-  const message = t('composeStore.fixInvalidRecipientsBeforeSavingOrSendingThisMessage');
-  invalidRecipientMessages.add(message);
-  return message;
+const invalidRecipientIssue = Symbol('invalid recipients');
+type ComposeIssue = string | typeof invalidRecipientIssue | null;
+
+function describeComposeIssue(issue: ComposeIssue): string | null {
+  return issue === invalidRecipientIssue ? t(INVALID_RECIPIENT_KEY) : issue;
 }
 /** Share of an attachment's progress bar covered by the byte upload; the draft save fills the rest. */
 const ATTACHMENT_UPLOAD_PROGRESS_SHARE = 90;
@@ -238,6 +238,8 @@ export interface ComposeSession {
   dockedSendFailure: boolean;
   error: string | null;
   saveError: string | null;
+  errorIssue: ComposeIssue;
+  saveErrorIssue: ComposeIssue;
   isSaving: boolean;
   isDiscarding: boolean;
   closePromptOpen: boolean;
@@ -278,11 +280,11 @@ function assertNever(value: never): never {
 }
 
 function assertNeverOpenOrigin(value: never): never {
-  throw new LocalizedError('composeStore.unhandledComposeOpenOrigin', { value1: String(value) });
+  throw new Error(`Unhandled compose open origin: ${String(value)}`);
 }
 
 function assertNeverAttachmentStatus(value: never): never {
-  throw new LocalizedError('composeStore.unhandledAttachmentStatus', { value1: String(value) });
+  throw new Error(`Unhandled attachment status: ${String(value)}`);
 }
 
 export function isExpandedPresentation(presentation: ComposePresentation): boolean {
@@ -1488,14 +1490,18 @@ export const useComposeStore = defineStore('compose', () => {
     nextDraft.htmlBody = stripInternalProvenanceHtml(initialEditorHtml);
     const id = makeSessionId();
     sessionGeneration += 1;
-    const session: ComposeSession = reactive({
+    const session = reactive<ComposeSession>({
       id,
       presentation: COMPOSE_PRESENTATION.EXPANDED,
       status: COMPOSE_STATE.EDITING,
       sendingScheduledAt: null,
       dockedSendFailure: false,
-      error: null,
-      saveError: null,
+      errorIssue: null,
+      saveErrorIssue: null,
+      get error() { return describeComposeIssue(this.errorIssue); },
+      set error(value) { this.errorIssue = value; },
+      get saveError() { return describeComposeIssue(this.saveErrorIssue); },
+      set saveError(value) { this.saveErrorIssue = value; },
       isSaving: false,
       isDiscarding: false,
       closePromptOpen: false,
@@ -1666,8 +1672,8 @@ export const useComposeStore = defineStore('compose', () => {
         .map((entry) => entry.text);
     }
     if (!hasInvalidRecipientPills(session)) {
-      if (invalidRecipientMessages.has(session.saveError)) session.saveError = null;
-      if (invalidRecipientMessages.has(session.error)) session.error = null;
+      if (session.saveErrorIssue === invalidRecipientIssue) session.saveError = null;
+      if (session.errorIssue === invalidRecipientIssue) session.error = null;
     }
   }
 
@@ -1971,7 +1977,7 @@ export const useComposeStore = defineStore('compose', () => {
       }
     }
     current.seedJson = checkpointJson;
-    current.saveError = hasInvalidRecipientPills(current) ? invalidRecipientMessage() : null;
+    current.saveErrorIssue = hasInvalidRecipientPills(current) ? invalidRecipientIssue : null;
     current.failedSaveMutationId = null;
     current.failedSaveSeedJson = null;
     current.failedSaveRequest = null;
@@ -2193,7 +2199,7 @@ export const useComposeStore = defineStore('compose', () => {
     const current = sessionById(session.id);
     if (current?.attachments.some((attachment) => !attachment.canonicalBlobId)) {
       current.error = hasInvalidRecipientPills(current)
-        ? `${invalidRecipientMessage()} ${t('composeStore.someAttachmentsHaveNotFinishedUploadingWaitForThemCombined')}`
+        ? t('composeStore.invalidRecipientsAndUnfinishedAttachments')
         : t('composeStore.someAttachmentsHaveNotFinishedUploadingWaitForThemCombined');
       return false;
     }
@@ -2224,8 +2230,8 @@ export const useComposeStore = defineStore('compose', () => {
         const session = sessionById(sessionId);
         const saveFailed = !!session
           && !session.isSaving
-          && session.saveError != null
-          && !invalidRecipientMessages.has(session.saveError);
+          && session.saveErrorIssue != null
+          && session.saveErrorIssue !== invalidRecipientIssue;
         return saveFailed
           ? { state: 'failed', get error() { return t('composeStore.couldNotSaveItToTheDraft'); } }
           : { state: 'uploading', progress: ATTACHMENT_UPLOAD_PROGRESS_SHARE };
@@ -2679,12 +2685,15 @@ export const useComposeStore = defineStore('compose', () => {
     return session.id;
   }
 
-  function failSend(message: string, sessionId: string | null = activeSessionId.value): false {
+  function failSend(
+    issue: NonNullable<ComposeIssue>,
+    sessionId: string | null = activeSessionId.value,
+  ): false {
     const session = sessionById(sessionId);
     if (session) {
       session.status = COMPOSE_STATE.FAILED;
       session.sendingScheduledAt = null;
-      session.error = message;
+      session.errorIssue = issue;
       const runtime = autosaveRuntime.get(session.id);
       if (runtime) {
         runtime.blocked = false;
@@ -2701,7 +2710,7 @@ export const useComposeStore = defineStore('compose', () => {
       }
     } else {
       fallbackStatus.value = COMPOSE_STATE.FAILED;
-      fallbackError.value = message;
+      fallbackError.value = describeComposeIssue(issue);
     }
     return false;
   }
@@ -2818,7 +2827,7 @@ export const useComposeStore = defineStore('compose', () => {
     // for (CS-2.4).
     const rejected = RECIPIENT_FIELDS.flatMap((field) => session.rejectedRecipients[field]);
     if (rejected.length > 0) {
-      return failSend(invalidRecipientMessage(), session.id);
+      return failSend(invalidRecipientIssue, session.id);
     }
     // Any of the three carries the message, so requiring To would refuse a
     // send the user has every right to make (CS-2.2).

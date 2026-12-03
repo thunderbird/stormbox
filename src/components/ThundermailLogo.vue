@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { t } from '../i18n/messages';
 defineProps({
   size: { type: Number, default: 56 },
 });
@@ -10,7 +9,7 @@ defineProps({
     src="/logo.png"
     :width="size"
     :height="size"
-    :alt="t('thundermailLogo.thundermail')"
+    alt="Thundermail"
     class="thundermail-logo"
     draggable="false"
   />

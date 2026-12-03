@@ -150,7 +150,9 @@ describe('TagDefinitionsEditor', () => {
     const first = wrapper.find('[data-tag-setting="$label1"]');
     expect((first.find('.tag-editor__name').element as HTMLInputElement).value).toBe('Important');
     expect(first.find('.tag-editor__keyword').text()).toBe('Keyword $label1');
-    expect(first.find('.tag-editor__digit').text()).toBe('Press 1 to toggle');
+    expect(first.text()).toContain('Press 1 to toggle');
+    expect(first.get('.tag-editor__digit').text()).toBe('1');
+    expect(first.get('.tag-editor__digit').attributes('aria-hidden')).toBe('true');
     expect(wrapper.find('.tag-editor__count').text()).toBe(`5 of ${MAX_TAG_DEFINITIONS}`);
   });
 

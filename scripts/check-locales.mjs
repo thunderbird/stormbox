@@ -22,14 +22,17 @@ export function flattenMessages(value, prefix = '', result = Object.create(null)
 function messageFormat(message, label) {
   const { ast } = baseCompile(message, { onError(error) { throw new Error(`${label}: ${error.message}`); } });
   const branches = ast.body.cases ?? [ast.body];
-  const names = new Set();
-  for (const branch of branches) {
+  const formNames = branches.map((branch) => {
+    const names = new Set();
     for (const item of branch.items) {
       if ('index' in item) throw new Error(`${label}: use named parameters`);
       if (typeof item.key === 'string') names.add(item.key);
+      else if ('key' in item) throw new Error(`${label}: use a complete message instead of linking to another key`);
     }
-  }
-  return { names, forms: branches.length };
+    return names;
+  });
+  const names = new Set(formNames.flatMap((form) => [...form]));
+  return { names, formNames, forms: branches.length };
 }
 
 function inspectReference(key, args, plural, messages, filename, used, formats) {
@@ -146,11 +149,18 @@ function checkVue(source, messages, filename, used, formats) {
       }
       if (node.tag === 'LocalizedText' || node.tag === 'i18n-t') {
         const key = node.props.find((prop) => prop.type === NodeTypes.ATTRIBUTE && prop.name === 'keypath')?.value?.content;
+        const boundKey = node.props.find((prop) => prop.name === 'bind' && prop.arg?.content === 'keypath')?.exp?.content;
         const plural = node.props.some((prop) => prop.name === 'bind' && prop.arg?.content === 'plural');
         const slots = new Set(node.children.flatMap((child) => (child.props ?? [])
           .filter((prop) => prop.name === 'slot' && prop.arg?.isStatic)
           .map((prop) => prop.arg.content)));
         if (key) inspectReference(key, slots, plural, messages, filename, used, formats);
+        if (boundKey) {
+          const expression = scriptTree(filename, `(${boundKey})`).statements[0]?.expression;
+          for (const literal of candidates(expression, bindings).filter(ts.isStringLiteralLike)) {
+            inspectReference(literal.text, slots, plural, messages, filename, used, formats);
+          }
+        }
       }
     }
     for (const child of node.children ?? []) walkTemplate(child);
@@ -208,6 +218,12 @@ export function validateCatalogs(directory = path.resolve('src/locales')) {
       if ([...actual.names].some((name) => !expected.names.has(name) && !optional.has(name))
           || [...expected.names].some((name) => !actual.names.has(name) && !optional.has(name))) {
         throw new Error(`${label}: named parameters must match English (${[...expected.names].join(', ')})`);
+      }
+      for (const name of expected.names) {
+        if (optional.has(name) || !expected.formNames.every((form) => form.has(name))) continue;
+        if (!actual.formNames.every((form) => form.has(name))) {
+          throw new Error(`${label}: every form needs parameter ${name}`);
+        }
       }
       count += 1;
     }

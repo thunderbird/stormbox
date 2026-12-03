@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { validateCatalogs, validateReferences, validateSourceText } from '../../../scripts/check-locales.mjs';
 
@@ -25,6 +28,33 @@ describe('translation catalogs', () => {
     `, messages)).toThrow('unknown message example.missing');
     expect(() => validateSourceText("const error = { descriptionKey: 'example.missing' };", messages))
       .toThrow('unknown message example.missing');
+  });
+
+  it('requires shared parameters in every translated plural form', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'stormbox-catalogs-'));
+    try {
+      writeFileSync(join(directory, 'en.json'), JSON.stringify({
+        inbox: '{name} has one message | {name} has {count} messages',
+      }));
+      writeFileSync(join(directory, 'de.json'), JSON.stringify({
+        inbox: 'Eine Nachricht für {name} | {count} Nachrichten',
+      }));
+      expect(() => validateCatalogs(directory)).toThrow('every form needs parameter name');
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('checks slots for bound component message keys', () => {
+    const messages = { 'example.link': 'See {link}' };
+    expect(() => validateSourceText(
+      `<template><LocalizedText :keypath="'example.link'" /></template>`,
+      messages, 'Link.vue',
+    )).toThrow('missing parameter link');
+    expect(() => validateSourceText(
+      `<template><LocalizedText :keypath="'example.missing'" /></template>`,
+      messages, 'Link.vue',
+    )).toThrow('unknown message example.missing');
   });
 
   it('checks quoted template attributes and both Vue script blocks', () => {

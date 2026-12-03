@@ -17,9 +17,8 @@ function useTestCatalog() {
   setLocaleMessages('de', {
     common: { language: 'Sprache' },
     featureTour: { composeWithConfidence: 'Sicher schreiben' },
-    senderAvatar: { hsl4242: 'INVALID CSS' },
     tagPickerPanel: { tags: 'Schlagwörter' },
-    richTextEditor: { richTextEditor: 'Nachrichtentext', bold: 'Fett', b: 'INVALID', resizeObserver: 'INVALID' },
+    richTextEditor: { richTextEditor: 'Nachrichtentext', bold: 'Fett' },
     fixture: { parameter: 'Nachricht von {sender}' },
     repository: { databaseConnectionClosed: 'Datenbankverbindung geschlossen.' },
   });
@@ -64,6 +63,7 @@ describe('localization', () => {
     expect(t('fixture.copies', {}, 21)).toBe('21 копия');
     expect(t('fixture.copies', {}, 22)).toBe('22 копии');
     expect(t('fixture.copies', {}, 12)).toBe('12 копий');
+    expect(t('counts.messages', {}, 12)).toBe('12 messages');
     expect(t('fixture.copyLabel', { name: 'Ada', number: 2 })).toBe('Копия 2 для Ada');
   });
 
@@ -80,7 +80,11 @@ describe('localization', () => {
     expect(sourceText('repository.databaseConnectionClosed')).toBe('Database connection closed.');
     expect(errorDescription({ message: 'Internal diagnostic' })).toBeNull();
     expect(errorDescription({ description: 'Server description' })).toBe('Server description');
-    expect(errorDescription({ descriptionKey: 'old.unknownKey', description: 'Saved description' })).toBe('Saved description');
+    expect(errorDescription({
+      descriptionKey: 'old.unknownKey', description: 'Saved description', descriptionParams: null,
+    })).toBe('Saved description');
+    expect(errorMessage({ messageKey: wire.messageKey, messageParams: null, message: wire.message }))
+      .toBe('Datenbankverbindung geschlossen.');
     wrapper.unmount();
   });
 
@@ -101,7 +105,6 @@ describe('localization', () => {
       body.element.dispatchEvent(new Event('mouseup', { bubbles: true }));
       await editor.get('[aria-label="Fett"]').trigger('click');
       expect(body.element.querySelector('b, strong')).not.toBeNull();
-      expect(body.element.querySelector('invalid')).toBeNull();
       expect(senderAvatarStyle('Ada').background).toMatch(/^hsl\(\d+ 42% 42%\)$/);
     } finally { tags.unmount(); editor.unmount(); }
   });
