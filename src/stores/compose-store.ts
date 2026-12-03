@@ -274,7 +274,7 @@ function hasInvalidRecipientPills(session: ComposeSession): boolean {
 }
 
 function assertNever(value: never): never {
-  throw new LocalizedError('composeStore.unhandledComposePresentation', { value1: String(value) });
+  throw new Error(`Unhandled compose presentation: ${String(value)}`);
 }
 
 function assertNeverOpenOrigin(value: never): never {
@@ -3024,7 +3024,7 @@ export const useComposeStore = defineStore('compose', () => {
     try {
       const failed = await repo.getPendingMutationError(mutationId);
       const error = failed?.error_json ? JSON.parse(failed.error_json) : null;
-      return errorDescription(error);
+      return errorDescription(error) ?? (typeof error?.message === 'string' ? error.message : null);
     } catch {
       return null;
     }

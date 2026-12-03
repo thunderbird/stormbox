@@ -25,7 +25,7 @@ const pillEl = ref<HTMLElement | null>(null);
 const visible = computed(() => store.enabled && store.count > 0);
 const label = computed(() => t('featureBeaconMenu.new', { value1: store.count }));
 const ariaLabel = computed(() =>
-  t('featureBeaconMenu.newOpenTheListPlural', { arg1: store.count, arg2: store.count }, store.count));
+  t('featureBeaconMenu.newOpenTheListPlural', { count: store.count }, store.count));
 
 onClickOutside(detailsEl, () => {
   if (detailsEl.value?.open) detailsEl.value.open = false;

@@ -1668,13 +1668,13 @@ describe('compose-store send safety', () => {
     expect(lastRepo.insertPendingMutation).not.toHaveBeenCalled();
   });
 
-  it('keeps the compose session recoverable when scheduling is rejected', async () => {
+  it.each(['description', 'message'])('shows the saved %s when scheduling is rejected', async (field) => {
     const composeStore = await composerWithOutcome(
       { attempted: 1, succeeded: 0, failed: 1 },
       {
         type: 'scheduleCapabilityUnavailable',
         terminal: true,
-        description: 'Delayed submission is unavailable.',
+        [field]: 'Delayed submission is unavailable.',
       },
     );
     const sessionId = composeStore.open({

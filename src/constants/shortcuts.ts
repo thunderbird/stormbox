@@ -234,6 +234,11 @@ export function shortcutHint(action: ShortcutAction, scheme: ShortcutScheme): st
   return bindings.map(bindingHint).join(t('shortcuts.or'));
 }
 
+export function primaryShortcutHint(action: ShortcutAction, scheme: ShortcutScheme): string | null {
+  const [binding] = visibleBindings(action, scheme);
+  return binding ? bindingHint(binding) : null;
+}
+
 /** `aria-keyshortcuts` value for the action, every key spelled out; null when the scheme has none. */
 export function shortcutAria(action: ShortcutAction, scheme: ShortcutScheme): string | null {
   const bindings = visibleBindings(action, scheme, { includeHiddenHints: true });

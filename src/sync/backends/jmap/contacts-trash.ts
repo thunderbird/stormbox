@@ -1460,7 +1460,7 @@ async function writableAddressBooks({
     useWebSocket,
   });
   const answer = pickResponse(response, 'AddressBook/get');
-  if (!answer || !Array.isArray(answer.list)) throw new LocalizedError('contactsTrash.addressBookGetFailed');
+  if (!answer || !Array.isArray(answer.list)) throw new Error('AddressBook/get failed');
   return new Map(answer.list.flatMap((book: any) =>
     typeof book?.id === 'string'
       ? [[book.id, book.myRights?.mayWrite === true]]
@@ -1523,7 +1523,11 @@ async function resolveCardsByUid({
       || answer.total !== answer.ids.length
     ) {
       const methodError = pickResponseById(response, 'error', queryCallId);
-      throw new LocalizedError('contactsTrash.contactCardQueryDidNotAnswerUidRecovery', { value1: methodError?.type ? ` (${methodError.type})` : '' });
+      throw new Error(
+        `ContactCard/query did not answer uid recovery${
+          methodError?.type ? ` (${methodError.type})` : ''
+        }`,
+      );
     }
     const cardsByUid = new Map<string, Array<{ id: string; uid: string }>>();
     for (let getOffset = 0; getOffset < answer.ids.length; getOffset += getCap) {
@@ -1546,7 +1550,7 @@ async function resolveCardsByUid({
         || typeof getAnswer.state !== 'string'
         || getAnswer.notFound.length !== 0
       ) {
-        throw new LocalizedError('contactsTrash.contactCardGetDidNotConfirmUidRecovery');
+        throw new Error('ContactCard/get did not confirm uid recovery');
       }
       const selectedIds = new Set(ids);
       const seenIds = new Set<string>();
@@ -1558,7 +1562,7 @@ async function resolveCardsByUid({
           || !uids.includes(card.uid)
           || seenIds.has(card.id)
         ) {
-          throw new LocalizedError('contactsTrash.contactCardGetReturnedMalformedUidRecoveryData');
+          throw new Error('ContactCard/get returned malformed uid recovery data');
         }
         seenIds.add(card.id);
         const matches = cardsByUid.get(card.uid) ?? [];
@@ -1566,7 +1570,7 @@ async function resolveCardsByUid({
         cardsByUid.set(card.uid, matches);
       }
       if (seenIds.size !== ids.length) {
-        throw new LocalizedError('contactsTrash.contactCardGetOmittedUidRecoveryData');
+        throw new Error('ContactCard/get omitted uid recovery data');
       }
     }
     for (const detail of chunk) {
@@ -1617,7 +1621,7 @@ export async function restoreContactTrash({
         break;
       default: {
         const exhaustive: never = lookup;
-        throw new LocalizedError('contactsTrash.unsupportedContactsTrashLookup', { value1: String(exhaustive) });
+        throw new Error(`Unsupported contacts trash lookup: ${String(exhaustive)}`);
       }
     }
   }
@@ -1636,7 +1640,7 @@ export async function restoreContactTrash({
   const createDetails = new Map<string, ContactTrashDetail>();
   for (const detail of details) {
     const resolution = resolutions.get(detail.uid);
-    if (!resolution) throw new LocalizedError('contactsTrash.contactCardUidRecoveryOmittedASelectedEntry');
+    if (!resolution) throw new Error('ContactCard uid recovery omitted a selected entry');
     switch (resolution.status) {
       case 'existing':
         result.succeededTrashIds.push(detail.id);
@@ -1652,7 +1656,7 @@ export async function restoreContactTrash({
         break;
       default: {
         const exhaustive: never = resolution;
-        throw new LocalizedError('contactsTrash.unsupportedUidResolution', { value1: String(exhaustive) });
+        throw new Error(`Unsupported uid resolution: ${String(exhaustive)}`);
       }
     }
     const destinations = detail.original_addressbook_ids.filter((id) => rights.get(id) === true);
@@ -1704,7 +1708,7 @@ export async function restoreContactTrash({
       useWebSocket,
     });
     const set = pickResponse(response, 'ContactCard/set');
-    if (!set) throw new LocalizedError('contactsTrash.contactCardSetDidNotAnswerRestore');
+    if (!set) throw new Error('ContactCard/set did not answer restore');
     for (const key of chunkKeys) {
       const detail = createDetails.get(key)!;
       const remoteId = set.created?.[key]?.id;

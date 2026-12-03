@@ -27,13 +27,19 @@ const uptime = computed(() => {
   seconds %= 3600;
   const minutes = Math.floor(seconds / 60);
   seconds %= 60;
-  return [days ? `${days}d` : '', hours || days ? `${hours}h` : '',
-    minutes || hours || days ? `${minutes}m` : '', `${seconds}s`].filter(Boolean).join(' ');
+  return [
+    days ? t('sharedWorkerStatus.uptimeDays', { days }) : '',
+    hours || days ? t('sharedWorkerStatus.uptimeHours', { hours }) : '',
+    minutes || hours || days ? t('sharedWorkerStatus.uptimeMinutes', { minutes }) : '',
+    t('sharedWorkerStatus.uptimeSeconds', { seconds }),
+  ].filter(Boolean).join(' ');
 });
 
 function duration(ms: number | null | undefined): string {
   if (ms == null) return '—';
-  return ms < 1000 ? t('sharedWorkerStatus.ms', { value1: Math.round(ms) }) : `${(ms / 1000).toFixed(2)} s`;
+  return ms < 1000
+    ? t('sharedWorkerStatus.milliseconds', { duration: Math.round(ms) })
+    : t('sharedWorkerStatus.seconds', { duration: (ms / 1000).toFixed(2) });
 }
 
 const response = computed(() => {

@@ -138,7 +138,10 @@ async function move(keyword: string, direction: -1 | 1) {
   const atEdge = direction === -1 ? index === 0 : index === definitions.value.length - 1;
   // The activated button disables at the edge; hand focus to its sibling.
   (rowButton(keyword, atEdge ? (direction === -1 ? 'down' : 'up') : label))?.focus();
-  status.value = t('tagDefinitionsEditor.movedNowOf', { value1: definition.name, value2: label, value3: index + 1, value4: definitions.value.length });
+  const position = { name: definition.name, position: index + 1, total: definitions.value.length };
+  status.value = direction === -1
+    ? t('tagDefinitionsEditor.movedUp', position)
+    : t('tagDefinitionsEditor.movedDown', position);
 }
 
 async function remove(keyword: string) {

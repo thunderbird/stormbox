@@ -1296,7 +1296,7 @@ onBeforeUnmount(() => {
                     <template v-if="deleteStage === 'confirm'">
                       {{ t('folderManagerDialog.deleteNamedFolder', { name: item.row.folder.name }) }}
                       <template v-if="editedMessageCount(item.row) > 0">
-                        {{ t('folderManagerDialog.itContainsMessagePlural', { arg1: editedMessageCount(item.row), arg2: editedMessageCount(item.row) }, editedMessageCount(item.row)) }}
+                        {{ t('folderManagerDialog.itContainsMessagePlural', { count: editedMessageCount(item.row) }, editedMessageCount(item.row)) }}
                       </template>
                     </template>
                     <template v-else>
@@ -1394,7 +1394,7 @@ onBeforeUnmount(() => {
           <p class="folder-subs__bulk-confirm">
             {{ t('folderManagerDialog.deleteFolders', { count: selectedCount }, selectedCount) }}
             <template v-if="selectedMessageCount > 0">
-              {{ t(selectedCount === 1 ? 'folderManagerDialog.itContainsMessagePlural' : 'folderManagerDialog.theyContainMessages', { arg1: selectedMessageCount, arg2: selectedMessageCount }, selectedMessageCount) }}
+              {{ t(selectedCount === 1 ? 'folderManagerDialog.itContainsMessagePlural' : 'folderManagerDialog.theyContainMessages', { count: selectedMessageCount }, selectedMessageCount) }}
             </template>
           </p>
           <span class="folder-subs__editor-spacer" />

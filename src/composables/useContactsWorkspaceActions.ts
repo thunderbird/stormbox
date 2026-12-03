@@ -398,7 +398,7 @@ export function useContactsWorkspaceActions(context: ContactsWorkspaceActionsCon
     } else if (result.failures.length > 0) {
       operationNotice.value = t('useContactsWorkspaceActions.restoredFailed', { value1: result.succeededTrashIds.length, value2: result.failures.length });
     } else {
-      operationNotice.value = t('useContactsWorkspaceActions.contactRestoredPlural', { arg1: result.succeededTrashIds.length, arg2: result.succeededTrashIds.length }, result.succeededTrashIds.length);
+      operationNotice.value = t('useContactsWorkspaceActions.contactRestoredPlural', { count: result.succeededTrashIds.length }, result.succeededTrashIds.length);
     }
     if (
       selectedEntry.value?.kind === 'trash'
@@ -425,7 +425,7 @@ export function useContactsWorkspaceActions(context: ContactsWorkspaceActionsCon
       result.failures.map((failure) => failure.trashId),
     );
     operationNotice.value = result.failures.length === 0
-      ? t('useContactsWorkspaceActions.contactDeletedForeverPlural', { arg1: result.succeededTrashIds.length, arg2: result.succeededTrashIds.length }, result.succeededTrashIds.length)
+      ? t('useContactsWorkspaceActions.contactDeletedForeverPlural', { count: result.succeededTrashIds.length }, result.succeededTrashIds.length)
       : t('useContactsWorkspaceActions.deletedFailed', { value1: result.succeededTrashIds.length, value2: result.failures.length });
     if (
       selectedEntry.value?.kind === 'trash'

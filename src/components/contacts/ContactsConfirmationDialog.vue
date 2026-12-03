@@ -65,11 +65,11 @@ const title = computed(() => {
     case 'external-addressbook-change':
       return t('contactsConfirmationDialog.addressBookChangedElsewhere');
     case 'delete-contacts-scoped':
-      return t('contactsConfirmationDialog.deleteThisContactFromPlural', { arg1: props.scopeLabel || t('contactsConfirmationDialog.thisAddressBook'), arg2: count, arg3: props.scopeLabel || t('contactsConfirmationDialog.thisAddressBook') }, count);
+      return t('contactsConfirmationDialog.deleteThisContactFromPlural', { addressBook: props.scopeLabel || t('contactsConfirmationDialog.thisAddressBook'), count }, count);
     case 'delete-identity':
       return t('contactsConfirmationDialog.deleteThisIdentity');
     case 'delete-contact-trash':
-      return t('contactsConfirmationDialog.deleteThisContactForeverPlural', { arg1: count }, count);
+      return t('contactsConfirmationDialog.deleteThisContactForeverPlural', { count }, count);
     default: {
       const exhaustive: never = props.kind;
       return exhaustive;
@@ -79,7 +79,7 @@ const title = computed(() => {
 
 const description = computed(() => {
   const count = Math.max(1, props.count);
-  const contacts = t('contactsConfirmationDialog.thisContactPlural', { arg1: count }, count);
+  const contacts = t('contactsConfirmationDialog.thisContactPlural', { count }, count);
   switch (props.kind) {
     case 'unsaved':
       return t('contactsConfirmationDialog.saveBeforeContinuingDiscardYourEditsOrCancelTo');
@@ -93,7 +93,7 @@ const description = computed(() => {
       if (props.permanentCount === 1 && count === 1) {
         knownConsequence = t('contactsConfirmationDialog.thisIsCurrentlyTheContactSOnlyAddressBook');
       } else if (props.permanentCount > 0) {
-        knownConsequence = t('contactsConfirmationDialog.selectedContactCurrentlyNoOtherAddressBookMembershipAndPlural', { arg1: props.permanentCount, arg2: props.permanentCount }, props.permanentCount);
+        knownConsequence = t('contactsConfirmationDialog.selectedContactCurrentlyNoOtherAddressBookMembershipAndPlural', { count: props.permanentCount }, props.permanentCount);
       }
       return t('contactsConfirmationDialog.willBeRemovedFromAnyContactWhoseFinalMembership', { value1: contacts, value2: scope, value3: knownConsequence });
     }

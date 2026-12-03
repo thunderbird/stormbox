@@ -1,4 +1,4 @@
-import { t, LocalizedError } from '../../../i18n/messages';
+import { t } from '../../../i18n/messages';
 /**
  * JMAP-Contacts sync (read-only for MVP).
  *
@@ -176,10 +176,10 @@ export async function syncAddressBooks({
 
 function addressBookInventoryError(
   type: string,
-  message: string | Error,
+  message: string,
   detail?: unknown,
 ): Error {
-  const error: any = (message instanceof Error ? message : new Error(message));
+  const error: any = new Error(message);
   error.type = type;
   if (detail !== undefined) error.detail = detail;
   return error;
@@ -240,7 +240,7 @@ export async function inventoryAddressBook({
   if (!addressBookRemoteId) {
     throw addressBookInventoryError(
       ADDRESSBOOK_ERROR.MISSING,
-      new LocalizedError('contacts.addressBookIsNotAvailable'),
+      t('contacts.addressBookIsNotAvailable'),
     );
   }
   if (localId == null) {
@@ -307,21 +307,21 @@ export async function inventoryAddressBook({
           methodError?.type === 'stateMismatch'
             ? ADDRESSBOOK_ERROR.STATE_MISMATCH
             : ADDRESSBOOK_ERROR.SERVER_UNAVAILABLE,
-          new LocalizedError('contacts.contactCardQueryDidNotReturnACompleteInventoryPage'),
+          'ContactCard/query did not return a complete inventory page',
           methodError ?? undefined,
         );
       }
       if (typeof query.queryState !== 'string' || !query.queryState) {
         throw addressBookInventoryError(
           ADDRESSBOOK_ERROR.STATE_MISMATCH,
-          new LocalizedError('contacts.contactCardQueryDidNotProvideStablePagingState'),
+          'ContactCard/query did not provide stable paging state',
         );
       }
       const pageTotal = Number(query.total);
       if (!Number.isSafeInteger(pageTotal) || pageTotal < 0) {
         throw addressBookInventoryError(
           ADDRESSBOOK_ERROR.STATE_MISMATCH,
-          new LocalizedError('contacts.addressBookInventoryTotalChangedWhilePaging'),
+          'Address book inventory total changed while paging',
         );
       }
       const ids = query.ids as unknown[];
@@ -332,7 +332,7 @@ export async function inventoryAddressBook({
       ) {
         throw addressBookInventoryError(
           ADDRESSBOOK_ERROR.STATE_MISMATCH,
-          new LocalizedError('contacts.addressBookInventoryPageDidNotMatchItsRequested'),
+          'Address book inventory page did not match its requested window',
         );
       }
       const pageIds = new Set<string>();
@@ -345,14 +345,14 @@ export async function inventoryAddressBook({
       })) {
         throw addressBookInventoryError(
           ADDRESSBOOK_ERROR.STATE_MISMATCH,
-          new LocalizedError('contacts.addressBookInventoryReturnedInvalidOrDuplicateIds'),
+          'Address book inventory returned invalid or duplicate ids',
         );
       }
       const got = pickResponse(result, 'ContactCard/get');
       if (!got || !Array.isArray(got.list)) {
         throw addressBookInventoryError(
           ADDRESSBOOK_ERROR.SERVER_UNAVAILABLE,
-          new LocalizedError('contacts.contactCardGetDidNotReturnAnInventoryPage'),
+          'ContactCard/get did not return an inventory page',
           methodError ?? undefined,
         );
       }
@@ -371,7 +371,7 @@ export async function inventoryAddressBook({
         if (typeof card?.id !== 'string' || cards.has(card.id)) {
           throw addressBookInventoryError(
             ADDRESSBOOK_ERROR.STATE_MISMATCH,
-            new LocalizedError('contacts.contactCardGetReturnedInvalidOrDuplicateCards'),
+            'ContactCard/get returned invalid or duplicate cards',
           );
         }
         cards.set(card.id, card);
@@ -382,7 +382,7 @@ export async function inventoryAddressBook({
         if (!card || !addressBookIds?.includes(addressBookRemoteId)) {
           throw addressBookInventoryError(
             ADDRESSBOOK_ERROR.STATE_MISMATCH,
-            new LocalizedError('contacts.addressBookContentsChangedDuringInventoryRead'),
+            'Address book contents changed during inventory read',
           );
         }
         seen.add(id);
@@ -398,7 +398,7 @@ export async function inventoryAddressBook({
   if (paging.complete === false) {
     throw addressBookInventoryError(
       ADDRESSBOOK_ERROR.STATE_MISMATCH,
-      new LocalizedError('contacts.addressBookContentsChangedWhileInventoryWasBeingRead'),
+      'Address book contents changed while inventory was being read',
       { reason: paging.reason },
     );
   }
@@ -437,13 +437,13 @@ export async function inventoryAddressBook({
   ) {
     throw addressBookInventoryError(
       ADDRESSBOOK_ERROR.STATE_MISMATCH,
-      new LocalizedError('contacts.addressBookContentsChangedWhileInventoryWasBeingRead'),
+      'Address book contents changed while inventory was being read',
     );
   }
   if (total != null && contacts.length !== total) {
     throw addressBookInventoryError(
       ADDRESSBOOK_ERROR.STATE_MISMATCH,
-      new LocalizedError('contacts.addressBookInventoryWasIncomplete'),
+      'Address book inventory was incomplete',
     );
   }
 
@@ -580,11 +580,11 @@ async function pageAllContacts({
       // would hand an empty result to the sweep, which would then delete the
       // entire address book over one failed round trip.
       if (!query || !Array.isArray(query.ids)) {
-        throw new LocalizedError('contacts.contactCardQueryDidNotAnswerWithAListOf');
+        throw new Error('ContactCard/query did not answer with a list of ids');
       }
       const got = pickResponse(result, 'ContactCard/get');
       if (query.ids.length > 0 && (!got || !Array.isArray(got.list))) {
-        throw new LocalizedError('contacts.contactCardGetDidNotAnswerForAPageThat');
+        throw new Error('ContactCard/get did not answer for a page that had ids');
       }
       const pageTotal = Number(query.total);
       return {
@@ -819,12 +819,12 @@ async function fetchAndPersistContactCards({ transport, account, handlers, ids, 
     // An answered but empty list is a different thing: those ids are
     // genuinely gone, which no amount of retrying will change.
     if (!answer || !Array.isArray(answer.list)) {
-      throw new LocalizedError('contacts.contactCardGetDidNotAnswerForTheCardsIt');
+      throw new Error('ContactCard/get did not answer for the cards it was asked to read');
     }
     const requested = ids.slice(index, index + cap);
     const returned = new Set(answer.list.map((card) => card.id));
     if (requested.some((id) => !returned.has(id))) {
-      throw new LocalizedError('contacts.contactCardGetOmittedACardItWasAskedTo');
+      throw new Error('ContactCard/get omitted a card it was asked to read');
     }
     if (answer.list.length === 0) continue;
     const persisted = await persistContactCards({ account, cards: answer.list, handlers });
@@ -1305,7 +1305,7 @@ export async function updateContactCard({
   if (!fresh.state) {
     return {
       ok: false,
-      error: { type: 'serverFail', message: t('contacts.contactCardGetReturnedNoState') },
+      error: { type: 'serverFail', message: 'ContactCard/get returned no state' },
     };
   }
   const normalizedCurrent = contactFieldsFromCard(fresh.card);
@@ -1434,8 +1434,8 @@ async function findContactCardIdByUid({
       error: {
         type: 'uidProbeInconclusive',
         message: methodError?.type
-          ? t('contacts.uidProbeFailed', { value1: methodError.type })
-          : t('contacts.contactCardQueryDidNotAnswerTheUidProbe'),
+          ? `uid probe failed: ${methodError.type}`
+          : 'ContactCard/query did not answer the uid probe',
         detail: methodError ?? undefined,
       },
     };
@@ -1445,7 +1445,7 @@ async function findContactCardIdByUid({
   if (ids.length !== response.ids.length) {
     return {
       id: null,
-      error: { type: 'uidProbeInconclusive', message: t('contacts.uidProbeReturnedInvalidIds') },
+      error: { type: 'uidProbeInconclusive', message: 'uid probe returned invalid ids' },
     };
   }
   const got = await callJmap(transport, {
@@ -1465,7 +1465,7 @@ async function findContactCardIdByUid({
   if (!answer || !Array.isArray(answer.list)) {
     return {
       id: null,
-      error: { type: 'uidProbeInconclusive', message: t('contacts.uidProbeCardsCouldNotBeVerified') },
+      error: { type: 'uidProbeInconclusive', message: 'uid probe cards could not be verified' },
     };
   }
   const exact = answer.list.filter((card) => card?.uid === uid && ids.includes(card?.id));
@@ -1505,7 +1505,7 @@ async function fetchContactCard({
     return {
       card: null,
       state: null,
-      error: { type: 'serverFail', message: t('contacts.contactCardGetDidNotAnswer') },
+      error: { type: 'serverFail', message: 'ContactCard/get did not answer' },
     };
   }
   return {
@@ -2862,7 +2862,7 @@ async function fetchRawContactCards({
     });
     const answer = pickResponse(result, 'ContactCard/get');
     if (!answer || !Array.isArray(answer.list)) {
-      throw new LocalizedError('contacts.contactCardGetDidNotAnswerBatchCacheRepair');
+      throw new Error('ContactCard/get did not answer batch cache repair');
     }
     cards.push(...answer.list);
     const returned = new Set<string>(
@@ -2901,7 +2901,7 @@ export async function reconcileContactCardBatch({
     broadcast: false,
   });
   if (!books.complete) {
-    throw new LocalizedError('contacts.addressBookGetDidNotAnswerBatchCacheRepair');
+    throw new Error('AddressBook/get did not answer batch cache repair');
   }
 
   let contacts: any[] = [];
@@ -2919,7 +2919,7 @@ export async function reconcileContactCardBatch({
       handlers,
     });
     if (prepared.skipped > 0) {
-      throw new LocalizedError('contacts.cardSReadBackButNotFiled', { value1: prepared.skipped });
+      throw new Error(`${prepared.skipped} card(s) read back but not filed`);
     }
     contacts = prepared.contacts;
   }
@@ -2969,7 +2969,7 @@ export async function reconcileContactCards({
   // happen. `syncAddressBooks` ran above, so an unresolved book here is not
   // merely a book this pass had not heard of yet.
   if (skipped > 0) {
-    throw new LocalizedError('contacts.cardSReadBackButNotFiled', { value1: skipped });
+    throw new Error(`${skipped} card(s) read back but not filed`);
   }
   return { fetched };
 }
@@ -3012,14 +3012,14 @@ function duplicateCheckPagingError(reason: CompleteQueryFailureReason): Error {
   switch (reason) {
     case 'queryStateChanged':
     case 'queryTotalChanged':
-      return new LocalizedError('contacts.contactCardQueryChangedDuringTheDuplicateCheck');
+      return new Error('ContactCard/query changed during the duplicate check');
     case 'queryStateMissing':
-      return new LocalizedError('contacts.contactCardQueryDidNotProvideStablePagingState');
+      return new Error('ContactCard/query did not provide stable paging state');
     case 'cursorStalled':
     case 'positionPastTotal':
     case 'truncated':
     case 'pageLimitReached':
-      return new LocalizedError('contacts.contactCardQueryDidNotCompleteTheDuplicateCheck');
+      return new Error('ContactCard/query did not complete the duplicate check');
     default: {
       const exhaustive: never = reason;
       return exhaustive;
@@ -3070,7 +3070,7 @@ async function visitContactCardsForEmails({
       });
       const query = pickResponse(found, 'ContactCard/query');
       if (!query || !Array.isArray(query.ids)) {
-        throw new LocalizedError('contacts.contactCardQueryDidNotAnswerTheDuplicateCheck');
+        throw new Error('ContactCard/query did not answer the duplicate check');
       }
       const total = Number(query.total);
       return {
@@ -3099,11 +3099,11 @@ async function visitContactCardsForEmails({
         });
         const answer = pickResponse(got, 'ContactCard/get');
         if (!answer || !Array.isArray(answer.list)) {
-          throw new LocalizedError('contacts.contactCardGetDidNotAnswerTheDuplicateCheck');
+          throw new Error('ContactCard/get did not answer the duplicate check');
         }
         const returned = new Set(answer.list.map((card) => card.id));
         if (requested.some((id) => !returned.has(id))) {
-          throw new LocalizedError('contacts.contactCardGetOmittedADuplicateCheckCard');
+          throw new Error('ContactCard/get omitted a duplicate-check card');
         }
         for (const card of answer.list) visitCard(card);
       }

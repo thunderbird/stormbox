@@ -74,13 +74,13 @@ export function useRecipientSuggestions({
     }
     const count = suggestions.value.length;
     if (browsing.value) return t('useRecipientSuggestions.showingContacts', { value1: count });
-    return t('useRecipientSuggestions.suggestionsAvailablePlural', { arg1: count }, count);
+    return t('useRecipientSuggestions.suggestionsAvailablePlural', { count }, count);
   });
 
   const countLabel = computed(() => {
     const count = suggestions.value.length;
-    if (browsing.value) return t('useRecipientSuggestions.contactsPlural', { arg1: count }, count);
-    return t('useRecipientSuggestions.suggestionsPlural', { arg1: count }, count);
+    if (browsing.value) return t('useRecipientSuggestions.contactsPlural', { count }, count);
+    return t('useRecipientSuggestions.suggestionsPlural', { count }, count);
   });
 
   onScopeDispose(closeList);

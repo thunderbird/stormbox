@@ -246,11 +246,9 @@ async function save(): Promise<boolean> {
     ok = false;
   }
   if (!ok) {
-    reportFailure(
-      [t('contactsStore.enterAValidEmailAddress'), t('contactsStore.enterAPhoneNumber'), t('contactsStore.enterAValidContactDate'), t('contactsStore.enterAValidNote'), t('contactsStore.enterAnOrganizationOrDepartment'), t('contactsStore.enterAValidTitleOrRole'), t('contactsStore.enterAnAbsoluteHTTPOrHTTPSWebsite'), t('contactsStore.enterAtLeastOneContactDetail'), t('contactsStore.enterValidContactDetails')].includes(contactsStore.error ?? '')
-        ? 'validation-error'
-        : 'save-error',
-    );
+    const issue = contactsStore.contactSaveIssue;
+    const validationError = issue && issue !== 'invalid-organization-reference' && issue !== 'invalid-photo';
+    reportFailure(validationError ? 'validation-error' : 'save-error');
     return false;
   }
 

@@ -50,6 +50,7 @@
     "@intlify/message-compiler": "11.4.16",
     "@playwright/test": "1.64.1",
     "@types/node": "25.9.1",
+    "@vue/compiler-dom": "3.5.35",
     "@vitejs/plugin-basic-ssl": "2.3.0",
     "@vitejs/plugin-vue": "6.0.7",
     "@vitest/ui": "4.1.7",

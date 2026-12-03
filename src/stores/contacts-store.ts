@@ -285,17 +285,11 @@ function failedContactCreate(uid: string | null = null): ContactCreateResult {
   };
 }
 
-function invalidContactFields(
+function contactFieldIssue(
   fields: ContactMutationFields,
   baseline: ContactMutationFields | null = null,
-): string | null {
-  const issue = validateContactFields(fields, {
-    baseline,
-    rejectEmpty: true,
-    validateEmails: true,
-  });
-  if (!issue) return null;
-  return contactValidationMessage(issue);
+): ContactFieldValidationIssue | null {
+  return validateContactFields(fields, { baseline, rejectEmpty: true, validateEmails: true });
 }
 
 function contactValidationMessage(issue: ContactFieldValidationIssue): string {
@@ -578,6 +572,7 @@ export const useContactsStore = defineStore('contacts', () => {
   const trash = ref<ContactTrashListRow[]>([]);
   const identities = ref<IdentityRow[]>([]);
   const error = ref<string | null>(null);
+  const contactSaveIssue = ref<ContactFieldValidationIssue | null>(null);
   const saving = ref(false);
   const deletingIds = ref<number[]>([]);
   const movingIds = ref<number[]>([]);
@@ -648,6 +643,7 @@ export const useContactsStore = defineStore('contacts', () => {
     trash.value = [];
     identities.value = [];
     error.value = null;
+    contactSaveIssue.value = null;
     saving.value = false;
     deletingIds.value = [];
     movingIds.value = [];
@@ -964,6 +960,7 @@ export const useContactsStore = defineStore('contacts', () => {
     input: ContactCreateInput,
   ): Promise<ContactCreateResult> {
     error.value = null;
+    contactSaveIssue.value = null;
     const retryUid = normalizeContactUid(input.uid);
     if (!repo || authStore.accountId == null) {
       error.value = t('contactsStore.notConnected');
@@ -979,13 +976,10 @@ export const useContactsStore = defineStore('contacts', () => {
       fields = legacyCreateContactFields(name, input.emails);
       selectedAddressbookIds = input.addressbookId == null ? [] : [input.addressbookId];
     }
-    const invalid = invalidContactFields(fields);
-    if (invalid) {
-      error.value = invalid;
-      return failedContactCreate(retryUid);
-    }
-    if (contactFieldsAreEmpty(fields)) {
-      error.value = t('contactsStore.enterAtLeastOneContactDetail');
+    const issue = contactFieldIssue(fields) ?? (contactFieldsAreEmpty(fields) ? 'empty-contact' : null);
+    if (issue) {
+      contactSaveIssue.value = issue;
+      error.value = contactValidationMessage(issue);
       return failedContactCreate(retryUid);
     }
     const uid = retryUid ?? createContactUid();
@@ -1067,6 +1061,7 @@ export const useContactsStore = defineStore('contacts', () => {
     input: ContactUpdateInput,
   ): Promise<boolean> {
     error.value = null;
+    contactSaveIssue.value = null;
     if (!repo || authStore.accountId == null) {
       error.value = t('contactsStore.notConnected');
       return false;
@@ -1096,9 +1091,10 @@ export const useContactsStore = defineStore('contacts', () => {
         input.emails,
       );
     }
-    const invalid = invalidContactFields(next, baseline);
-    if (invalid) {
-      error.value = invalid;
+    const issue = contactFieldIssue(next, baseline);
+    if (issue) {
+      contactSaveIssue.value = issue;
+      error.value = contactValidationMessage(issue);
       return false;
     }
     const request: UpdateContactMutationRequest = {
@@ -1291,7 +1287,7 @@ export const useContactsStore = defineStore('contacts', () => {
         const succeeded = complete.succeededContactIds.length;
         const failed = complete.failures.length;
         error.value = succeeded > 0
-          ? t('contactsStore.contactUpdatedCouldNotBeUpdatedPlural', { arg1: succeeded, arg2: failed, arg3: succeeded, arg4: failed }, succeeded)
+          ? t('contactsStore.contactUpdatedCouldNotBeUpdatedPlural', { count: succeeded, failed }, succeeded)
           : t('contactsStore.couldNotUpdate', { value1: t('contactsStore.theContactPlural', {  }, failed) });
       }
       return {
@@ -1383,7 +1379,7 @@ export const useContactsStore = defineStore('contacts', () => {
       }
       const complete = mutation.contactTrash;
       if (complete.failures.length > 0) {
-        error.value = t('contactsStore.contactCouldNotBeUpdatedPlural', { arg1: complete.failures.length, arg2: complete.failures.length }, complete.failures.length);
+        error.value = t('contactsStore.contactCouldNotBeUpdatedPlural', { count: complete.failures.length }, complete.failures.length);
       }
       return {
         ...complete,
@@ -2026,6 +2022,7 @@ export const useContactsStore = defineStore('contacts', () => {
     trash,
     identities,
     error,
+    contactSaveIssue,
     saving,
     deletingIds,
     movingIds,

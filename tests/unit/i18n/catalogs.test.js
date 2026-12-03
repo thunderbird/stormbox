@@ -4,7 +4,7 @@ import { validateCatalogs, validateReferences, validateSourceText } from '../../
 describe('translation catalogs', () => {
   it('compile, preserve parameters, and contain no HTML', () => {
     expect(validateCatalogs().messages).toBeGreaterThan(1000);
-    validateReferences();
+    expect(validateReferences()).toEqual([]);
   });
   it('rejects missing message keys and interpolation parameters', () => {
     const messages = { 'example.named': 'Hello {name}', 'example.plural': '{count} item | {count} items' };
@@ -12,5 +12,33 @@ describe('translation catalogs', () => {
     expect(() => validateSourceText("t('example.named')", messages)).toThrow('missing parameter name');
     expect(() => validateSourceText("t('example.named', { name: value })", messages)).not.toThrow();
     expect(() => validateSourceText("t('example.plural', {}, count)", messages)).not.toThrow();
+    expect(() => validateSourceText("t('example.plural', { count: 2 })", messages)).toThrow('pass a plural count');
+  });
+
+  it('checks keys stored in translation maps and error descriptions', () => {
+    const messages = { 'example.label': 'Label' };
+    expect(() => validateSourceText(`
+      function label(kind) {
+        const keys = { known: 'example.label', unknown: 'example.missing' };
+        return t(keys[kind]);
+      }
+    `, messages)).toThrow('unknown message example.missing');
+    expect(() => validateSourceText("const error = { descriptionKey: 'example.missing' };", messages))
+      .toThrow('unknown message example.missing');
+  });
+
+  it('checks quoted template attributes and both Vue script blocks', () => {
+    const messages = { 'example.label': 'Label' };
+    expect(() => validateSourceText(
+      `<template><button :title='t("example.missing")' /></template>`,
+      messages, 'Button.vue',
+    )).toThrow('unknown message example.missing');
+
+    expect(() => validateSourceText(
+      `<script lang="ts">const label = t('example.missing');</script>
+       <script setup lang="ts">const title = t('example.label');</script>
+       <template><div>{{ title }}</div></template>`,
+      messages, 'Label.vue',
+    )).toThrow('unknown message example.missing');
   });
 });

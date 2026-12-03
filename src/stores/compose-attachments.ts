@@ -148,7 +148,7 @@ export function createComposeAttachmentController(
     }
     const oversized = files.find((file) => file.size > limits.maxSizeUpload);
     if (oversized) {
-      return t('composeAttachments.isBytesCombined', { arg1: oversized.name || 'attachment', arg2: oversized.size, arg3: limits.maxSizeUpload });
+      return t('composeAttachments.isBytesCombined', { name: oversized.name || t('common.attachment'), size: oversized.size, limit: limits.maxSizeUpload });
     }
     const selectedBytes = files.reduce((sum, file) => sum + file.size, 0);
     const totalBytes = existingBytes + selectedBytes;

@@ -76,7 +76,9 @@ const entries = computed<ToastEntry[]>(() => {
         key: `compose-send:${session.id}`,
         sessionId: session.id,
         kind: 'progress',
-        message: `${session.sendingScheduledAt ? t('storeErrorToast.scheduling') : t('storeErrorToast.sending')} “${label}”…`,
+        message: session.sendingScheduledAt
+          ? t('storeErrorToast.schedulingMessage', { subject: label })
+          : t('storeErrorToast.sendingMessage', { subject: label }),
         dismiss: null,
       });
     } else if (session.dockedSendFailure) {

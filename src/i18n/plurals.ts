@@ -1,14 +1,13 @@
-/** Catalog forms follow CLDR order: zero, one, two, few, many, other. */
+const categoryOrder = ['zero', 'one', 'two', 'few', 'many', 'other'] as const;
+
 export function pluralRule(locale: string) {
   const rules = new Intl.PluralRules(locale);
   const supported = rules.resolvedOptions().pluralCategories;
-  const categories = ['zero', 'one', 'two', 'few', 'many', 'other'].filter((item) => supported.includes(item as Intl.LDMLPluralRule));
-  return (count: number, choicesLength: number): number => {
+  const categories = categoryOrder.filter((category) => supported.includes(category));
+  return (count: number, choices: number): number => {
     const category = rules.select(count);
-    if (choicesLength === 1) return 0;
-    if (choicesLength === 2) return category === 'one' ? 0 : 1;
-    // English source messages may distinguish zero explicitly.
-    if (choicesLength === 3 && categories.length === 2) return count === 0 ? 0 : category === 'one' ? 1 : 2;
-    return Math.min(Math.max(0, categories.indexOf(category)), choicesLength - 1);
+    if (choices === 1) return 0;
+    if (locale === 'en' && choices === 3) return count === 0 ? 0 : category === 'one' ? 1 : 2;
+    return categories.indexOf(category);
   };
 }

@@ -112,7 +112,7 @@ function onBookDrop(book: AddressbookRow, event: DragEvent): void {
     dropAnnouncement.value = t('contactsRail.thisAddressBookCannotAcceptThoseContacts');
     return;
   }
-  dropAnnouncement.value = t('contactsRail.movingContactToPlural', { arg1: payload.ids.length, arg2: addressBookDisplayName(book), arg3: payload.ids.length, arg4: addressBookDisplayName(book) }, payload.ids.length);
+  dropAnnouncement.value = t('contactsRail.movingContactToPlural', { count: payload.ids.length, addressBook: addressBookDisplayName(book) }, payload.ids.length);
   emit('moveContacts', {
     contactIds: payload.ids,
     sourceAddressbookId: payload.sourceAddressbookId,

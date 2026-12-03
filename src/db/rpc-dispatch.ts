@@ -145,18 +145,18 @@ export async function dispatchRpc(
   context: RpcHandlerContext = {},
 ) {
   if (!message || message.type !== RPC_REQUEST) {
-    throw new LocalizedError('rpcDispatch.unexpectedMessageType', { value1: message?.type });
+    throw new Error(`Unexpected message type: ${message?.type}`);
   }
   const { id, method, params } = message;
   if (typeof id !== 'number' || typeof method !== 'string') {
-    throw new LocalizedError('rpcDispatch.malformedRPCRequest');
+    throw new Error('Malformed RPC request');
   }
   const handler = handlers[method];
   if (!handler) {
     return {
       type: RPC_RESPONSE,
       id,
-      error: serializeRpcError(new LocalizedError('rpcDispatch.unknownRPCMethod', { value1: method })),
+      error: serializeRpcError(new Error(`Unknown RPC method: ${method}`)),
     };
   }
   try {

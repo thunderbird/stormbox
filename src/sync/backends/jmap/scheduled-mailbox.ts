@@ -131,11 +131,11 @@ async function listByName(
       const query = requireResponse(payload, 'Mailbox/query');
       const got = requireResponse(payload, 'Mailbox/get');
       if (!Array.isArray(query.ids) || !Array.isArray(got.list)) {
-        throw new LocalizedError('scheduledMailbox.scheduledMailboxDiscoveryReturnedAMalformedPage');
+        throw new Error('Scheduled mailbox discovery returned a malformed page');
       }
       const returned = new Set(got.list.map((mailbox: any) => mailbox?.id));
       if (query.ids.some((id: unknown) => !returned.has(id))) {
-        throw new LocalizedError('scheduledMailbox.scheduledMailboxDiscoveryOmittedAQueriedMailbox');
+        throw new Error('Scheduled mailbox discovery omitted a queried mailbox');
       }
       return {
         ids: query.ids,
@@ -155,7 +155,7 @@ async function listByName(
     },
   });
   if (paging.complete === false) {
-    throw new LocalizedError('scheduledMailbox.scheduledMailboxDiscoveryDidNotComplete', { value1: paging.reason });
+    throw new Error(`Scheduled mailbox discovery did not complete (${paging.reason})`);
   }
   return candidates;
 }
@@ -175,8 +175,8 @@ async function adoptByName(args: ScheduledMailboxArgs): Promise<DiscoveredMailbo
   if (withRole) return toDiscovered(withRole);
   const roleless = topLevel.find((mailbox: any) => mailbox.role == null && mailbox.id);
   if (!roleless) {
-    const error: any = new Error(
-      t('scheduledMailbox.aTopLevelMailboxNamedExistsButHasACombined', { arg1: SCHEDULED_MAILBOX_NAME }),
+    const error: any = new LocalizedError(
+      'scheduledMailbox.aTopLevelMailboxNamedExistsButHasACombined', { name: SCHEDULED_MAILBOX_NAME },
     );
     error.type = 'scheduledMailboxConflict';
     error.terminal = true;

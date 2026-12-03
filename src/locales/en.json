@@ -6,7 +6,6 @@
     "filterMessages": "Filter messages",
     "filterContactsOrIdentitiesByNameOrEmailAddress": "Filter contacts or identities by name or email address",
     "quickFilterMessagesByFromToOrSubject": "Quick Filter messages by from, to, or subject",
-    "or": " or ",
     "switchToLightMode": "Switch to light mode",
     "switchToDarkMode": "Switch to dark mode",
     "mail": "Mail",
@@ -31,8 +30,6 @@
   },
   "appSpaces": {
     "folderList": "folder list",
-    "show": "Show",
-    "hide": "Hide",
     "spaces": "Spaces",
     "mail": "Mail",
     "contacts": "Contacts",
@@ -50,7 +47,6 @@
     "scheduleSend": "Schedule send: {value1}",
     "scheduleSend2": "Schedule send",
     "schedulingThisMessage": "Scheduling this message.",
-    "selected": "Selected {value1}. ",
     "scheduledSendingIsNotSupportedByThisAccountImmediate": "Scheduled sending is not supported by this account. Immediate Send is still available.",
     "scheduledSendingUses": "Scheduled sending uses {value1}.",
     "chooseAnotherScheduledTime": "Choose another scheduled time.",
@@ -81,7 +77,6 @@
     "immediately": "Immediately",
     "chooseADateAndTime": "Choose a date and time",
     "saveThisDraft": "Save this draft?",
-    "someAttachmentsHaveNotFinishedUploadingKeepThisWindow": "Some attachments have not finished uploading. Keep this window open to finish ",
     "saveYourLatestChangesBeforeClosingThisComposeWindow": "Save your latest changes before closing this compose window.",
     "cancel": "Cancel",
     "donTSave": "Don't Save",
@@ -113,7 +108,6 @@
     "thisTrashedContactIsNoLongerAvailable": "This trashed contact is no longer available.",
     "theContactWasSavedButItsCachedDetailIs": "The contact was saved, but its cached detail is unavailable.",
     "theIdentityWasSavedButItsCachedDetailIs": "The identity was saved, but its cached detail is unavailable.",
-    "unnamedContact": "Unnamed contact",
     "theContactCouldNotBeDuplicated": "The contact could not be duplicated.",
     "contactDuplicated": "Contact duplicated.",
     "theIdentityCouldNotBeDuplicated": "The identity could not be duplicated.",
@@ -139,8 +133,7 @@
     "newSinceYourLastVisitPickOneToSee": "New since your last visit. Pick one to see where it lives.",
     "dismissAll": "Dismiss all",
     "new": "{value1} new",
-    "newOpenTheList": "{value1} new {value2}, open the list",
-    "newOpenTheListPlural": "{arg1} new feature, open the list | {arg2} new features, open the list"
+    "newOpenTheListPlural": "{count} new feature, open the list | {count} new features, open the list"
   },
   "featureCardGrid": {
     "showMe": "Show me: {value1}",
@@ -217,7 +210,6 @@
     "delete": "Delete…",
     "cancel": "Cancel",
     "save": "Save",
-    "itContainsMessage": "It contains {value1} message{value2}.",
     "permanentlyDelete": "permanently delete",
     "deletePermanently": "Delete permanently",
     "noFoldersMatchYourSearch": "No folders match your search.",
@@ -230,15 +222,13 @@
     "deleteSelectedFolders": "Delete selected folders",
     "clearSelection": "Clear selection",
     "delete3": "Delete",
-    "folder": "folder",
-    "itContains": "It contains",
-    "itContainsMessagePlural": "It contains {arg1} message. | It contains {arg2} messages.",
+    "itContainsMessagePlural": "It contains {count} message. | It contains {count} messages.",
     "deleteFolders": "Delete {count} folder? | Delete {count} folders?",
     "permanentDeleteFolders": "{count} folder still contains mail. Deleting will {action} any message not filed in another folder. | {count} folders still contain mail. Deleting will {action} any message not filed in another folder.",
     "defaultFolders": "{value1} (default folders)",
     "deleteNamedFolder": "Delete “{name}”?",
     "deleteNamedNonemptyFolder": "“{name}” still contains mail. Deleting it will {action} any message not filed in another folder.",
-    "theyContainMessages": "They contain {arg1} message. | They contain {arg2} messages."
+    "theyContainMessages": "They contain {count} message. | They contain {count} messages."
   },
   "folderNode": {
     "expandFolder": "Expand folder",
@@ -269,8 +259,10 @@
     "tryAgain": "Try again"
   },
   "maximizeButton": {
-    "restore": "Restore",
-    "maximize": "Maximize"
+    "restoreComposer": "Restore composer",
+    "maximizeComposer": "Maximize composer",
+    "restoreMessageView": "Restore message view",
+    "maximizeMessageView": "Maximize message view"
   },
   "messageAttachmentBar": {
     "unknownType": "Unknown type",
@@ -281,8 +273,6 @@
     "opening": "Opening",
     "preparingPreview": "Preparing preview",
     "openPDFInANewTab": "Open PDF {value1} in a new tab",
-    "hide": "Hide",
-    "show": "Show",
     "attachments": "Attachments",
     "collapse": "Collapse",
     "expand": "Expand",
@@ -505,7 +495,7 @@
     "chooseAValidDateAndTime": "Choose a valid date and time.",
     "theTimeZoneCouldNotBeSyncedTryAgain": "The time zone could not be synced. Try again.",
     "chooseADateAndTime": "Choose a date and time",
-    "currentTimeZone": "Current time zone:",
+    "currentTimeZone": "Current time zone: {zone}",
     "closeScheduleDialog": "Close schedule dialog",
     "close": "Close",
     "sendDateAndTime": "Send date and time",
@@ -514,11 +504,11 @@
     "searchTimeZones": "Search time zones",
     "iANATimeZones": "IANA time zones",
     "noMatchingIANATimeZone": "No matching IANA time zone",
-    "sends": "Sends",
     "thisTimeOccursTwiceTheEarlierOccurrenceWillBe": "This time occurs twice; the earlier occurrence will be used.",
     "cancel": "Cancel",
     "setting": "Setting…",
-    "setSendTime": "Set send time"
+    "setSendTime": "Set send time",
+    "sendsAt": "Sends {time}."
   },
   "selectableListHeader": {
     "noToSelect": "No {value1} to select",
@@ -529,17 +519,14 @@
     "selected": "{value1} selected",
     "itemCount": "{count} {item}"
   },
-  "spotlightOverlay": {
-    "translatePxPx": "translate({value1}px, {value2}px)"
-  },
   "storeErrorToast": {
-    "scheduling": "Scheduling",
-    "sending": "Sending",
     "couldnTSend": "Couldn’t send “{value1}”.",
     "open": "Open",
     "open2": "Open “{value1}”",
     "dismissTheSendFailureOf": "Dismiss the send failure of “{value1}”",
-    "dismiss": "Dismiss"
+    "dismiss": "Dismiss",
+    "schedulingMessage": "Scheduling “{subject}”…",
+    "sendingMessage": "Sending “{subject}”…"
   },
   "tagPickerDropdown": {
     "tag": "Tag"
@@ -705,7 +692,6 @@
   "contactLabelDropdown": {
     "custom": "Custom",
     "other": "Other",
-    "customLabel": "Custom {value1} label",
     "customLabel2": "Custom label",
     "chooseEmail": "Choose email label; current label {label}",
     "customEmail": "Custom email label",
@@ -730,8 +716,12 @@
     "primaryEmail": "Primary email",
     "makePrimaryEmail": "Make primary email",
     "primary": "Primary",
-    "remove": "Remove {value1}",
-    "value": "{value1} value"
+    "removeEmail": "Remove email",
+    "removePhone": "Remove phone",
+    "removeWebsite": "Remove website",
+    "emailValue": "Email addresses value",
+    "phoneValue": "Phone numbers value",
+    "websiteValue": "Websites value"
   },
   "contactTrashDetailPane": {
     "trashedContactDetails": "Trashed contact details",
@@ -746,10 +736,7 @@
     "contactChangedElsewhere": "Contact changed elsewhere",
     "addressBookChangedElsewhere": "Address book changed elsewhere",
     "thisAddressBook": "this address book",
-    "deleteThisContactFrom": "Delete this contact from {value1}?",
     "deleteThisIdentity": "Delete this identity?",
-    "deleteThisContactForever": "Delete this contact forever?",
-    "thisContact": "This contact",
     "saveBeforeContinuingDiscardYourEditsOrCancelTo": "Save before continuing, discard your edits, or cancel to keep editing.",
     "thisEntryMovedOrWasRemovedWhileYouWere": "This entry moved or was removed while you were editing. Save to try your draft, discard it, or cancel to keep editing.",
     "thisAddressBookWasRemovedWhileYouWereEditing": "This address book was removed while you were editing. Save to try your draft, discard it, or cancel to keep editing.",
@@ -763,19 +750,17 @@
     "saving": "Saving…",
     "save": "Save",
     "deleting": "Deleting…",
-    "selectedContactCurrentlyNoOtherAddressBookMembershipAnd": "{value1} selected contact{value2} currently {value3} no other address-book membership and will move to Trash for 30 days.",
     "willBeRemovedFromAnyContactWhoseFinalMembership": "{value1} will be removed from {value2}. Any contact whose final membership is removed will move to Trash. {value3}",
     "willBeRemovedFromTrashImmediatelyThisActionCannot": "{value1} will be removed from Trash immediately. This action cannot be undone.",
-    "deleteThisContactFromPlural": "Delete this contact from {arg1}? | Delete {arg2} contacts from {arg3}?",
-    "deleteThisContactForeverPlural": "Delete this contact forever? | Delete {arg1} contacts forever?",
-    "thisContactPlural": "This contact | These {arg1} contacts",
-    "selectedContactCurrentlyNoOtherAddressBookMembershipAndPlural": "{arg1} selected contact currently has no other address-book membership and will move to Trash for 30 days. | {arg2} selected contacts currently have no other address-book membership and will move to Trash for 30 days.",
+    "deleteThisContactFromPlural": "Delete this contact from {addressBook}? | Delete {count} contacts from {addressBook}?",
+    "deleteThisContactForeverPlural": "Delete this contact forever? | Delete {count} contacts forever?",
+    "thisContactPlural": "This contact | These {count} contacts",
+    "selectedContactCurrentlyNoOtherAddressBookMembershipAndPlural": "{count} selected contact currently has no other address-book membership and will move to Trash for 30 days. | {count} selected contacts currently have no other address-book membership and will move to Trash for 30 days.",
     "delete": "Delete"
   },
   "contactsRail": {
     "moveContactsTo": "Move contacts to {value1}",
     "thisAddressBookCannotAcceptThoseContacts": "This address book cannot accept those contacts",
-    "movingContactTo": "Moving {value1} contact{value2} to {value3}",
     "chooseADifferentWritableAddressBook": "Choose a different writable address book",
     "addressBooks": "Address books",
     "createAddressBook": "Create address book",
@@ -786,7 +771,7 @@
     "trash": "Trash",
     "personal": "Personal",
     "moveHere": "Move here",
-    "movingContactToPlural": "Moving {arg1} contact to {arg2} | Moving {arg3} contacts to {arg4}"
+    "movingContactToPlural": "Moving {count} contact to {addressBook} | Moving {count} contacts to {addressBook}"
   },
   "directoryList": {
     "noAddressBook": "No address book",
@@ -802,7 +787,6 @@
     "contact": "Contact",
     "addressBook": "Address book",
     "loading": "Loading…",
-    "deselect": "Deselect {value1}",
     "select": "Select {value1}",
     "primary": "Primary",
     "delete": "Delete",
@@ -826,7 +810,6 @@
     "displayNameOptional": "Display name (optional)",
     "emailAddress": "Email address",
     "removeAddress": "Remove {value1} address {value2}",
-    "add": "Add",
     "displayName": "{value1} display name {value2}",
     "email": "{value1} email {value2}",
     "addAddress": "Add {kind} address"
@@ -840,7 +823,6 @@
     "enterOneMailboxAddressWithoutAGroupOrList": "Enter one mailbox address without a group or list.",
     "enterAValidEmailAddress": "Enter a valid email address.",
     "useASmallPNGJPEGGIFOrWebPData": "Use a small PNG, JPEG, GIF, or WebP data image in the signature.",
-    "signatureHTMLIsBytesAndPlainTextIsBytes": "Signature HTML is {value1} bytes and plain text is {value2} bytes. ",
     "correctTheHighlightedIdentityFields": "Correct the highlighted identity fields.",
     "thisIdentityIsNoLongerAvailable": "This identity is no longer available.",
     "back": "Back",
@@ -923,8 +905,13 @@
     "averageSlowest": "Average / slowest",
     "loadingMessageContent": "Loading message content",
     "pending": "{value1} pending · {value2}",
-    "ms": "{value1} ms",
-    "roundTrip": "{value1} round trip"
+    "roundTrip": "{value1} round trip",
+    "milliseconds": "{duration} ms",
+    "seconds": "{duration} s",
+    "uptimeDays": "{days}d",
+    "uptimeHours": "{hours}h",
+    "uptimeMinutes": "{minutes}m",
+    "uptimeSeconds": "{seconds}s"
   },
   "staffSettingsSection": {
     "unknownFeatureCode": "Unknown feature code.",
@@ -968,9 +955,10 @@
     "keywordsOnYourMessages": "Keywords on your messages",
     "setByAnotherClientOrAMailRuleGive": "Set by another client or a mail rule. Give one a name and color to use it as a tag.",
     "useAsATag": "Use {value1} as a tag",
-    "movedNowOf": "{value1} moved {value2}, now {value3} of {value4}.",
     "keywordLabel": "{label} {keyword}",
-    "shortcutHint": "{before} {key} {after}"
+    "shortcutHint": "{before} {key} {after}",
+    "movedUp": "{name} moved up, now {position} of {total}.",
+    "movedDown": "{name} moved down, now {position} of {total}."
   },
   "tagManagerDialog": {
     "tags": "Tags",
@@ -996,8 +984,8 @@
     "favoritesFloatToTheTopAndSharedAccountsGet": "Favorites float to the top and shared accounts get their own section. Select several messages to move or delete them together."
   },
   "spotlightEditorDemo": {
-    "detailsAreOnTheThunderbirdSite": "Details are on the Thunderbird site.",
-    "thunderbirdSite": "Thunderbird site"
+    "thunderbirdSite": "Thunderbird site",
+    "linkDemoSentence": "Details are on the {link}."
   },
   "useBulkActionItems": {
     "notJunk": "Not Junk",
@@ -1029,14 +1017,11 @@
     "theAddressBookCouldNotBeReviewedAgain": "The address book could not be reviewed again.",
     "theAddressBookCouldNotBeDeleted": "The address book could not be deleted.",
     "theSelectedAddressBookNoLongerExists": "The selected address book no longer exists.",
-    "contact": "{value1} contact{value2} {value3}.",
     "restoredFailed": "{value1} restored; {value2} failed.",
-    "contactRestored": "{value1} contact{value2} restored.",
-    "contactDeletedForever": "{value1} contact{value2} deleted forever.",
     "deletedFailed": "{value1} deleted; {value2} failed.",
     "deleted": "{value1} deleted.",
-    "contactRestoredPlural": "{arg1} contact restored. | {arg2} contacts restored.",
-    "contactDeletedForeverPlural": "{arg1} contact deleted forever. | {arg2} contacts deleted forever.",
+    "contactRestoredPlural": "{count} contact restored. | {count} contacts restored.",
+    "contactDeletedForeverPlural": "{count} contact deleted forever. | {count} contacts deleted forever.",
     "moveSuccess": "{count} contact moved. | {count} contacts moved.",
     "movePartial": "{count} contact moved; {failed} failed and remain selected. | {count} contacts moved; {failed} failed and remain selected.",
     "deleteSuccess": "{count} contact deleted. | {count} contacts deleted.",
@@ -1067,12 +1052,9 @@
     "contactsAreUnavailable": "Contacts are unavailable",
     "noSuggestionsFor": "No suggestions for {value1}",
     "suggestionsAreUnavailable": "Suggestions are unavailable",
-    "suggestionsAvailable": "{value1} suggestions available",
-    "contacts": "{value1} contacts",
-    "suggestions": "{value1} suggestions",
-    "suggestionsAvailablePlural": "1 suggestion available | {arg1} suggestions available",
-    "contactsPlural": "1 contact | {arg1} contacts",
-    "suggestionsPlural": "1 suggestion | {arg1} suggestions"
+    "suggestionsAvailablePlural": "{count} suggestion available | {count} suggestions available",
+    "contactsPlural": "{count} contact | {count} contacts",
+    "suggestionsPlural": "{count} suggestion | {count} suggestions"
   },
   "addressbookErrors": {
     "enterAnAddressBookNameWithoutALineBreak": "Enter an address book name without a line break.",
@@ -1177,7 +1159,6 @@
   },
   "composeAttachments": {
     "theServerDidNotProvideValidAttachmentLimitsNothing": "The server did not provide valid attachment limits. Nothing was uploaded.",
-    "isBytes": "\"{value1}\" is {value2} bytes; ",
     "theSelectedAttachmentsAreTooLargeToMeasureSafely": "The selected attachments are too large to measure safely.",
     "uploadCanceled": "Upload canceled.",
     "uploadFailed": "Upload failed: {value1}",
@@ -1189,13 +1170,11 @@
     "couldNotRetryWhileDisconnected": "Could not retry while disconnected.",
     "theServerNoLongerHasThisUploadRetryIt": "The server no longer has this upload. Retry it.",
     "theServerNoLongerHasThisAttachmentRemoveIt": "The server no longer has this attachment. Remove it and select the file again.",
-    "isBytesCombined": "\"{arg1}\" is {arg2} bytes; the server upload limit is {arg3} bytes.",
-    "totalExceedsLimit": "These attachments total {total} bytes. The server message limit is {limit} bytes. Nothing was uploaded."
+    "isBytesCombined": "\"{name}\" is {size} bytes; the server upload limit is {limit} bytes.",
+    "totalExceedsLimit": "These attachments total {total} bytes; the server message limit is {limit} bytes. Nothing was uploaded."
   },
   "composeStore": {
     "fixInvalidRecipientsBeforeSavingOrSendingThisMessage": "Fix invalid recipients before saving or sending this message.",
-    "someAttachmentsHaveNotFinishedUploadingWaitForThem": "Some attachments have not finished uploading. Wait for them to finish, ",
-    "unhandledComposePresentation": "Unhandled compose presentation: {value1}",
     "unhandledComposeOpenOrigin": "Unhandled compose open origin: {value1}",
     "unhandledAttachmentStatus": "Unhandled attachment status: {value1}",
     "newMessage": "New message",
@@ -1216,9 +1195,7 @@
     "thisDraftBelongsToASendWhoseOutcomeIs": "This draft belongs to a send whose outcome is still being resolved.",
     "thisDraftBodyCouldNotBeLoadedCompletelySo": "This draft body could not be loaded completely, so it was not opened for editing.",
     "waitForAttachmentChecksToFinishBeforeSending": "Wait for attachment checks to finish before sending.",
-    "waitFor": "Wait for \"{value1}\" ",
     "retryOrRemoveBeforeSending": "Retry or remove \"{value1}\" before sending.",
-    "hasNoUploadedData": "\"{value1}\" has no uploaded data. ",
     "resolveTheDraftSaveFailureBeforeSending": "Resolve the draft save failure before sending.",
     "notConnected": "Not connected.",
     "noIdentitiesAreConfigured": "No identities are configured.",
@@ -1226,10 +1203,6 @@
     "messageScheduled": "Message scheduled.",
     "messageSentItWillBeVisibleInYourSent": "Message sent. It will be visible in your Sent folder shortly.",
     "messageSent": "Message sent.",
-    "couldNotConfirmThisScheduleIfItWasAccepted": "Could not confirm this schedule. If it was accepted it is in ",
-    "couldNotConfirmThisSendIfItWentOut": "Could not confirm this send. If it went out it is in your ",
-    "couldNotConfirmWhetherThisMessageWasScheduledCheck": "Could not confirm whether this message was scheduled. Check ",
-    "couldNotConfirmWhetherThisMessageWasSentCheck": "Could not confirm whether this message was sent. Check your ",
     "inlineImageDataExpiredSendAgainToRetryIt": "Inline image data expired. Send again to retry it.",
     "couldNotScheduleThisMessageTheDraftRemainsAvailable": "Could not schedule this message; the draft remains available.",
     "sendFailedTheMessageStaysInYourOutbox": "Send failed; the message stays in your outbox.",
@@ -1268,23 +1241,19 @@
     "oneOrMoreContactsAreInAReadOnly": "One or more contacts are in a read-only address book.",
     "couldNotMoveTheSelectedContactsPleaseTryAgain": "Could not move the selected contacts. Please try again.",
     "couldNotDeleteTheSelectedContactsPleaseTryAgain": "Could not delete the selected contacts. Please try again.",
-    "theContact": "the contact",
     "couldNotUpdate": "Could not update {value1}.",
     "chooseAWritableAddressBook": "Choose a writable address book.",
     "couldNotRestoreTheSelectedContactsPleaseTryAgain": "Could not restore the selected contacts. Please try again.",
     "couldNotDeleteTheSelectedContactsForeverPleaseTry": "Could not delete the selected contacts forever. Please try again.",
-    "contactCouldNotBeUpdated": "{value1} contact{value2} could not be updated.",
     "theContactPlural": "the contact | the selected contacts",
-    "contactCouldNotBeUpdatedPlural": "{arg1} contact could not be updated. | {arg2} contacts could not be updated.",
-    "contactUpdatedCouldNotBeUpdated": "{value1} contact{value2} updated; {value3} could not be updated.",
-    "contactUpdatedCouldNotBeUpdatedPlural": "{arg1} contact updated; {arg2} could not be updated. | {arg3} contacts updated; {arg4} could not be updated."
+    "contactCouldNotBeUpdatedPlural": "{count} contact could not be updated. | {count} contacts could not be updated.",
+    "contactUpdatedCouldNotBeUpdatedPlural": "{count} contact updated; {failed} could not be updated. | {count} contacts updated; {failed} could not be updated."
   },
   "mailStore": {
     "starred": "Starred",
     "youDoNotHavePermissionToMoveMessagesTo": "You do not have permission to move messages to this account’s {value1} folder.",
     "scheduledMessagesCanTBeFiledCancelTheSend": "Scheduled messages can’t be filed. Cancel the send instead.",
     "movingMessagesTo": "Moving messages to {value1}",
-    "markedAsJunk": "Marked as junk",
     "cannotArchiveMessagesBecauseTheCurrentFolderIsNo": "Cannot archive messages because the current folder is no longer available.",
     "noArchiveFolderIsConfigured": "No archive folder is configured.",
     "cannotMarkMessagesAsJunkBecauseTheCurrentFolder": "Cannot mark messages as junk because the current folder is no longer available.",
@@ -1293,10 +1262,7 @@
     "cannotMoveTheseMessagesBecauseTheCurrentFolderIs": "Cannot move these messages because the current folder is no longer available.",
     "notJunkIsAvailableOnlyForYourPrimaryAccount": "Not junk is available only for your primary account.",
     "noInboxFolderIsConfigured": "No Inbox folder is configured.",
-    "movedToInbox": "moved to Inbox",
-    "movedToInbox2": "Moved {value1} {value2} to Inbox",
     "whitelisted": "Whitelisted {value1} — {value2}",
-    "movedToInbox3": "Moved to Inbox",
     "theSenders": "the senders",
     "couldNotDetermineTheSenderToWhitelist": "Could not determine the sender to whitelist.",
     "cannotDeleteMessagesBecauseTheCurrentFolderIsNo": "Cannot delete messages because the current folder is no longer available.",
@@ -1308,10 +1274,7 @@
     "deletingMessages": "Deleting messages",
     "sendingCanceledTheMessageIsBackInDrafts": "Sending canceled. The message is back in Drafts.",
     "couldNotCancelTheScheduledSendYetItWill": "Could not cancel the scheduled send yet; it will keep retrying in the background.",
-    "couldNotCancelOfScheduledSendsYet": "Could not cancel {value1} of {value2} scheduled sends yet; ",
     "scheduledMessagesCanTBeMovedOrCopiedCancel": "Scheduled messages can’t be moved or copied. Cancel the send instead.",
-    "copying": "Copying",
-    "moving": "Moving",
     "cannotMoveMessageWithoutASourceFolder": "Cannot move message without a source folder.",
     "cannotMoveMessageToThatFolder": "Cannot move message to that folder.",
     "cannotMoveMessagesOutOfThisFolder": "Cannot move messages out of this folder.",
@@ -1323,13 +1286,12 @@
     "senders": "{value1} senders",
     "butCouldNotBeAddedToYourTrustedContacts": "{value1}, but {value2} could not be added to your trusted contacts — future mail from them may still be treated as junk.",
     "ofSucceeded": "{value1} ({value2} of {value3} succeeded).",
-    "markedAsJunkPlural": "Marked as junk | Marked {arg1} messages as junk",
-    "movedToInboxPlural": "moved to Inbox | moved {arg1} messages to Inbox",
-    "movedToInbox2Plural": "Moved {arg1} message to Inbox | Moved {arg2} messages to Inbox",
-    "movedToInbox3Plural": "Moved to Inbox | Moved {arg1} messages to Inbox",
-    "sendingCanceledTheMessageIsBackInDraftsPlural": "Sending canceled. The message is back in Drafts. | Sending canceled for {arg1} messages. They are back in Drafts.",
+    "markedAsJunkPlural": "Marked as junk | Marked {count} messages as junk",
+    "movedToInboxPlural": "moved to Inbox | moved {count} messages to Inbox",
+    "movedToInbox2Plural": "Moved {count} message to Inbox | Moved {count} messages to Inbox",
+    "movedToInbox3Plural": "Moved to Inbox | Moved {count} messages to Inbox",
+    "sendingCanceledTheMessageIsBackInDraftsPlural": "Sending canceled. The message is back in Drafts. | Sending canceled for {count} messages. They are back in Drafts.",
     "couldNotCancelOfScheduledSendsYetCombined": "Could not cancel {arg1} of {arg2} scheduled sends yet; they will keep retrying in the background.",
-    "messages": "{value1} messages",
     "deleteMessageFailed": "Could not delete message{detail}.",
     "deleteFolderFailed": "Could not delete folder{detail}.",
     "moveMessageFailed": "Could not move message{detail}.",
@@ -1351,11 +1313,11 @@
     "copyingMessages": "Copying messages",
     "movingTo": "Moving messages to {name}",
     "movingMessages": "Moving messages",
-    "openFolderToCopy": "Open the message's folder to copy it.",
     "openFolderToMove": "Open the message's folder to move it.",
     "noTrashFolder": "No trash folder is configured for this account.",
     "noArchiveFolder": "No archive folder is configured for this account.",
-    "noJunkFolder": "No junk folder is configured for this account."
+    "noJunkFolder": "No junk folder is configured for this account.",
+    "openFolderToDelete": "Open the message's folder to delete it."
   },
   "formatBytes": {
     "gB": "GB",
@@ -1398,46 +1360,12 @@
   "senderAvatar": {
     "noSender": "(no sender)"
   },
-  "engine": {
-    "migrationFileDoesNotMatchTheRequiredNNNName": "Migration file {value1} does not match the required NNN_name.sql pattern",
-    "duplicateMigrationVersionAnd": "Duplicate migration version {value1}: {value2} and {value3}",
-    "migrationHasNonIntegerVersion": "Migration {value1} has non-integer version: {value2}",
-    "migrationVFailed": "Migration {value1} (v{value2}) failed: {value3}",
-    "noStatementCompiledFromSQL": "No statement compiled from SQL: {value1}",
-    "multiStatementSQLPassedToSingleStatementHelper": "Multi-statement SQL passed to single-statement helper: {value1}"
-  },
-  "handlers": {
-    "contactTrashEntryExceedsTheConfiguredShardSizeLimit": "Contact trash entry exceeds the configured shard size limit",
-    "contactTrashCheckpointGroupDoesNotFitOneShard": "Contact trash checkpoint group does not fit one shard",
-    "aDifferentActiveContactAlreadyOwnsThisTrashUID": "A different active contact already owns this trash UID",
-    "invalidTrashSnapshotSavedContactDataIsUnreadable": "invalidTrashSnapshot: saved contact data is unreadable",
-    "accountReconcileSessionRequiresOriginAndSessionAccounts": "account.reconcileSession requires origin and Session accounts",
-    "folderWindowPersistBatchRequiresANumericFolderId": "folderWindow.persistBatch requires a numeric folderId",
-    "folderWindowPersistBatchFailedToResolveQueryViewId": "folderWindow.persistBatch failed to resolve query view id",
-    "folderWindowApplyChangesBatchRequiresFolderAndQueryState": "folderWindow.applyChangesBatch requires folder and query state",
-    "folderWindowApplyChangesBatchRequiresAnExistingQueryView": "folderWindow.applyChangesBatch requires an existing query view",
-    "queryViewApplyChangesRequiresANumericViewId": "queryView.applyChanges requires a numeric viewId",
-    "messageSetScheduledGotAnUnknownUndoStatus": "message.setScheduled got an unknown undo status: {value1}",
-    "addressbookEnsureMutationRequiresAnAddressBookMutationOperation": "addressbook.ensureMutation requires an AddressBook mutation operation",
-    "cONTACTSWEEPSTALERequiresTheGenerationTheSyncStamped": "CONTACT_SWEEP_STALE requires the generation the sync stamped",
-    "contactTrashMergeRemoteShardsRequiresAShardName": "contactTrash.mergeRemoteShards requires a shard name",
-    "contactTrashPutEntriesReceivedAnInvalidEntry": "contactTrash.putEntries received an invalid entry",
-    "contactTrashRollbackEntriesReceivedAnInvalidStagedEntry": "contactTrash.rollbackEntries received an invalid staged entry",
-    "contactTrashSetStatusRequiresATombstoneStatus": "contactTrash.setStatus requires a tombstone status",
-    "acceptedSendRowWasNotFound": "accepted send row was not found",
-    "settingsApplyPatchRequiresAnObjectPatch": "settings.applyPatch requires an object patch",
-    "identityEnsureMutationRequiresAnIdentityMutationOperation": "identity.ensureMutation requires an Identity mutation operation"
-  },
   "repository": {
-    "createRepositoryRequiresASharedWorkerOrWorkerUrl": "createRepository requires a SharedWorker or workerUrl.",
     "databaseConnectionClosed": "Database connection closed.",
     "rPCRequestWasCancelled": "RPC request was cancelled",
     "workerRpcFailed": "Worker RPC failed"
   },
   "rpcDispatch": {
-    "unexpectedMessageType": "Unexpected message type: {value1}",
-    "malformedRPCRequest": "Malformed RPC request",
-    "unknownRPCMethod": "Unknown RPC method: {value1}",
     "databaseFailedToInitialise": "Database failed to initialise: {value1}"
   },
   "workerLifecycle": {
@@ -1446,17 +1374,10 @@
   },
   "backend": {
     "addressBookServiceIsNotAvailable": "Address book service is not available",
-    "recentRecipientImportRequiresALocalAccount": "Recent recipient import requires a local account",
     "recentRecipientImportDidNotComplete": "Recent recipient import did not complete",
     "jMAPUploadReturnedInvalidMetadata": "JMAP upload returned invalid metadata",
-    "sentSnapshotDidNotIncludeAnEmailObjectState": "Sent snapshot did not include an Email object state",
-    "sentQueryChangedWhileRebuildingRecipientUsage": "Sent query changed while rebuilding recipient usage",
-    "sentQueryDidNotProvideStablePagingState": "Sent query did not provide stable paging state",
-    "sentQueryDidNotCompleteWhileRebuildingRecipientUsage": "Sent query did not complete while rebuilding recipient usage",
-    "sentSnapshotChangesCatchUpWasIncomplete": "Sent snapshot changes catch-up was incomplete",
     "folderBelongsToAnUnavailableAccount": "Folder {value1} belongs to an unavailable account",
     "jMAPAccountIsUnavailable": "JMAP account {value1} is unavailable",
-    "folderNotFound": "Folder {value1} not found",
     "attachmentIsBytesExceedingTheByteUploadLimit": "Attachment is {value1} bytes, exceeding the {value2} byte upload limit",
     "attachmentsTotalBytesExceedingTheByteMessageLimit": "Attachments total {value1} bytes, exceeding the {value2} byte message limit"
   },
@@ -1475,15 +1396,6 @@
     "contactMediaUploadReturnedNoBlobId": "Contact media upload returned no blob id",
     "aNewerTrashLifecycleStatePreventedDeletion": "A newer trash lifecycle state prevented deletion",
     "contactSnapshotExceedsTheConfiguredTrashShardSizeLimit": "Contact snapshot exceeds the configured trash shard size limit",
-    "addressBookGetFailed": "AddressBook/get failed",
-    "contactCardQueryDidNotAnswerUidRecovery": "ContactCard/query did not answer uid recovery{value1}",
-    "contactCardGetDidNotConfirmUidRecovery": "ContactCard/get did not confirm uid recovery",
-    "contactCardGetReturnedMalformedUidRecoveryData": "ContactCard/get returned malformed uid recovery data",
-    "contactCardGetOmittedUidRecoveryData": "ContactCard/get omitted uid recovery data",
-    "unsupportedContactsTrashLookup": "Unsupported contacts trash lookup: {value1}",
-    "contactCardUidRecoveryOmittedASelectedEntry": "ContactCard uid recovery omitted a selected entry",
-    "unsupportedUidResolution": "Unsupported uid resolution: {value1}",
-    "contactCardSetDidNotAnswerRestore": "ContactCard/set did not answer restore",
     "contactMediaStructureExceedsSafePreservationLimits": "Contact media structure exceeds safe preservation limits",
     "contactMediaBlobReferencesRequireBlobIdAndMediaType": "Contact Media blob references require blobId and mediaType",
     "contactHasTooManyMediaBlobsToPreserve": "Contact has too many media blobs to preserve",
@@ -1495,20 +1407,11 @@
     "contactMediaSnapshotExceedsSafeRestoreLimits": "Contact media snapshot exceeds safe restore limits"
   },
   "contacts": {
-    "contactCardQueryDidNotProvideStablePagingState": "ContactCard/query did not provide stable paging state",
-    "contactCardQueryDidNotAnswerWithAListOf": "ContactCard/query did not answer with a list of ids",
-    "contactCardGetDidNotAnswerForAPageThat": "ContactCard/get did not answer for a page that had ids",
-    "contactCardGetDidNotAnswerForTheCardsIt": "ContactCard/get did not answer for the cards it was asked to read",
-    "contactCardGetOmittedACardItWasAskedTo": "ContactCard/get omitted a card it was asked to read",
     "noSenderEmail": "no sender email",
     "invalidContactUid": "invalid contact uid",
     "theSuppliedAddressesBelongToMoreThanOneExisting": "The supplied addresses belong to more than one existing contact.",
     "noRemoteId": "no remote id",
     "contactCardIsEmpty": "contact card is empty",
-    "contactCardGetReturnedNoState": "ContactCard/get returned no state",
-    "uidProbeReturnedInvalidIds": "uid probe returned invalid ids",
-    "uidProbeCardsCouldNotBeVerified": "uid probe cards could not be verified",
-    "contactCardGetDidNotAnswer": "ContactCard/get did not answer",
     "mediaIsNotAKeyedMap": "media is not a keyed map",
     "mediaMapKeyIsAlreadyInUse": "media map key is already in use",
     "contactPhotoChangedOnTheServer": "contact photo changed on the server",
@@ -1516,24 +1419,7 @@
     "legacyKeysCouldNotBeResolvedUniquely": "{value1} legacy keys could not be resolved uniquely",
     "legacyEditCouldNotBeResolvedUniquely": "{value1} legacy edit could not be resolved uniquely",
     "mapKeyIsAlreadyInUse": "{value1} map key is already in use",
-    "contactCardGetDidNotAnswerBatchCacheRepair": "ContactCard/get did not answer batch cache repair",
-    "addressBookGetDidNotAnswerBatchCacheRepair": "AddressBook/get did not answer batch cache repair",
-    "cardSReadBackButNotFiled": "{value1} card(s) read back but not filed",
-    "contactCardQueryChangedDuringTheDuplicateCheck": "ContactCard/query changed during the duplicate check",
-    "contactCardQueryDidNotCompleteTheDuplicateCheck": "ContactCard/query did not complete the duplicate check",
-    "contactCardQueryDidNotAnswerTheDuplicateCheck": "ContactCard/query did not answer the duplicate check",
-    "contactCardGetDidNotAnswerTheDuplicateCheck": "ContactCard/get did not answer the duplicate check",
-    "contactCardGetOmittedADuplicateCheckCard": "ContactCard/get omitted a duplicate-check card",
     "addressBookIsNotAvailable": "Address book is not available",
-    "contactCardQueryDidNotReturnACompleteInventoryPage": "ContactCard/query did not return a complete inventory page",
-    "addressBookInventoryTotalChangedWhilePaging": "Address book inventory total changed while paging",
-    "addressBookInventoryPageDidNotMatchItsRequested": "Address book inventory page did not match its requested window",
-    "addressBookInventoryReturnedInvalidOrDuplicateIds": "Address book inventory returned invalid or duplicate ids",
-    "contactCardGetDidNotReturnAnInventoryPage": "ContactCard/get did not return an inventory page",
-    "contactCardGetReturnedInvalidOrDuplicateCards": "ContactCard/get returned invalid or duplicate cards",
-    "addressBookContentsChangedDuringInventoryRead": "Address book contents changed during inventory read",
-    "addressBookContentsChangedWhileInventoryWasBeingRead": "Address book contents changed while inventory was being read",
-    "addressBookInventoryWasIncomplete": "Address book inventory was incomplete",
     "duplicateContactDetailMapKey": "duplicate contact detail map key",
     "emailAddressIsEmpty": "email address is empty",
     "organizationIsEmpty": "organization is empty",
@@ -1549,36 +1435,8 @@
     "invalidContactPhoto": "invalid contact photo",
     "invalidTitle": "invalid title",
     "websiteMustBeAnAbsoluteHTTPOrHTTPSURL": "website must be an absolute HTTP or HTTPS URL",
-    "uidProbeFailed": "uid probe failed: {value1}",
-    "contactCardQueryDidNotAnswerTheUidProbe": "ContactCard/query did not answer the uid probe",
     "moreThanOneCardHasTheRequestedUid": "more than one card has the requested uid",
     "theServerIgnoredTheUidFilter": "the server ignored the uid filter"
-  },
-  "draftCheckpoint": {
-    "saveDraftCheckpointRequiresAMutationRowId": "saveDraftCheckpoint requires a mutation row id",
-    "invalidDraftCheckpointFor": "Invalid draft checkpoint for {value1}: {value2}"
-  },
-  "fileNode": {
-    "fileNodeCollectionPaginationDidNotConverge": "FileNode collection pagination did not converge",
-    "fileNodeCollectionChangedDuringDiscovery": "FileNode collection changed during discovery",
-    "fileNodeFolderQueryWasMalformed": "FileNode folder query was malformed",
-    "fileNodeFolderCollectionChanged": "FileNode folder collection changed",
-    "fileNodeFolderListingWasMalformed": "FileNode folder listing was malformed",
-    "multipleFileNodeFoldersAreNamedUnderTheSameParent": "Multiple FileNode folders are named {value1} under the same parent",
-    "isNotAFileNodeFolder": "{value1} is not a FileNode folder",
-    "fileNodeSetDidNotCreateTheFolder": "FileNode/set did not create the folder",
-    "fileNodeSetDidNotConfirmTheMove": "FileNode/set did not confirm the move",
-    "fileNodeCollectionQueryWasMalformed": "FileNode collection query was malformed",
-    "multipleFileNodesAreNamedUnderTheSameParent": "Multiple FileNodes are named {value1} under the same parent",
-    "fileNodeIsNotInTheExpectedFolder": "FileNode is not in the expected folder",
-    "fileNodeIsNotAnApplicationJsonDocument": "FileNode is not an application/json document",
-    "fileNodeDocumentIsBytesExceedingTheByteLimit": "FileNode document is {value1} bytes, exceeding the {value2} byte limit",
-    "fileNodeDocumentOwnershipOrVersionMarkerDoesNotMatch": "FileNode document ownership or version marker does not match",
-    "documentMarkerDoesNotMatch": "Document marker does not match",
-    "uploadReturnedNoBlobId": "Upload returned no blob id",
-    "fileNodeSetReturnedNoResponse": "FileNode/set returned no response",
-    "fileNodeSetDidNotConfirmTheWrite": "FileNode/set did not confirm the write",
-    "fileNodeSetDidNotConfirmTheRelocation": "FileNode/set did not confirm the relocation"
   },
   "identities": {
     "jMAPIdentityGetReturnedAnUnreadableSnapshot": "JMAP Identity/get returned an unreadable snapshot",
@@ -1595,14 +1453,8 @@
     "emailGetReturnedNoPayloadForTheQueryWindow": "Email/get returned no payload for the query window",
     "emailGetOmittedAMessageFromTheQueryWindow": "Email/get omitted a message from the query window"
   },
-  "mutationCheckpoint": {
-    "saveMutationCheckpointRequiresAMutationRowId": "saveMutationCheckpoint requires a mutation row id"
-  },
   "draftApply": {
     "createdDraftCouldNotBeConfirmedInDrafts": "Created draft could not be confirmed in Drafts"
-  },
-  "mailboxWindowReconcile": {
-    "unhandledMailboxWindowFailurePolicy": "Unhandled mailbox-window failure policy: {value1}"
   },
   "addressbooks": {
     "addressBookGetReconciliationWasIncomplete": "AddressBook/get reconciliation was incomplete",
@@ -1618,7 +1470,6 @@
     "thisMessageWasAlreadySentAndCanNoLonger": "This message was already sent and can no longer be canceled.",
     "theMessageNoLongerHasEnoughSchedulingStateTo": "The message no longer has enough scheduling state to confirm cancellation.",
     "theScheduledSubmissionIsNotVisibleOnTheServer": "The scheduled submission is not visible on the server yet.",
-    "theScheduledTimeHasPassedAndTheServerNo": "The scheduled time has passed and the server no longer ",
     "cancelWasRejected": "cancel was rejected",
     "emailGetFailed": "Email/get failed",
     "theScheduledTimeHasPassedAndTheServerNoCombined": "The scheduled time has passed and the server no longer reports this message. It may already have been sent."
@@ -1640,7 +1491,6 @@
     "interruptedWhileSubmittingAndTheServerShowsNoEvidence": "Interrupted while submitting, and the server shows no evidence either way.",
     "thisSendWasSubmittedButItsRecordOfWhat": "This send was submitted but its record of what was sent is incomplete.",
     "sentDraftCleanupWasNotConfirmedForDraftS": "Sent draft cleanup was not confirmed for {value1} draft(s)",
-    "couldNotCheckWhetherAnEarlierAttemptAlready": "Could not check whether an earlier attempt already ",
     "serverDidNotConfirmDestroy": "server did not confirm destroy",
     "couldNotCheckWhetherAnEarlierAttemptAlreadyCombined": "Could not check whether an earlier attempt already created this message."
   },
@@ -1654,13 +1504,9 @@
     "thisAccountDoesNotAdvertiseFUTURERELEASEWithAValid": "This account does not advertise FUTURERELEASE with a valid delayed-send limit."
   },
   "scheduledMailbox": {
-    "scheduledMailboxDiscoveryReturnedAMalformedPage": "Scheduled mailbox discovery returned a malformed page",
-    "scheduledMailboxDiscoveryOmittedAQueriedMailbox": "Scheduled mailbox discovery omitted a queried mailbox",
-    "scheduledMailboxDiscoveryDidNotComplete": "Scheduled mailbox discovery did not complete ({value1})",
-    "aTopLevelMailboxNamedExistsButHasA": "A top-level mailbox named {value1} exists but has a ",
     "couldNotSetTheRoleOnTheMailbox": "Could not set the {value1} role on the {value2} mailbox",
     "couldNotCreateTheMailbox": "Could not create the {value1} mailbox",
-    "aTopLevelMailboxNamedExistsButHasACombined": "A top-level mailbox named {arg1} exists but has a different special role, so it cannot hold scheduled messages."
+    "aTopLevelMailboxNamedExistsButHasACombined": "A top-level mailbox named {name} exists but has a different special role, so it cannot hold scheduled messages."
   },
   "session": {
     "ingestSessionRequiresASessionDocument": "ingestSession requires a session document",
@@ -1705,21 +1551,12 @@
     "jMAPRequestFailed": "JMAP request failed",
     "jMAPDownloadFailed": "JMAP download failed"
   },
-  "syncClient": {
-    "noBackendRegisteredForAccount": "No {value1} backend registered for account {value2}"
-  },
-  "syncHost": {
-    "makeSyncRpcHandlersRequiresTheRepositoryHandlerMap": "makeSyncRpcHandlers requires the repository handler map",
-    "noJMAPBackendRegisteredForAccount": "No JMAP backend registered for account {value1}",
-    "unsupportedAuthKind": "Unsupported auth kind: {value1}"
-  },
   "contactPhoto": {
     "chooseAPNGJPEGGIFOrWebPImage": "Choose a PNG, JPEG, GIF, or WebP image.",
     "chooseAnImageNoLargerThan1MiB": "Choose an image no larger than 1 MiB.",
     "theSelectedFileIsNotAValidRasterImage": "The selected file is not a valid raster image."
   },
   "common": {
-    "copyName": "{name} (Copy {number})",
     "noSubject": "(no subject)",
     "fromHeader": "From: {value}",
     "dateHeader": "Date: {value}",
@@ -1731,9 +1568,8 @@
     "kibibytes": "KiB",
     "mebibytes": "MiB",
     "progressTitle": "{label}…",
-    "trustedSenders": "Trusted senders",
-    "noName": "(no name)",
-    "unnamedFolder": "(unnamed)"
+    "unnamedFolder": "(unnamed)",
+    "attachment": "attachment"
   },
   "storageUsageBar": {
     "of": "{value1}% of {value2}"
@@ -1745,28 +1581,6 @@
   "counts": {
     "messages": "{count} message | {count} messages"
   },
-  "defaultTags": {
-    "important": "Important",
-    "work": "Work",
-    "personal": "Personal",
-    "toDo": "To Do",
-    "later": "Later"
-  },
-  "composeBodyCheckpoint": {
-    "canonicalAttachmentOwnerIsMissing": "Canonical attachment owner is missing",
-    "canonicalAttachmentIsNotOwnedByALivePredecessor": "Canonical attachment {value1} is not owned by a live predecessor",
-    "successorBodyPartDoesNotMatchTheCreatedMIME": "Successor body part {value1} does not match the created MIME tree",
-    "successorBodyPartHasIncompleteChildren": "Successor body part {value1} has incomplete children",
-    "successorBodyPartHasNoCanonicalHandles": "Successor body part {value1} has no canonical handles",
-    "successorAttachmentPartHasDifferentMetadata": "Successor attachment part {value1} has different metadata",
-    "successorTextPartIsIncomplete": "Successor text part {value1} is incomplete",
-    "successorRegularAttachmentRowsAreMissing": "Successor regular attachment rows are missing",
-    "successorRegularAttachmentCountDoesNotMatchTheCaptured": "Successor regular attachment count does not match the captured draft",
-    "successorRegularAttachmentHasIncompleteCanonicalMetadata": "Successor regular attachment {value1} has incomplete canonical metadata",
-    "createdEmailBodyCouldNotBeFetchedCompletely": "Created Email body could not be fetched completely",
-    "createdEmailIsMissingFromTheLocalCache": "Created Email is missing from the local cache",
-    "createdEmailBodyWasNotPersistedCompletely": "Created Email body was not persisted completely"
-  },
   "limits": {
     "jMAPSessionMissingValid": "JMAP Session missing valid {value1}",
     "jMAPAccountMissingValidMaxSizeAttachmentsPerEmail": "JMAP account {value1} missing valid maxSizeAttachmentsPerEmail"
@@ -1774,13 +1588,16 @@
   "bulkOperationOverlay": {
     "itemCount": "{count} {item}"
   },
-  "useListDragDrop": {
-    "itemCount": "{count} {item}"
-  },
   "maintenanceNotice": {
     "planned": "Planned maintenance between 01:00 UTC / 5 PM PST and 05:00 UTC / 9 PM PST, see {statusPage} for updates.",
     "ongoing": "Our services are currently undergoing planned maintenance until 05:00 UTC / 9PM PST, see {statusPage} for updates.",
     "statusPage": "status page",
     "dismiss": "Dismiss maintenance notice"
+  },
+  "useContactDragDrop": {
+    "dragCount": "{count} contact | {count} contacts"
+  },
+  "useMessageDragDrop": {
+    "dragCount": "{count} message | {count} messages"
   }
 }

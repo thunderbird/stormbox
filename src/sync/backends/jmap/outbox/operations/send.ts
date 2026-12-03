@@ -267,7 +267,7 @@ async function runSend({
   if (rcptTo.length === 0 && resumePhase !== SEND_PHASE.SUBMITTING) {
     const detail = {
       type: 'noRecipients',
-      description: t('send.atLeastOneToCcOrBccRecipientIs'), descriptionKey: 'send.atLeastOneToCcOrBccRecipientIs', descriptionParams: {},
+      description: t('send.atLeastOneToCcOrBccRecipientIs'),
     };
     const error = submissionError('notSubmitted', detail);
     return rejectedSendOutcome(error, isRetryableSubmissionError(detail));
@@ -384,6 +384,10 @@ async function runSend({
         type: err?.type ?? 'scheduledMailboxUnavailable',
         message: err?.message ?? String(err),
         ...(terminal ? { terminal: true as const, description: err?.message } : {}),
+        ...(err instanceof LocalizedError ? {
+          descriptionKey: err.messageKey,
+          descriptionParams: err.messageParams,
+        } : {}),
       }, !terminal);
     }
   }
@@ -571,6 +575,10 @@ async function runSend({
             type: err?.type ?? 'scheduleRejected',
             terminal: true as const,
             description: err?.description ?? err?.message ?? String(err),
+            ...(err instanceof LocalizedError ? {
+              descriptionKey: err.messageKey,
+              descriptionParams: err.messageParams,
+            } : {}),
           };
           await rewindDefinitiveSubmissionRejection({
             transport,

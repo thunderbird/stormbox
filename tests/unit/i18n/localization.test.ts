@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { computed, defineComponent, h, nextTick } from 'vue';
 import { mount } from '@vue/test-utils';
-import { i18n } from '../../../src/i18n';
+import { i18n, setLocaleMessages } from '../../../src/i18n';
 import { errorDescription, errorMessage, LocalizedError, sourceText, t } from '../../../src/i18n/messages';
 import { pluralRule } from '../../../src/i18n/plurals';
 import { serializeRpcError } from '../../../src/db/rpc-dispatch';
@@ -14,7 +14,7 @@ import { formatQuotedHeader } from '../../../src/utils/compose-quote';
 import { formatScheduleTarget, wallTimeToUtc } from '../../../src/utils/schedule-time';
 
 function useTestCatalog() {
-  i18n.global.setLocaleMessage('de', {
+  setLocaleMessages('de', {
     common: { language: 'Sprache' },
     featureTour: { composeWithConfidence: 'Sicher schreiben' },
     senderAvatar: { hsl4242: 'INVALID CSS' },
@@ -31,8 +31,8 @@ describe('localization', () => {
   it('preserves the original English wording and numeric interpolation', () => {
     expect(t('scheduleTime.chooseATimeWithinSeconds', { value1: 2592000 }))
       .toBe('Choose a time within 2592000 seconds.');
-    expect(t('folderManagerDialog.itContainsMessagePlural', { arg1: 1, arg2: 1 }, 1)).toBe('It contains 1 message.');
-    expect(t('folderManagerDialog.theyContainMessages', { arg1: 1500, arg2: 1500 }, 1500)).toBe('They contain 1500 messages.');
+    expect(t('folderManagerDialog.itContainsMessagePlural', { count: 1 }, 1)).toBe('It contains 1 message.');
+    expect(t('folderManagerDialog.theyContainMessages', { count: 1500 }, 1500)).toBe('They contain 1500 messages.');
     expect(t('restoreContactDestinationDialog.chooseDestination', {}, 2))
       .toBe('These contacts have no original writable address book. Choose where to restore them.');
   });
@@ -53,6 +53,20 @@ describe('localization', () => {
     expect(t('selectableListHeader.itemCount', { count: 1234, item: 'messages' })).toBe('1234 messages');
   });
 
+  it('uses the installed locale’s plural rule and allows named parameters to move', () => {
+    setLocaleMessages('ru', {
+      fixture: {
+        copies: '{count} копия | {count} копии | {count} копий | {count} копии',
+        copyLabel: 'Копия {number} для {name}',
+      },
+    });
+    i18n.global.locale.value = 'ru';
+    expect(t('fixture.copies', {}, 21)).toBe('21 копия');
+    expect(t('fixture.copies', {}, 22)).toBe('22 копии');
+    expect(t('fixture.copies', {}, 12)).toBe('12 копий');
+    expect(t('fixture.copyLabel', { name: 'Ada', number: 2 })).toBe('Копия 2 для Ada');
+  });
+
   it('renders interpolated data as text and preserves localizable RPC errors', () => {
     useTestCatalog();
     const input = '<img src=x onerror=alert(1)>';
@@ -66,6 +80,7 @@ describe('localization', () => {
     expect(sourceText('repository.databaseConnectionClosed')).toBe('Database connection closed.');
     expect(errorDescription({ message: 'Internal diagnostic' })).toBeNull();
     expect(errorDescription({ description: 'Server description' })).toBe('Server description');
+    expect(errorDescription({ descriptionKey: 'old.unknownKey', description: 'Saved description' })).toBe('Saved description');
     wrapper.unmount();
   });
 

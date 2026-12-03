@@ -200,7 +200,7 @@ const alignmentOptions = [
   { get label() { return t('richTextEditor.alignJustify'); }, value: 'justify', icon: TextAlignJustify },
 ];
 
-const shortcutModifier = shortcutModifierLabel();
+const shortcutModifier = computed(shortcutModifierLabel);
 const ariaShortcutModifier = shortcutModifierAria();
 
 const serializedByteLimit = computed(() => {

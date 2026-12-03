@@ -318,8 +318,9 @@ export function createSpotlightScripts(ctx: SpotlightScriptContext): SpotlightSc
           prepare: async () => {
             if (!tourComposer?.openedByTour) return;
             const perChar = ctx.reducedMotion() ? 0 : TOUR_TYPING_MS_PER_CHAR;
-            const textNode = await typeTourBody(t('spotlightEditorDemo.detailsAreOnTheThunderbirdSite'), perChar);
-            if (!textNode || !selectTourPhrase(textNode, t('spotlightEditorDemo.thunderbirdSite'))) return;
+            const linkText = t('spotlightEditorDemo.thunderbirdSite');
+            const textNode = await typeTourBody(t('spotlightEditorDemo.linkDemoSentence', { link: linkText }), perChar);
+            if (!textNode || !selectTourPhrase(textNode, linkText)) return;
             // The selection is shown on its own for a beat before the paste.
             await delay(motionMs(SPOTLIGHT_TIMING.settleMs));
             if (!pasteTourUrl(TOUR_LINK_URL)) return;

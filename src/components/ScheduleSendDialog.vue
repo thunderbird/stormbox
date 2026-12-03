@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { t } from '../i18n/messages';
+import LocalizedText from './LocalizedText.vue';
 import {
   VueDatePicker,
   type InternalModelValue,
@@ -293,7 +294,9 @@ onBeforeUnmount(() => {
           <div>
             <h3 :id="`schedule-dialog-title-${sessionId}`">{{ t('scheduleSendDialog.chooseADateAndTime') }}</h3>
             <p :id="`schedule-dialog-zone-${sessionId}`">
-              {{ t('scheduleSendDialog.currentTimeZone') }} <strong>{{ selectedTimeZone }}</strong>
+              <LocalizedText keypath="scheduleSendDialog.currentTimeZone">
+                <template #zone><strong>{{ selectedTimeZone }}</strong></template>
+              </LocalizedText>
             </p>
           </div>
           <button
@@ -386,7 +389,7 @@ onBeforeUnmount(() => {
           class="schedule-dialog__resolved"
           role="status"
         >
-          {{ t('scheduleSendDialog.sends') }} {{ resolvedStatus.resolvedLabel }}.
+          {{ t('scheduleSendDialog.sendsAt', { time: resolvedStatus.resolvedLabel }) }}
           <span v-if="resolvedStatus.ambiguous">
             {{ t('scheduleSendDialog.thisTimeOccursTwiceTheEarlierOccurrenceWillBe') }}
           </span>

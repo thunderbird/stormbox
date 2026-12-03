@@ -1397,7 +1397,7 @@ export class JmapBackend {
   importRecentRecipients(scanned: number) {
     const accountId = Number(this.account?.id);
     if (!Number.isFinite(accountId)) {
-      throw new LocalizedError('backend.recentRecipientImportRequiresALocalAccount');
+      throw new Error('Recent recipient import requires a local account');
     }
     let imports = RECIPIENT_IMPORT_INFLIGHT.get(this.handlers);
     if (!imports) {
@@ -2163,7 +2163,7 @@ export class JmapBackend {
       visitPage: ({ value: page }) => {
         if (baselineEmailState == null) {
           if (!page.emailState) {
-            throw new LocalizedError('backend.sentSnapshotDidNotIncludeAnEmailObjectState');
+            throw new Error('Sent snapshot did not include an Email object state');
           }
           baselineEmailState = page.emailState;
         }
@@ -2173,7 +2173,7 @@ export class JmapBackend {
       paging.complete === false
       && (paging.reason === 'queryStateChanged' || paging.reason === 'queryTotalChanged')
     ) {
-      throw new LocalizedError('backend.sentQueryChangedWhileRebuildingRecipientUsage');
+      throw new Error('Sent query changed while rebuilding recipient usage');
     }
     if (
       (paging.complete === false && paging.reason === 'queryStateMissing')
@@ -2184,13 +2184,13 @@ export class JmapBackend {
         && !paging.queryState
       )
     ) {
-      throw new LocalizedError('backend.sentQueryDidNotProvideStablePagingState');
+      throw new Error('Sent query did not provide stable paging state');
     }
     if (paging.complete === false) {
       if (paging.reason === 'cursorStalled') {
-        throw new LocalizedError('backend.sentQueryChangedWhileRebuildingRecipientUsage');
+        throw new Error('Sent query changed while rebuilding recipient usage');
       }
-      throw new LocalizedError('backend.sentQueryDidNotCompleteWhileRebuildingRecipientUsage');
+      throw new Error('Sent query did not complete while rebuilding recipient usage');
     }
     const current = await this.handlers[DB_RPC.SYNC_STATE_GET]({
       accountId: this.account.id,
@@ -2210,7 +2210,7 @@ export class JmapBackend {
         useWebSocket: this._wsReady(),
       });
       if (catchup.needsFullSync) {
-        throw new LocalizedError('backend.sentSnapshotChangesCatchUpWasIncomplete');
+        throw new Error('Sent snapshot changes catch-up was incomplete');
       }
     }
     return this.handlers[DB_RPC.RECIPIENT_USAGE_REBUILD]({
@@ -2426,7 +2426,7 @@ export class JmapBackend {
       params: [folderId],
     });
     if (rows.length === 0) {
-      throw new LocalizedError('backend.folderNotFound', { value1: folderId });
+      throw new Error(`Folder ${folderId} not found`);
     }
     return rows[0];
   }

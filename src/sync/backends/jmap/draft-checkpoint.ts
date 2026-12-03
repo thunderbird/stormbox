@@ -1,4 +1,3 @@
-import { LocalizedError } from '../../../i18n/messages';
 import { DRAFT_PHASE, type DraftPhase } from '../../../constants/states';
 import { makeMessageId, makeOperationId } from '../../../utils/message-id';
 import {
@@ -151,10 +150,10 @@ export async function saveDraftCheckpoint(
   checkpoint: DraftCheckpoint,
   phase: DraftPhase,
 ): Promise<DraftCheckpoint> {
-  if (rowId == null) throw new LocalizedError('draftCheckpoint.saveDraftCheckpointRequiresAMutationRowId');
+  if (rowId == null) throw new Error('saveDraftCheckpoint requires a mutation row id');
   const reason = draftCheckpointConflictReason(checkpoint, phase);
   if (reason) {
-    throw new LocalizedError('draftCheckpoint.invalidDraftCheckpointFor', { value1: phase, value2: reason });
+    throw new Error(`Invalid draft checkpoint for ${phase}: ${reason}`);
   }
   await saveMutationCheckpoint({
     handlers,

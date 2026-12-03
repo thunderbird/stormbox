@@ -25,9 +25,6 @@ function scheduleError(type: string, description: string | Error): Error {
   error.type = type;
   error.terminal = true;
   error.description = error.message;
-  if (error instanceof LocalizedError) {
-    Object.assign(error, { descriptionKey: error.messageKey, descriptionParams: error.messageParams });
-  }
   return error;
 }
 

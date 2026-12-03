@@ -43,6 +43,18 @@ const {
   update: (resources) => emit('update:modelValue', resources),
 });
 
+const removeKeys = {
+  email: 'contactResourceSection.removeEmail',
+  phone: 'contactResourceSection.removePhone',
+  website: 'contactResourceSection.removeWebsite',
+} as const;
+
+const valueKeys = {
+  email: 'contactResourceSection.emailValue',
+  phone: 'contactResourceSection.phoneValue',
+  website: 'contactResourceSection.websiteValue',
+} as const;
+
 const heading = computed(() => {
   switch (props.kind) {
     case 'email':
@@ -140,7 +152,7 @@ function errorFor(formKey: string): string | null {
         :type="inputType"
         :value="resource.value"
         :placeholder="placeholder"
-        :aria-label="t('contactResourceSection.value', { value1: heading })"
+        :aria-label="t(valueKeys[kind])"
         :aria-describedby="errorFor(resource.formKey) ? errorId(resource.formKey) : undefined"
         :aria-invalid="errorFor(resource.formKey) ? 'true' : undefined"
         autocomplete="off"
@@ -163,7 +175,7 @@ function errorFor(formKey: string): string | null {
       </button>
       <AppIconButton
         class="contact-editor__remove"
-        :aria-label="t('contactResourceSection.remove', { value1: kind })"
+        :aria-label="t(removeKeys[kind])"
         @click="removeResource(resource.formKey)"
       >
         <X :size="15" :stroke-width="2" aria-hidden="true" />

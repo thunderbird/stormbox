@@ -652,9 +652,9 @@ export const useMailStore = defineStore('mail', () => {
   });
 
   /** Generic folder transfers require a real source folder. */
-  function rejectTagViewSource(sourceFolderId: number | null | undefined, verb: string): boolean {
+  function rejectTagViewSource(sourceFolderId: number | null | undefined, verb: 'delete' | 'move'): boolean {
     if (!isTagViewId(sourceFolderId)) return false;
-    error.value = t(verb === 'copy' ? 'mailStore.openFolderToCopy' : 'mailStore.openFolderToMove');
+    error.value = verb === 'delete' ? t('mailStore.openFolderToDelete') : t('mailStore.openFolderToMove');
     return true;
   }
 
@@ -2235,7 +2235,7 @@ export const useMailStore = defineStore('mail', () => {
     await finalize(succeeded);
     if (role === 'junk' && succeeded.length > 0
       && authStore.accountId === accountId && repo === actionRepo) {
-      setNotice(t('mailStore.markedAsJunkPlural', { arg1: succeeded.length }, succeeded.length));
+      setNotice(t('mailStore.markedAsJunkPlural', { count: succeeded.length }, succeeded.length));
     }
     return { succeeded: succeeded.length, failed: 0, skipped: messageIds.length - liveIds.length };
   }
@@ -2309,7 +2309,7 @@ export const useMailStore = defineStore('mail', () => {
 
     const result = await moveMessages(junkIds, junk.id, { sourceFolderId: source.id });
     if (result.succeeded > 0) {
-      setNotice(t('mailStore.markedAsJunkPlural', { arg1: result.succeeded }, result.succeeded));
+      setNotice(t('mailStore.markedAsJunkPlural', { count: result.succeeded }, result.succeeded));
     }
     return result;
   }
@@ -2426,9 +2426,9 @@ export const useMailStore = defineStore('mail', () => {
     // 2b) Move them all out of Junk into the Inbox (the visible effect).
     const result = await moveMessages(rescueIds, target.id, { sourceFolderId: source.id });
     if (result.succeeded > 0) {
-      const movedPhrase = t('mailStore.movedToInboxPlural', { arg1: result.succeeded }, result.succeeded);
+      const movedPhrase = t('mailStore.movedToInboxPlural', { count: result.succeeded }, result.succeeded);
       if (senders.length === 0) {
-        setNotice(t('mailStore.movedToInbox2Plural', { arg1: result.succeeded, arg2: result.succeeded }, result.succeeded));
+        setNotice(t('mailStore.movedToInbox2Plural', { count: result.succeeded }, result.succeeded));
       } else if (trusted) {
         const who = senders.length === 1
           ? (senders[0].name ?? senders[0].email)
@@ -2437,7 +2437,7 @@ export const useMailStore = defineStore('mail', () => {
       } else {
         // Messages moved, but the trust write did not apply — don't claim
         // the senders were whitelisted.
-        const what = t('mailStore.movedToInbox3Plural', { arg1: result.succeeded }, result.succeeded);
+        const what = t('mailStore.movedToInbox3Plural', { count: result.succeeded }, result.succeeded);
         const who = senders.length === 1
           ? (senders[0].name ?? senders[0].email)
           : t('mailStore.theSenders');
@@ -2794,7 +2794,7 @@ export const useMailStore = defineStore('mail', () => {
       }
     }
     if (summary.failed === 0) {
-      setNotice(t('mailStore.sendingCanceledTheMessageIsBackInDraftsPlural', { arg1: summary.succeeded }, summary.succeeded));
+      setNotice(t('mailStore.sendingCanceledTheMessageIsBackInDraftsPlural', { count: summary.succeeded }, summary.succeeded));
     } else if (numeric.length === 1) {
       error.value = firstDescription
         ?? t('mailStore.couldNotCancelTheScheduledSendYetItWill');

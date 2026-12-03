@@ -34,7 +34,7 @@ import { COMPOSE_PRESENTATION, useComposeStore } from './stores/compose-store';
 import { useSettingsStore } from './stores/settings-store';
 import { AUTH_STATE } from './constants/states';
 import type { Palette, Theme } from './constants/settings';
-import { shortcutAria, shortcutHint } from './constants/shortcuts';
+import { shortcutAria, primaryShortcutHint } from './constants/shortcuts';
 
 import AppSpaces from './components/AppSpaces.vue';
 import LoginGate from './components/LoginGate.vue';
@@ -98,7 +98,7 @@ const quickFilterAriaLabel = computed(() =>
 const shortcutScheme = computed(() => settingsStore.get('shortcutScheme'));
 // The badge shows the scheme's first key; aria lists every binding.
 const quickFilterShortcutLabel = computed(() =>
-  shortcutHint('quickFilter', shortcutScheme.value)?.split(t('app.or'))[0] ?? '');
+  primaryShortcutHint('quickFilter', shortcutScheme.value) ?? '');
 const quickFilterAriaShortcut = computed(() =>
   shortcutAria('quickFilter', shortcutScheme.value) ?? undefined);
 

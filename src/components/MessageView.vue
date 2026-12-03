@@ -904,7 +904,7 @@ function closeMessageView() {
         <MaximizeButton
           class="message-view__action message-view__action--maximize"
           :maximized="maximized"
-          surface="message view"
+          surface="messageView"
           @toggle="toggleMaximized"
         />
         </div>

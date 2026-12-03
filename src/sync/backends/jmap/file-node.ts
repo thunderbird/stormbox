@@ -1,4 +1,3 @@
-import { t } from '../../../i18n/messages';
 /**
  * Reusable transport for owned JSON documents stored as JMAP FileNodes.
  */
@@ -118,7 +117,7 @@ function fileNodePagingError(reason: CompleteQueryFailureReason): FileNodeDocume
     case 'pageLimitReached':
       return {
         type: 'tooManyChanges',
-        message: t('fileNode.fileNodeCollectionPaginationDidNotConverge'),
+        message: 'FileNode collection pagination did not converge',
       };
     case 'queryStateChanged':
     case 'queryStateMissing':
@@ -128,7 +127,7 @@ function fileNodePagingError(reason: CompleteQueryFailureReason): FileNodeDocume
     case 'truncated':
       return {
         type: 'stateMismatch',
-        message: t('fileNode.fileNodeCollectionChangedDuringDiscovery'),
+        message: 'FileNode collection changed during discovery',
       };
     default: {
       const exhaustive: never = reason;
@@ -397,7 +396,7 @@ export async function findFileNodeFolder({
   ) {
     return {
       ok: false,
-      error: { type: 'serverFail', message: t('fileNode.fileNodeFolderQueryWasMalformed') },
+      error: { type: 'serverFail', message: 'FileNode folder query was malformed' },
     };
   }
   if (
@@ -407,7 +406,7 @@ export async function findFileNodeFolder({
   ) {
     return {
       ok: false,
-      error: { type: 'stateMismatch', message: t('fileNode.fileNodeFolderCollectionChanged') },
+      error: { type: 'stateMismatch', message: 'FileNode folder collection changed' },
     };
   }
   let state = get.state;
@@ -438,7 +437,7 @@ export async function findFileNodeFolder({
     ) {
       return {
         ok: false,
-        error: { type: 'serverFail', message: t('fileNode.fileNodeFolderListingWasMalformed') },
+        error: { type: 'serverFail', message: 'FileNode folder listing was malformed' },
       };
     }
     state = all.state;
@@ -453,7 +452,7 @@ export async function findFileNodeFolder({
       ok: false,
       error: {
         type: 'alreadyExists',
-        message: t('fileNode.multipleFileNodeFoldersAreNamedUnderTheSameParent', { value1: name }),
+        message: `Multiple FileNode folders are named ${name} under the same parent`,
         detail: matches.map((node: any) => node?.id),
         terminal: true,
       },
@@ -465,7 +464,7 @@ export async function findFileNodeFolder({
       ok: false,
       error: {
         type: 'invalidDocument',
-        message: t('fileNode.isNotAFileNodeFolder', { value1: name }),
+        message: `${name} is not a FileNode folder`,
         terminal: true,
       },
     };
@@ -564,7 +563,7 @@ export async function ensureFileNodeFolder({
         },
       };
     }
-    lastError = { type: 'serverFail', message: t('fileNode.fileNodeSetDidNotCreateTheFolder') };
+    lastError = { type: 'serverFail', message: 'FileNode/set did not create the folder' };
   }
   return { ok: false, error: lastError };
 }
@@ -701,7 +700,7 @@ export async function moveFileNodes({
       if (!set?.updated || !(node.id in set.updated)) {
         return {
           ok: false,
-          error: { type: 'serverFail', message: t('fileNode.fileNodeSetDidNotConfirmTheMove') },
+          error: { type: 'serverFail', message: 'FileNode/set did not confirm the move' },
         };
       }
     }
@@ -788,7 +787,7 @@ export async function discoverJsonFileNodes({
         ) {
           throw new FileNodeCollectionFailure({
             type: 'serverFail',
-            message: t('fileNode.fileNodeCollectionQueryWasMalformed'),
+            message: 'FileNode collection query was malformed',
           });
         }
         const pageTotal = Number(query.total);
@@ -814,7 +813,7 @@ export async function discoverJsonFileNodes({
         ) {
           throw new FileNodeCollectionFailure({
             type: 'stateMismatch',
-            message: t('fileNode.fileNodeCollectionChangedDuringDiscovery'),
+            message: 'FileNode collection changed during discovery',
           });
         }
         for (const id of pageIds as string[]) ids.add(id);
@@ -824,7 +823,7 @@ export async function discoverJsonFileNodes({
           if (names.has(name)) {
             throw new FileNodeCollectionFailure({
               type: 'alreadyExists',
-              message: t('fileNode.multipleFileNodesAreNamedUnderTheSameParent', { value1: name }),
+              message: `Multiple FileNodes are named ${name} under the same parent`,
               terminal: true,
             });
           }
@@ -873,7 +872,7 @@ export async function readJsonFileNodeFromNode<T>({
       ok: false,
       error: {
         type: 'invalidDocument',
-        message: t('fileNode.fileNodeIsNotInTheExpectedFolder'),
+        message: 'FileNode is not in the expected folder',
         terminal: true,
       },
     };
@@ -883,7 +882,7 @@ export async function readJsonFileNodeFromNode<T>({
       ok: false,
       error: {
         type: 'invalidDocument',
-        message: t('fileNode.fileNodeIsNotAnApplicationJsonDocument'),
+        message: 'FileNode is not an application/json document',
         terminal: true,
       },
     };
@@ -893,7 +892,7 @@ export async function readJsonFileNodeFromNode<T>({
       ok: false,
       error: {
         type: 'tooLarge',
-        message: t('fileNode.fileNodeDocumentIsBytesExceedingTheByteLimit', { value1: node.size, value2: maxBytes }),
+        message: `FileNode document is ${node.size} bytes, exceeding the ${maxBytes} byte limit`,
         terminal: true,
       },
     };
@@ -915,7 +914,7 @@ export async function readJsonFileNodeFromNode<T>({
       ok: false,
       error: {
         type: 'tooLarge',
-        message: t('fileNode.fileNodeDocumentIsBytesExceedingTheByteLimit', { value1: bytes.byteLength, value2: maxBytes }),
+        message: `FileNode document is ${bytes.byteLength} bytes, exceeding the ${maxBytes} byte limit`,
         terminal: true,
       },
     };
@@ -938,7 +937,7 @@ export async function readJsonFileNodeFromNode<T>({
       ok: false,
       error: {
         type: 'invalidDocument',
-        message: t('fileNode.fileNodeDocumentOwnershipOrVersionMarkerDoesNotMatch'),
+        message: 'FileNode document ownership or version marker does not match',
         terminal: true,
       },
     };
@@ -981,7 +980,7 @@ export async function readJsonFileNode<T>({
       ok: false,
       error: {
         type: 'alreadyExists',
-        message: t('fileNode.multipleFileNodesAreNamedUnderTheSameParent', { value1: fileName }),
+        message: `Multiple FileNodes are named ${fileName} under the same parent`,
         detail: resolved.nodes.map((node) => node.id),
         terminal: true,
       },
@@ -1026,7 +1025,7 @@ export async function writeJsonFileNode<T>({
   if (!markerMatches(document, marker)) {
     return {
       ok: false,
-      error: { type: 'invalidDocument', message: t('fileNode.documentMarkerDoesNotMatch'), terminal: true },
+      error: { type: 'invalidDocument', message: 'Document marker does not match', terminal: true },
     };
   }
   if (
@@ -1044,7 +1043,7 @@ export async function writeJsonFileNode<T>({
       ok: false,
       error: {
         type: 'invalidDocument',
-        message: t('fileNode.fileNodeIsNotInTheExpectedFolder'),
+        message: 'FileNode is not in the expected folder',
         terminal: true,
       },
     };
@@ -1064,7 +1063,7 @@ export async function writeJsonFileNode<T>({
     return { ok: false, error: transportError(error) };
   }
   if (!upload?.blobId) {
-    return { ok: false, error: { type: 'serverFail', message: t('fileNode.uploadReturnedNoBlobId') } };
+    return { ok: false, error: { type: 'serverFail', message: 'Upload returned no blob id' } };
   }
 
   const update = snapshot.status === 'found'
@@ -1105,7 +1104,7 @@ export async function writeJsonFileNode<T>({
   if (!response) {
     return {
       ok: false,
-      error: { type: 'serverFail', message: t('fileNode.fileNodeSetReturnedNoResponse') },
+      error: { type: 'serverFail', message: 'FileNode/set returned no response' },
     };
   }
 
@@ -1124,7 +1123,7 @@ export async function writeJsonFileNode<T>({
   if (!nodeId) {
     return {
       ok: false,
-      error: { type: 'serverFail', message: t('fileNode.fileNodeSetDidNotConfirmTheWrite') },
+      error: { type: 'serverFail', message: 'FileNode/set did not confirm the write' },
     };
   }
   for (const destroyedId of destroyNodeIds) {
@@ -1133,7 +1132,7 @@ export async function writeJsonFileNode<T>({
     if (!response.destroyed?.includes(destroyedId)) {
       return {
         ok: false,
-        error: { type: 'serverFail', message: t('fileNode.fileNodeSetDidNotConfirmTheRelocation') },
+        error: { type: 'serverFail', message: 'FileNode/set did not confirm the relocation' },
       };
     }
   }

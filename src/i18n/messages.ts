@@ -22,7 +22,7 @@ export function sourceText(key: string, params: MessageParams = {}, count?: numb
   const message = branches.length === 1 ? value
     : branches[branches.length === 2 ? (n === 1 ? 0 : 1) : (n === 0 ? 0 : n === 1 ? 1 : 2)];
   return message.replace(/\{'([^']*)'\}|\{(\w+)\}/g, (match, literal, name) =>
-    literal ?? String(params[name] ?? (name === 'count' || name === 'n' ? n : match)));
+    literal ?? String(Object.hasOwn(params, name) ? params[name] : (name === 'count' || name === 'n' ? n : match)));
 }
 
 export function t(key: string, params: MessageParams = {}, count?: number): string {
@@ -44,16 +44,18 @@ export class LocalizedError extends Error {
 export function errorMessage(error: unknown): string {
   if (error && typeof error === 'object' && 'messageKey' in error
     && typeof error.messageKey === 'string') {
-    return t(error.messageKey, ('messageParams' in error ? error.messageParams : {}) as MessageParams);
+    const message = t(error.messageKey, ('messageParams' in error ? error.messageParams : {}) as MessageParams);
+    if (message !== error.messageKey) return message;
+    if ('message' in error && typeof error.message === 'string') return error.message;
   }
   return error instanceof Error ? error.message : String(error);
 }
 
-
 export function errorDescription(error: unknown): string | null {
   if (!error || typeof error !== 'object') return null;
   if ('descriptionKey' in error && typeof error.descriptionKey === 'string') {
-    return t(error.descriptionKey, ('descriptionParams' in error ? error.descriptionParams : {}) as MessageParams);
+    const description = t(error.descriptionKey, ('descriptionParams' in error ? error.descriptionParams : {}) as MessageParams);
+    if (description !== error.descriptionKey) return description;
   }
   if ('description' in error && typeof error.description === 'string') return error.description;
   return null;

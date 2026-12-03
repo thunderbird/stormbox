@@ -914,7 +914,7 @@ async function duplicateSelectedContact(): Promise<void> {
   if (!source || detailState.value !== 'view' || contactsStore.saving) return;
   const sourceKey = selectedKey.value;
   const sourceName =
-    source.full_name?.trim() || source.display_name?.trim() || t('contactsView.unnamedContact');
+    source.full_name?.trim() || source.display_name?.trim() || 'Unnamed contact';
   const contact = {
     ...contactMutationFieldsFromDetail(source),
     fullName: nextCopyName(

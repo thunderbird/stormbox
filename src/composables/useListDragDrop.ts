@@ -1,4 +1,3 @@
-import { t } from '../i18n/messages';
 import {
   computed,
   shallowRef,
@@ -23,7 +22,7 @@ export interface ListDragEvent {
 export interface ListDragDropConfig<Id, SourceId> {
   dragImageClass: string;
   effectAllowed: DataTransfer['effectAllowed'];
-  itemLabel: string;
+  dragLabel: (count: number) => string;
   mimeType: string;
   normalizeId: (value: unknown) => Id | null;
   normalizeSourceId: (value: unknown) => SourceId | null;
@@ -34,12 +33,6 @@ export interface ListDragStart<Id, SourceId> {
   itemId: Id | null | undefined;
   selectedIds?: DragIdInput<Id>;
   sourceId?: SourceId | null;
-}
-
-
-
-function pluralLabel(label: string, count: number): string {
-  return count === 1 ? label : `${label}s`;
 }
 
 export function createListDragDrop<Id, SourceId>(
@@ -71,15 +64,11 @@ export function createListDragDrop<Id, SourceId>(
     return selected.has(rowId) ? [...selected] : [rowId];
   }
 
-  function dragLabel(count: number): string {
-    return t('useListDragDrop.itemCount', { count, item: pluralLabel(config.itemLabel, count) });
-  }
-
   function setDragImage(transfer: ListDataTransfer, count: number): void {
     if (typeof document === 'undefined' || typeof transfer.setDragImage !== 'function') return;
     const el = document.createElement('div');
     el.className = config.dragImageClass;
-    el.textContent = dragLabel(count);
+    el.textContent = config.dragLabel(count);
     el.style.cssText = [
       'position: fixed',
       'top: -1000px',
@@ -118,7 +107,7 @@ export function createListDragDrop<Id, SourceId>(
       };
       transfer.effectAllowed = config.effectAllowed;
       transfer.setData(config.mimeType, JSON.stringify(payload));
-      transfer.setData('text/plain', dragLabel(ids.length));
+      transfer.setData('text/plain', config.dragLabel(ids.length));
       setDragImage(transfer, ids.length);
     }
     return ids;

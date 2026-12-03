@@ -1,4 +1,3 @@
-import { sourceText } from '../i18n/messages';
 /**
  * JSContact (RFC 9553) card normalization, protocol-free.
  *
@@ -133,7 +132,7 @@ export function normalizeCard(card: any): NormalizedCard | null {
     ?? emails[0]?.email
     ?? organizations.find((organization) => organization.name)?.name
     ?? phones[0]?.value
-    ?? sourceText('common.noName');
+    ?? '(no name)';
 
   return {
     id: card.id,

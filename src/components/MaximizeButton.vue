@@ -1,22 +1,26 @@
 <script setup lang="ts">
 import { t } from '../i18n/messages';
+import { computed } from 'vue';
 import { Expand, Shrink } from '@lucide/vue';
 import AppIconButton from './AppIconButton.vue';
 
-defineProps<{
+const props = defineProps<{
   maximized: boolean;
-  surface: string;
+  surface: 'composer' | 'messageView';
 }>();
 
 defineEmits<{
   toggle: [];
 }>();
+const label = computed(() => props.surface === 'composer'
+  ? (props.maximized ? t('maximizeButton.restoreComposer') : t('maximizeButton.maximizeComposer'))
+  : (props.maximized ? t('maximizeButton.restoreMessageView') : t('maximizeButton.maximizeMessageView')));
 </script>
 
 <template>
   <AppIconButton
-    :aria-label="`${maximized ? t('maximizeButton.restore') : t('maximizeButton.maximize')} ${surface}`"
-    :title="`${maximized ? t('maximizeButton.restore') : t('maximizeButton.maximize')} ${surface}`"
+    :aria-label="label"
+    :title="label"
     @mousedown.prevent
     @click="$emit('toggle')"
   >

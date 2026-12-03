@@ -1807,7 +1807,7 @@ describe('tag views (MK-3.4)', () => {
 
     await mailStore.destroyMessages([1], { sourceFolderId: tagId, permanent: true });
 
-    expect(mailStore.error).toContain('Open the message');
+    expect(mailStore.error).toBe("Open the message's folder to delete it.");
     expect(insert).not.toHaveBeenCalled();
   });
 

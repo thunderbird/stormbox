@@ -128,7 +128,7 @@ export function createRepository(
 ) {
   assertSupportedBrowser();
   if (!worker && workerUrl == null) {
-    throw new LocalizedError('repository.createRepositoryRequiresASharedWorkerOrWorkerUrl');
+    throw new Error('createRepository requires a SharedWorker or workerUrl.');
   }
   worker ??= new SharedWorker(workerUrl!, { type: 'module', name: SHARED_WORKER_NAME });
   const channel = new BroadcastChannel(BROADCAST_CHANNEL);
