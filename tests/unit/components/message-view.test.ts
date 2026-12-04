@@ -1,4 +1,4 @@
-// @vitest-environment jsdom
+// @vitest-environment happy-dom
 /**
  * Component-level regression test for the "Select a message to read
  * it" bug. The store's `messages` array is positional and may carry
@@ -27,6 +27,8 @@ vi.mock('../../../src/services/auth', () => ({
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { nextTick } from 'vue';
+
+import '../_fixtures/happy-dom-node-name';
 
 import MessageView from '../../../src/components/MessageView.vue';
 import { useMailStore } from '../../../src/stores/mail-store';
