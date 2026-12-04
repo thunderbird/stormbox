@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../i18n/messages';
 import {
   computed, nextTick, onBeforeUnmount, onMounted, ref, watch,
 } from 'vue';
@@ -91,14 +92,14 @@ const folderId = computed<number | null>(() => (
   props.folderId === undefined ? mailStore.currentFolderId : props.folderId
 ));
 const folder = computed<FolderRow | null>(() => mailStore.folderById(folderId.value));
-const folderName = computed(() => folder.value?.name ?? 'Mail');
+const folderName = computed(() => folder.value?.name ?? t('messageList.mail'));
 const regionLabel = computed(() => (
   folder.value
-    ? `${folder.value.name} messages, column ${props.columnIndex}`
-    : `Column ${props.columnIndex}, no folder chosen`
+    ? t('messageList.messagesColumn', { value1: folder.value.name, value2: props.columnIndex })
+    : t('messageList.columnNoFolderChosen', { value1: props.columnIndex })
 ));
 const rowDomIdPrefix = computed(() => (props.listId ? `msg-row-${props.listId}-` : 'msg-row-'));
-const listboxId = computed(() => (props.listId ? `msg-listbox-${props.listId}` : 'msg-listbox'));
+const gridId = computed(() => (props.listId ? `msg-listbox-${props.listId}` : 'msg-listbox'));
 
 // Every column binds its folder's cached window; the store keeps the
 // bound folders fresh on broadcasts and asks the sync layer to keep
@@ -110,7 +111,7 @@ watch(folderId, (id, _previous, onCleanup) => {
 }, { immediate: true });
 
 const view = computed(() => mailStore.folderView(folderId.value));
-const messages = computed<CachedRow[]>(() => view.value.messages);
+const messages = computed(() => view.value.snapshot.messages);
 const isLoading = computed(() => view.value.isLoading);
 const listSort = computed(() => mailStore.sortForFolder(folderId.value));
 
@@ -176,7 +177,7 @@ const {
 // there until ensureLoaded() pulls the matching page. Dense filters
 // use their materialized row count.
 const folderRowCount = computed(() => Math.max(
-  view.value.total ?? 0,
+  view.value.snapshot.total,
   messages.value.length,
 ));
 const rowCount = computed(() => (denseLocalFilterActive.value ? visibleMessages.value.length : folderRowCount.value));
@@ -220,11 +221,80 @@ const {
   drop: (ids, sourceFolderId) => mailStore.moveMessages(ids, folderId.value!, { sourceFolderId }),
 });
 
-function handleKeyDown(event) {
+function rowControls(row: Element): HTMLElement[] {
+  return [...row.querySelectorAll<HTMLElement>('[data-message-control]')]
+    .filter((control) => getComputedStyle(control).display !== 'none'
+      && getComputedStyle(control).visibility !== 'hidden')
+    .sort((a, b) => Number(b.matches('input')) - Number(a.matches('input')));
+}
+
+function onControlPointerInteraction(event: MouseEvent) {
+  if ((event.type === 'contextmenu' ? event.button === 2 : event.detail > 0) && event.target instanceof Element
+    && event.target.closest('[data-message-control], .msg-list__check')) {
+    scrollEl.value?.focus({ preventScroll: true });
+  }
+}
+
+function handleKeyDown(event: KeyboardEvent) {
   if (event.defaultPrevented) return;
   if ((event.metaKey || event.ctrlKey) && (event.key === 'a' || event.key === 'A')) {
     event.preventDefault();
     selectAllForCurrentFilter();
+    return;
+  }
+  if (event.altKey || event.metaKey || event.ctrlKey) return;
+  const control = event.target instanceof Element
+    ? event.target.closest<HTMLElement>('[data-message-control]')
+    : null;
+  const row = control?.closest<HTMLElement>('[role="row"]');
+  if (control && row) {
+    if (event.key === 'Tab') {
+      scrollEl.value?.focus({ preventScroll: true });
+      return;
+    }
+    if (event.key === 'Escape' || event.key === 'F2') {
+      event.preventDefault();
+      setFocused(Number(row.dataset.index));
+      scrollEl.value?.focus({ preventScroll: true });
+      return;
+    }
+    if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
+      event.preventDefault();
+      const controls = rowControls(row);
+      const index = controls.indexOf(control);
+      const next = event.key === 'Home' ? 0 : event.key === 'End' ? controls.length - 1
+        : index + (event.key === 'ArrowRight' ? 1 : -1);
+      controls[Math.max(0, Math.min(controls.length - 1, next))]?.focus({ preventScroll: true });
+      return;
+    }
+    if (event.key === 'Enter' && control instanceof HTMLInputElement) {
+      event.preventDefault();
+      control.dispatchEvent(new MouseEvent('click', {
+        bubbles: true, shiftKey: event.shiftKey, ctrlKey: event.ctrlKey, metaKey: event.metaKey,
+      }));
+      return;
+    }
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    setFocused(Number(row.dataset.index));
+    scrollEl.value?.focus({ preventScroll: true });
+  } else if (event.key === 'F2' || event.key === 'ArrowRight' || event.key === 'Enter') {
+    const rows = Array.from(scrollEl.value?.querySelectorAll<HTMLElement>('[role="row"]') ?? []);
+    const viewport = scrollEl.value?.getBoundingClientRect();
+    const inViewport = (row: HTMLElement) => {
+      const bounds = row.getBoundingClientRect();
+      return viewport != null && bounds.bottom > viewport.top && bounds.top < viewport.bottom;
+    };
+    const cursorRow = activeRowDomId.value ? document.getElementById(activeRowDomId.value) : null;
+    const activeRow = cursorRow && inViewport(cursorRow) ? cursorRow
+      : rows.find(inViewport) ?? cursorRow ?? rows[0];
+    if (!activeRow) return;
+    event.preventDefault();
+    setFocused(Number(activeRow.dataset.index));
+    if (event.key === 'Enter') {
+      activeRow.querySelector<HTMLButtonElement>('.msg-list__open')?.click();
+    } else {
+      rowControls(activeRow)[0]?.focus();
+    }
     return;
   }
   // Widget-scoped so the page keeps Home/End when the list is not focused.
@@ -322,13 +392,13 @@ const {
   focusedMessageId,
 });
 
-// aria-activedescendant target for the scroller's listbox role. The
-// cursor row is always scrolled into view, so its <li id> is rendered
-// and the reference resolves; undefined clears it when nothing is
-// focused.
-const activeRowDomId = computed(() => (focusedMessageId.value == null
-  ? undefined
-  : `${rowDomIdPrefix.value}${focusedMessageId.value}`));
+// Virtual rows outside the rendered window cannot be active descendants.
+const activeRowDomId = computed(() => {
+  const id = focusedMessageId.value;
+  return id != null && virtualItems.value.some((item) => visibleMessages.value[item.index]?.id === id)
+    ? `${rowDomIdPrefix.value}${id}`
+    : undefined;
+});
 
 let unregisterMessageListCommands: (() => void) | null = null;
 
@@ -354,6 +424,7 @@ onBeforeUnmount(() => {
  * anchored multi-select model as checkbox clicks.
  */
 function onRowClick(index, event) {
+  scrollEl.value?.focus({ preventScroll: true });
   if (event.shiftKey || event.ctrlKey || event.metaKey) {
     event.preventDefault();
     handleCheckboxClick(index, event, firstVisibleIndex());
@@ -383,6 +454,7 @@ function firstVisibleIndex() {
 }
 
 function onRowDragStart(message, event) {
+  scrollEl.value?.focus({ preventScroll: true });
   startMessageDrag(event, {
     messageId: message?.id,
     selectedIds: selectedIds.value,
@@ -398,10 +470,7 @@ function isDraggingMessage(messageId) {
 const listShowsRecipients = computed(() => folderShowsRecipients(folder.value));
 // Archiving from Archive is a no-op; the row overlay and the bulk toolbar leave it out.
 const isArchiveFolder = computed(() => folder.value?.role === 'archive');
-// A tag view (MK-3.4) lists one keyword across folders: rows are not
-// filed, moved or dragged from it; keyword actions still apply.
 const isTagView = computed(() => mailStore.isTagViewId(folderId.value));
-const fileActions = computed(() => !isTagView.value);
 /** Share of the account the indexer has covered; a tag view lists what is indexed. */
 const tagViewCoverage = computed(() => (
   isTagView.value ? mailStore.tagViewCoverage : null
@@ -416,15 +485,15 @@ const tagViewNote = computed(() => {
   const parts: string[] = [];
   const coverage = tagViewCoverage.value;
   if (coverage !== null && coverage < 100) {
-    parts.push(`Showing tagged mail from the folders indexed so far (${coverage}%).`);
+    parts.push(t('messageList.showingTaggedMailFromTheFoldersIndexedSoFar', { value1: coverage }));
   }
   const truncation = mailStore.tagViewTruncation;
   if (truncation) {
-    parts.push(`Showing the newest ${truncation.shown.toLocaleString()} of ${truncation.total.toLocaleString()} tagged messages.`);
+    parts.push(t('messageList.showingTheNewestOfTaggedMessages', { value1: truncation.shown.toLocaleString(), value2: truncation.total.toLocaleString() }));
   }
   // A tag view reads the signed-in account only (MK-3.4).
   if (mailStore.sharedAccounts.length > 0) {
-    parts.push('Shared folders are not included.');
+    parts.push(t('messageList.sharedFoldersAreNotIncluded'));
   }
   return parts.join(' ');
 });
@@ -581,7 +650,7 @@ function openRowTagPicker(message: CachedRow & { id: number }, event: MouseEvent
     targets: [message],
     anchor,
     trigger,
-    returnFocus: scrollEl.value,
+    returnFocus: event.detail === 0 ? trigger : scrollEl.value,
   };
 }
 
@@ -602,6 +671,10 @@ function openBulkTagPicker() {
 }
 
 function closeTagPopover() {
+  // The trigger must receive focus before its menu-open visibility is removed.
+  const target = tagPopover.value?.returnFocus;
+  const fallback = scrollEl.value ?? msgListEl.value?.querySelector<HTMLElement>('input, button');
+  (target?.isConnected ? target : fallback)?.focus({ preventScroll: true });
   tagPopover.value = null;
 }
 
@@ -676,12 +749,10 @@ function manageTags() {
  * "No unread starred messages in Inbox."
  */
 const filteredEmptyText = computed(() => {
-  const qualifiers = [
-    unreadOnly.value ? 'unread' : null,
-    flaggedOnly.value ? 'starred' : null,
-  ].filter((part): part is string => part !== null);
-  const prefix = qualifiers.length > 0 ? `${qualifiers.join(' ')} ` : '';
-  return `No ${prefix}messages in ${folderName.value}.`;
+  const key = unreadOnly.value
+    ? (flaggedOnly.value ? 'messageList.noUnreadStarredMessages' : 'messageList.noUnreadMessages')
+    : (flaggedOnly.value ? 'messageList.noStarredMessages' : 'messageList.noMessages');
+  return t(key, { folder: folderName.value });
 });
 
 async function bulkMarkUnread() {
@@ -752,7 +823,6 @@ const bulkActionItems = useBulkActionItems({
   whitelisting: bulkWhitelisting,
   anyStarred: anySelectedStarred,
   anyScheduled: anySelectedScheduled,
-  fileActions,
   handlers: {
     archive: bulkArchive,
     junk: bulkJunk,
@@ -881,10 +951,10 @@ defineExpose({ focusColumnControl, focusFolderPicker });
       clear-class="msg-list__bulk-action msg-list__bulk-action--ghost"
       count-class="msg-list__count"
       :disabled="folderId == null"
-      item-label="messages"
+      :item-label="t('messageList.messageItems')"
       select-all-class="msg-list__select-all"
       selection-actions-class="msg-list__bulk-actions"
-      singular-item-label="message"
+      :singular-item-label="t('messageList.message')"
       :selected-count="selectionCount"
       :show-total-count="headerShowsCount"
       :total-count="rowCount"
@@ -926,31 +996,31 @@ defineExpose({ focusColumnControl, focusFolderPicker });
             'msg-list__filters--lead': !showsTitle,
           }"
           role="group"
-          aria-label="Message filters"
+          :aria-label="t('messageList.messageFilters')"
         >
           <button
             class="msg-list__filter"
             :class="{ 'is-active': unreadOnly }"
             type="button"
             :aria-pressed="unreadOnly"
-            aria-label="Unread"
-            title="Unread"
+            :aria-label="t('messageList.unread')"
+            :title="t('messageList.unread')"
             @click="toggleUnreadFilter"
           >
             <Circle v-if="!headerFilterLabels" :size="10" :stroke-width="2" fill="currentColor" aria-hidden="true" />
-            <template v-else>Unread</template>
+            <template v-else>{{ t('messageList.unread') }}</template>
           </button>
           <button
             class="msg-list__filter msg-list__filter--starred"
             :class="{ 'is-active': flaggedOnly }"
             type="button"
             :aria-pressed="flaggedOnly"
-            aria-label="Starred"
-            title="Starred"
+            :aria-label="t('messageList.starred')"
+            :title="t('messageList.starred')"
             @click="toggleFlaggedFilter"
           >
             <Star v-if="!headerFilterLabels" :size="16" :stroke-width="1.75" aria-hidden="true" />
-            <template v-else>Starred</template>
+            <template v-else>{{ t('messageList.starred') }}</template>
           </button>
         </div>
       </template>
@@ -960,8 +1030,8 @@ defineExpose({ focusColumnControl, focusFolderPicker });
             v-if="folderId != null"
             class="msg-list__refresh"
             type="button"
-            :aria-label="isLoading ? 'Refreshing' : 'Refresh'"
-            :title="isLoading ? 'Refreshing…' : 'Refresh'"
+            :aria-label="isLoading ? t('messageList.refreshing') : t('messageList.refresh')"
+            :title="isLoading ? t('messageList.refreshing2') : t('messageList.refresh')"
             @click="refresh"
           >
             <RefreshCw :size="16" :stroke-width="1.75" aria-hidden="true" :class="{ 'is-spinning': isLoading }" />
@@ -983,7 +1053,7 @@ defineExpose({ focusColumnControl, focusFolderPicker });
             ref="removeColumnEl"
             class="msg-list__column-control msg-list__remove-column"
             type="button"
-            title="Remove column"
+            :title="t('messageList.removeColumn')"
             :aria-label="removeColumnTitle"
             @click="emit('remove-column')"
           >
@@ -994,7 +1064,7 @@ defineExpose({ focusColumnControl, focusFolderPicker });
           v-if="showsMoreMenu"
           ref="moreMenuEl"
           :groups="moreMenuGroups"
-          :label="`More actions for column ${columnIndex}`"
+          :label="t('messageList.moreActionsForColumn', { value1: columnIndex })"
         />
       </template>
     </SelectableListHeader>
@@ -1011,24 +1081,34 @@ defineExpose({ focusColumnControl, focusFolderPicker });
       <template v-if="showsTagViewCoverage">{{ tagViewNote }}</template>
     </p>
 
+    <span :id="`${gridId}-instructions`" hidden>
+      {{ t('messageList.useUpAndDownArrowsToNavigateMessagesSpace') }}
+    </span>
     <div
       v-if="rowCount > 0"
-      :id="listboxId"
+      :id="gridId"
       ref="scrollEl"
       class="msg-list__scroller"
       tabindex="0"
-      role="listbox"
-      aria-label="Messages"
+      role="grid"
+      aria-multiselectable="true"
+      :aria-rowcount="rowCount"
+      :aria-busy="isLoading"
+      aria-colcount="1"
+      :aria-describedby="`${gridId}-instructions`"
+      :aria-label="t('messageList.messages')"
       :aria-activedescendant="activeRowDomId"
       @scroll="onScroll"
       @keydown="handleKeyDown"
+      @click.capture="onControlPointerInteraction"
+      @contextmenu.capture="onControlPointerInteraction"
     >
       <div
         v-if="isLoading && messages.length === 0"
         class="msg-list__loader"
       >
         <RefreshCw :size="18" class="is-spinning" />
-        <p>Loading {{ folderName }}…</p>
+        <p>{{ t('messageList.loading', { value1: folderName }) }}</p>
       </div>
       <ol class="msg-list__items" role="presentation" :style="{ height: totalSize + 'px' }">
         <template v-for="v in virtualItems" :key="v.key">
@@ -1040,14 +1120,14 @@ defineExpose({ focusColumnControl, focusFolderPicker });
             :size="v.size"
             :dom-id-prefix="rowDomIdPrefix"
             :focused="openMessageId === visibleMessages[v.index].id"
+            :cursor="focusedMessageId === visibleMessages[v.index].id"
             :selected="isSelected(visibleMessages[v.index].id)"
             :dragging="isDraggingMessage(visibleMessages[v.index].id)"
             :shows-recipients="listShowsRecipients"
             :sort="listSort"
             :hover-actions="rowHoverActions(visibleMessages[v.index])"
-            :archive-action="fileActions && !isArchiveFolder"
-            :delete-action="fileActions"
-            :draggable="fileActions"
+            :archive-action="!isArchiveFolder"
+            :draggable="!isTagView"
             :tag-definitions="tagDefinitions"
             :tag-menu-open="tagMenuRowId === visibleMessages[v.index].id"
             @row-click="onRowClick(v.index, $event)"
@@ -1063,6 +1143,8 @@ defineExpose({ focusColumnControl, focusFolderPicker });
             v-else
             :data-index="v.index"
             :data-placeholder="true"
+            role="presentation"
+            aria-hidden="true"
             class="msg-list__item--placeholder"
             :style="{
               position: 'absolute',
@@ -1085,25 +1167,25 @@ defineExpose({ focusColumnControl, focusFolderPicker });
 
     <div v-else-if="isLoading" class="msg-list__placeholder">
       <RefreshCw :size="18" class="is-spinning" />
-      <p>Loading {{ folderName }}…</p>
+      <p>{{ t('messageList.loading', { value1: folderName }) }}</p>
     </div>
     <div v-else-if="quickFilterActive" class="msg-list__placeholder">
-      <p>No messages matching "{{ props.quickFilterQuery.trim() }}" in {{ folderName }}.</p>
+      <p>{{ t('messageList.noMessagesMatchingIn', { value1: props.quickFilterQuery.trim(), value2: folderName }) }}</p>
     </div>
     <div v-else-if="unreadOnly || flaggedOnly" class="msg-list__placeholder">
       <p>{{ filteredEmptyText }}</p>
     </div>
     <div v-else-if="isTagView" class="msg-list__placeholder">
-      <p>No messages are tagged {{ folderName }}.</p>
+      <p>{{ t('messageList.noMessagesAreTagged', { value1: folderName }) }}</p>
     </div>
     <div v-else-if="folderId != null" class="msg-list__placeholder">
-      <p>{{ folderName }} is empty.</p>
+      <p>{{ t('messageList.isEmpty', { value1: folderName }) }}</p>
     </div>
     <div v-else-if="primary" class="msg-list__placeholder">
-      <p>Select a folder to view its messages.</p>
+      <p>{{ t('messageList.selectAFolderToViewItsMessages') }}</p>
     </div>
     <div v-else class="msg-list__placeholder">
-      <p>Choose a folder above to show its messages here.</p>
+      <p>{{ t('messageList.chooseAFolderAboveToShowItsMessagesHere') }}</p>
     </div>
 
     <TagPickerPopover
@@ -1170,9 +1252,12 @@ defineExpose({ focusColumnControl, focusFolderPicker });
 }
 .msg-list__column-control:hover,
 .msg-list__column-control:focus-visible {
-  background: var(--rowHover);
+  background: var(--control-hover-bg);
   color: var(--text);
-  outline: none;
+}
+.msg-list__column-control:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .msg-list__column-control:disabled {
   cursor: default;
@@ -1215,8 +1300,8 @@ defineExpose({ focusColumnControl, focusFolderPicker });
   white-space: nowrap;
   box-shadow: none;
 }
-.msg-list__filter:hover {
-  background: var(--rowHover);
+.msg-list__filter:hover:where(:not(:disabled)) {
+  background: var(--control-hover-bg);
   color: var(--text);
   border-color: color-mix(in srgb, var(--border) 70%, var(--text));
 }
@@ -1243,9 +1328,14 @@ defineExpose({ focusColumnControl, focusFolderPicker });
   cursor: pointer;
   flex-shrink: 0;
 }
-.msg-list__refresh:hover {
-  background: var(--rowHover);
+.msg-list__refresh:hover:where(:not(:disabled)) {
+  background: var(--control-hover-bg);
   color: var(--text);
+}
+.msg-list__filter:focus-visible,
+.msg-list__refresh:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .is-spinning {
   animation: msg-spin 1.2s linear infinite;
@@ -1262,6 +1352,10 @@ defineExpose({ focusColumnControl, focusFolderPicker });
   contain: strict;
   will-change: scroll-position;
   outline: none;
+}
+.msg-list__scroller:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 .msg-list__loader {
   position: absolute;

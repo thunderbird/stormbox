@@ -19,6 +19,7 @@ export class StormboxPage {
   readonly page: Page;
   readonly shell: Locator;
   readonly signInButton: Locator;
+  readonly oidcUsernameInput: Locator;
   readonly thundermailMenu: Locator;
   readonly thundermailMenuButton: Locator;
   readonly compactMenu: Locator;
@@ -90,7 +91,10 @@ export class StormboxPage {
   constructor(page: Page) {
     this.page = page;
     this.shell = page.locator('.shell');
-    this.signInButton = page.locator('.login-card__signin');
+    this.signInButton = page.locator('.login-card__signin:enabled');
+    this.oidcUsernameInput = page.locator(
+      '[data-testid="username-input"], input#username, input[name="username"], input[name="email"], input[type="email"]',
+    ).first();
     // Desktop keeps the app drawer and the action buttons in the bar; below
     // 640px they collapse into the compact menu's menuitems. Role locators
     // skip hidden elements, so each resolves to the one copy the current
@@ -107,7 +111,7 @@ export class StormboxPage {
     this.mailSpaceButton = page.getByRole('button', { name: /^mail$/i });
     this.contactsSpaceButton = page.getByRole('button', { name: /^contacts$/i });
     this.showAddressBookListButton = page.getByRole('button', { name: /^show address book list$/i });
-    this.messagesArea = page.getByRole('region', { name: /^messages$/i });
+    this.messagesArea = page.getByRole('region', { name: /^.+ messages, column 1$/i, });
     this.hideFolderListButton = page.getByRole('button', { name: /^hide folder list$/i });
     this.showFolderListButton = page.getByRole('button', { name: /^show folder list$/i });
     this.reportBugButton = this.headerAction('link', /report a bug/i);
@@ -217,15 +221,23 @@ export class StormboxPage {
   }
 
   async signInIfNeeded(projectName = 'desktop') {
-    if (await this.isAppUiVisible(TIMEOUT_10_SECONDS)) {
+    const loginError = this.page.locator('.login-card__error');
+    const entry = await Promise.race([
+      this.accountMenuButton.waitFor({ state: 'visible', timeout: TIMEOUT_30_SECONDS }).then(() => 'app'),
+      this.oidcUsernameInput.waitFor({ state: 'visible', timeout: TIMEOUT_30_SECONDS }).then(() => 'oidc'),
+      this.signInButton.waitFor({ state: 'visible', timeout: TIMEOUT_30_SECONDS }).then(() => 'manual'),
+      loginError.waitFor({ state: 'visible', timeout: TIMEOUT_30_SECONDS }).then(() => 'error'),
+    ]);
+    if (entry === 'app') {
       await this.waitForInboxToFinishLoading();
       return;
     }
-
-    await expect(this.signInButton).toBeEnabled({ timeout: TIMEOUT_30_SECONDS });
-    await this.signInButton.click({
-      force: projectName.toLowerCase().includes('android'),
-    });
+    if (entry === 'error') throw new Error(`OIDC startup failed: ${await loginError.textContent()}`);
+    if (entry === 'manual') {
+      await this.signInButton.click({
+        force: projectName.toLowerCase().includes('android'),
+      });
+    }
     await this.signInToThunderbirdAccount(projectName);
     await this.waitForAppUi();
     await this.waitForInboxToFinishLoading();
@@ -234,7 +246,7 @@ export class StormboxPage {
     }
   }
 
-  async assertDesktopUiVisible() {
+  async assertDesktopUiVisible(projectName = 'desktop') {
     await this.waitForAppUi();
     await expect(this.thundermailMenu).toBeVisible();
     await expect(this.compactMenuButton).not.toBeVisible();
@@ -244,7 +256,7 @@ export class StormboxPage {
     await expect(this.mailSpaceButton).toBeVisible();
     await expect(this.contactsSpaceButton).toBeVisible();
     await expect(this.messagesArea).toBeVisible();
-    await this.assertCommonAuthenticatedUiVisible('desktop');
+    await this.assertCommonAuthenticatedUiVisible(projectName);
 
     // on desktop the mail folders are visible by default (and the hide folders button visible)
     await expect(this.hideFolderListButton).toBeVisible();
@@ -253,6 +265,10 @@ export class StormboxPage {
 
   async assertMobileUiVisible(projectName = 'mobile') {
     await this.waitForAppUi();
+    if (await this.isWideLayout()) {
+      await this.assertDesktopUiVisible(projectName);
+      return;
+    }
     await expect(this.compactMenuButton).toBeVisible();
     await expect(this.thundermailMenu).not.toBeVisible();
     await expect(this.quickFilter).toBeVisible();
@@ -482,7 +498,7 @@ export class StormboxPage {
   }
 
   private async exerciseFolderListToggle(projectName: string) {
-    if (this.isDesktopProject(projectName)) {
+    if (await this.isWideLayout()) {
       await this.hideFolderList();
       await this.showFolderList();
       return;
@@ -540,10 +556,10 @@ export class StormboxPage {
     await this.contactsSpaceButton.click();
     await expect(this.allContactsHeading).toBeVisible();
 
-    // Android's single-column layout keeps New Contact in the hidden address-book sidebar.
-    if (projectName.toLowerCase().includes('android')) {
+    // Below 640px, New Contact is in the collapsed address-book sidebar.
+    if (!await this.isWideLayout()) {
       await expect(this.showAddressBookListButton).toBeVisible();
-      await this.showAddressBookListButton.click({ force: true });
+      await this.showAddressBookListButton.click({ force: projectName.toLowerCase().includes('android') });
     }
 
     await expect(this.addContactButton).toBeVisible();
@@ -583,8 +599,8 @@ export class StormboxPage {
     await expect(this.loadingMessageList).not.toBeVisible({ timeout: TIMEOUT_60_SECONDS });
   }
 
-  private isDesktopProject(projectName: string) {
-    return !/(android|mobile)/i.test(projectName);
+  private isWideLayout() {
+    return this.page.evaluate(() => !window.matchMedia('(max-width: 639px)').matches);
   }
 
   private escapeRegExp(value: string) {
@@ -672,7 +688,7 @@ export class StormboxPage {
   }
 
   private async openHeaderActions(projectName: string) {
-    if (this.isDesktopProject(projectName)) return;
+    if (await this.isWideLayout()) return;
     await expect(this.compactMenuButton).toBeVisible();
     if (await this.isDetailsOpen(this.compactMenu)) return;
     await this.compactMenuButton.click();
@@ -680,7 +696,7 @@ export class StormboxPage {
   }
 
   private async closeHeaderActions(projectName: string) {
-    if (this.isDesktopProject(projectName)) return;
+    if (await this.isWideLayout()) return;
     await this.closeDetails(this.compactMenu);
   }
 
@@ -715,7 +731,7 @@ export class StormboxPage {
       return;
     }
 
-    if (this.isDesktopProject(projectName)) {
+    if (await this.isWideLayout()) {
       await expect(this.settingsGearButton).toBeVisible();
       await this.settingsGearButton.click();
     } else {
@@ -753,7 +769,7 @@ export class StormboxPage {
   }
 
   private async assertThundermailMenuItemsVisible(projectName: string) {
-    if (this.isDesktopProject(projectName)) {
+    if (await this.isWideLayout()) {
       await expect(this.thundermailMenuButton).toBeVisible();
       await this.thundermailMenuButton.click();
       await expect(this.appointmentMenuItem).toBeVisible();
@@ -801,16 +817,6 @@ export class StormboxPage {
     await expect(this.loadingInboxMessage).not.toBeVisible({ timeout: TIMEOUT_60_SECONDS });
   }
 
-  private async isAppUiVisible(timeout: number) {
-    try {
-      await expect(this.accountMenuButton).toBeVisible({ timeout });
-      await expect(this.quickFilter).toBeVisible({ timeout });
-      return true;
-    } catch {
-      return false;
-    }
-  }
-
   // BrowserStack can time out the goto event even after the login gate or app UI has rendered.
   private async didBrowserStackTimeoutAfterPageRendered(error: unknown) {
     const message = error instanceof Error ? error.message : String(error);
@@ -824,7 +830,8 @@ export class StormboxPage {
   private async isLoginGateOrAppUiVisible(timeout: number) {
     try {
       await Promise.race([
-        this.signInButton.waitFor({ state: 'visible', timeout }),
+        this.page.locator('.login-gate').waitFor({ state: 'visible', timeout }),
+        this.oidcUsernameInput.waitFor({ state: 'visible', timeout }),
         this.accountMenuButton.waitFor({ state: 'visible', timeout }),
       ]);
       return true;
@@ -837,9 +844,7 @@ export class StormboxPage {
     expect(ACCTS_OIDC_EMAIL, 'ACCTS_OIDC_EMAIL must be set').toBeTruthy();
     expect(ACCTS_OIDC_PWORD, 'ACCTS_OIDC_PWORD must be set').toBeTruthy();
 
-    const username = this.page.locator(
-      '[data-testid="username-input"], input#username, input[name="username"], input[name="email"], input[type="email"]',
-    ).first();
+    const username = this.oidcUsernameInput;
     const password = this.page.locator(
       '[data-testid="password-input"], input#password, input[name="password"], input[type="password"]',
     ).first();

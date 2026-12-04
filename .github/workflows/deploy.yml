@@ -30,7 +30,7 @@ concurrency:
 jobs:
   unit-test:
     name: Unit tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     if: github.event_name != 'workflow_dispatch' || inputs.target != 'prod'
     steps:
       - name: Checkout
@@ -53,7 +53,7 @@ jobs:
 
   typecheck:
     name: Typecheck
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     if: github.event_name != 'workflow_dispatch' || inputs.target != 'prod'
     steps:
       - name: Checkout
@@ -76,7 +76,7 @@ jobs:
 
   e2e-test:
     name: E2E tests (${{ matrix.browser }})
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     if: github.event_name != 'workflow_dispatch' || inputs.target != 'prod'
     strategy:
       fail-fast: false
@@ -199,7 +199,7 @@ jobs:
 
   verify-main-ci:
     name: Verify main CI
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     if: github.event_name == 'workflow_dispatch' && inputs.target == 'prod'
     steps:
       - name: Require successful main push CI for this commit
@@ -236,7 +236,7 @@ jobs:
   # project. Custom domains and DNS records are provisioned out-of-band.
   deploy-stage:
     name: Deploy stage
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     needs: [unit-test, typecheck, e2e-test]
     if: >-
       (github.event_name == 'push' && github.ref == 'refs/heads/main')
@@ -251,10 +251,10 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT || 'stormbox-stage' }}
-      VITE_JMAP_SERVER_URL: https://jmap.stage-thundermail.com
-      VITE_OIDC_ISSUER: https://auth-stage.tb.pro/realms/tbpro
+      VITE_JMAP_SERVER_URL: https://mail.stage-thundermail.com
+      VITE_OIDC_ISSUER: https://auth.stage-thundermail.com/realms/tbpro
       VITE_OIDC_CLIENT_ID: ${{ vars.VITE_OIDC_CLIENT_ID || 'thunderbird-stormbox' }}
-      VITE_ACCOUNTS_URL: https://accounts-stage.tb.pro
+      VITE_ACCOUNTS_URL: https://accounts.stage-thundermail.com
       VITE_APPOINTMENT_URL: https://appointment-stage.tb.pro
       VITE_SEND_URL: https://send-stage.tb.pro
       VITE_SENDER_AVATAR_PROXY_URL: https://avatars.thunderbird.net
@@ -286,7 +286,7 @@ jobs:
   # on prod are redirected here via VITE_STAFF_APP_URL.
   deploy-alpha:
     name: Deploy alpha
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     needs: [unit-test, typecheck, e2e-test]
     if: >-
       (github.event_name == 'push' && github.ref == 'refs/heads/main')
@@ -301,7 +301,7 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT || 'stormbox-alpha' }}
-      VITE_JMAP_SERVER_URL: https://jmap.thundermail.com
+      VITE_JMAP_SERVER_URL: https://mail.thundermail.com
       VITE_OIDC_ISSUER: https://auth.tb.pro/realms/tbpro
       VITE_OIDC_CLIENT_ID: ${{ vars.VITE_OIDC_CLIENT_ID || 'thunderbird-stormbox-alpha' }}
       VITE_ACCOUNTS_URL: https://accounts.tb.pro
@@ -332,7 +332,7 @@ jobs:
 
   deploy-prod:
     name: Deploy prod
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     needs: [verify-main-ci]
     if: github.event_name == 'workflow_dispatch' && inputs.target == 'prod'
     environment:
@@ -345,7 +345,7 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT || 'stormbox-prod' }}
-      VITE_JMAP_SERVER_URL: https://jmap.thundermail.com
+      VITE_JMAP_SERVER_URL: https://mail.thundermail.com
       VITE_OIDC_ISSUER: https://auth.tb.pro/realms/tbpro
       VITE_OIDC_CLIENT_ID: ${{ vars.VITE_OIDC_CLIENT_ID || 'thunderbird-stormbox' }}
       VITE_ACCOUNTS_URL: https://accounts.tb.pro

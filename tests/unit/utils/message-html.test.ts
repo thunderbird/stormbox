@@ -1,4 +1,4 @@
-// @vitest-environment happy-dom
+// @vitest-environment jsdom
 /**
  * Unit tests for the message-view iframe srcdoc builder.
  *
@@ -13,9 +13,8 @@
  *     content is constrained to the iframe width so the reading pane
  *     never needs horizontal scrolling.
  *
- * These tests pin those guarantees by exercising the pure builder
- * (no Vue, no real DOMPurify) under happy-dom and parsing the
- * rendered srcdoc back into a Document.
+ * Exercise the iframe builder and DOMPurify with a DOM implementation
+ * supported by DOMPurify.
  */
 
 import { describe, it, expect } from 'vitest';

@@ -13,14 +13,32 @@ import { makeHandlers } from './handlers';
 import {
   makeBroadcaster,
   serveRpcPort,
+  WORKER_RESTARTED,
 } from './rpc-dispatch';
 import { BROADCAST_CHANNEL } from './protocol';
 import { attachWorkerLogger, wlog } from './worker-log';
+import { createWorkerLifecycle } from './worker-lifecycle';
+import { claimDatabaseOwnership, needsFirefoxLockWorkaround } from './worker-ownership';
 import { makeSyncRpcHandlers } from '../sync/sync-host';
 
 const channel = new BroadcastChannel(BROADCAST_CHANNEL);
 const broadcaster = makeBroadcaster(channel);
 attachWorkerLogger(channel);
+
+let handlersPromise = null;
+let ownership: ReturnType<typeof claimDatabaseOwnership> | undefined;
+let replacementWorkerUrl: string | undefined;
+const lifecycle = createWorkerLifecycle({
+  beforeRestart: () => ownership?.stop(),
+  ready: async () => { await handlersPromise; },
+  restart: () => {
+    try {
+      channel.postMessage({ type: WORKER_RESTARTED, workerUrl: self.location.href, replacementWorkerUrl });
+    } finally {
+      self.close();
+    }
+  },
+});
 
 self.addEventListener('error', (event) => {
   wlog.error('shared-worker', 'uncaught error', event.message ?? event.error);
@@ -29,13 +47,21 @@ self.addEventListener('unhandledrejection', (event) => {
   wlog.error('shared-worker', 'unhandled rejection', event.reason);
 });
 
-let handlersPromise = null;
-
 function getHandlers() {
   if (handlersPromise) {
     return handlersPromise;
   }
   handlersPromise = (async () => {
+    if (needsFirefoxLockWorkaround()) {
+      ownership = claimDatabaseOwnership({
+        channel,
+        superseded: (url) => {
+          replacementWorkerUrl = url;
+          void lifecycle.requestRestart();
+        },
+      });
+      await ownership.ready;
+    }
     wlog.info('shared-worker', 'booting OPFS engine');
     const engine = await bootProductionEngine();
     wlog.info('shared-worker', 'engine ready');
@@ -47,15 +73,20 @@ function getHandlers() {
     // on the next backend.start, so dropping a pre-start notify is
     // safe.
     const outboxNotifier: { dispatch: (accountId?: number, mutationId?: number) => void } = { dispatch: () => {} };
-    const repoHandlers = makeHandlers(engine, broadcaster, {
+    const repoHandlers = lifecycle.storageHandlers(makeHandlers(engine, broadcaster, {
       onMutationInserted: ({ accountId, mutationId }) =>
         outboxNotifier.dispatch(accountId, mutationId),
-    });
+    }));
+    let stopSync: () => Promise<void> = async () => {};
     const syncHandlers = makeSyncRpcHandlers({
       handlers: repoHandlers,
       outboxNotifier,
+      registerShutdown: (stop) => { stopSync = stop; },
     });
-    return { ...repoHandlers, ...syncHandlers };
+    return lifecycle.requestHandlers({ ...repoHandlers, ...syncHandlers }, {
+      stopSync: () => stopSync(),
+      closeStorage: () => engine.close(),
+    });
   })();
   return handlersPromise;
 }

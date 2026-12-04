@@ -16,6 +16,7 @@ import { wlog } from '../db/worker-log';
 import { SyncClient } from './sync-client';
 import { JmapTransport } from './backends/jmap/transport';
 import { JmapBackend } from './backends/jmap/backend';
+import { jmapAccountOriginForServer } from '../defines';
 
 type ConnectAuth =
   | {
@@ -58,12 +59,13 @@ interface MutableAuth {
  * sweep instead.
  */
 export function makeSyncRpcHandlers({
-  handlers, fetch, WebSocketImpl, outboxNotifier,
+  handlers, fetch, WebSocketImpl, outboxNotifier, registerShutdown,
 }: {
   handlers?: any;
   fetch?: typeof globalThis.fetch;
   WebSocketImpl?: typeof globalThis.WebSocket;
   outboxNotifier?: any;
+  registerShutdown?: (stop: () => Promise<void>) => void;
 } = {}) {
   if (!handlers) {
     throw new Error('makeSyncRpcHandlers requires the repository handler map');
@@ -82,6 +84,20 @@ export function makeSyncRpcHandlers({
   const authByBackend = new WeakMap<JmapBackend, MutableAuth>();
   const bearerStarts = new Map<string, Promise<void>>();
 
+  registerShutdown?.(async () => {
+    const results = await Promise.allSettled([...new Set(backends.values())].map(async (backend) => {
+      try {
+        // Give submitted mutations a chance to finish before aborting transport.
+        await backend.outboxRunner?.stop();
+      } finally {
+        await backend.stop();
+      }
+    }));
+    backends.clear();
+    const errors = results.filter((result) => result.status === 'rejected').map((result) => result.reason);
+    if (errors.length) throw new AggregateError(errors, 'Worker sync shutdown failed.');
+  });
+
   if (outboxNotifier) {
     outboxNotifier.dispatch = (accountId, _mutationId) => {
       const backend = backends.get(accountId);
@@ -91,6 +107,7 @@ export function makeSyncRpcHandlers({
 
   return {
     [DB_RPC.SYNC_START_ACCOUNT]: async (input) => {
+      input = { ...input, serverOrigin: jmapAccountOriginForServer(input.serverOrigin) };
       let releaseBearerStart: (() => void) | null = null;
       if (input.auth?.kind === 'bearer') {
         for (;;) {

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../i18n/messages';
 import { ref } from 'vue';
 import type { Component } from 'vue';
 import { Ellipsis } from '@lucide/vue';
@@ -67,8 +68,8 @@ defineExpose({ focusTrigger });
       ref="triggerEl"
       class="app-dropdown__summary msg-list__more-trigger"
       aria-haspopup="menu"
-      :aria-label="label ?? 'More actions'"
-      :title="label ?? 'More actions'"
+      :aria-label="label ?? t('messageListMoreMenu.moreActions')"
+      :title="label ?? t('messageListMoreMenu.moreActions')"
       data-more-menu
     >
       <Ellipsis :size="18" :stroke-width="1.75" aria-hidden="true" />
@@ -77,7 +78,7 @@ defineExpose({ focusTrigger });
       ref="menuEl"
       class="app-dropdown__menu msg-list__more-menu"
       role="menu"
-      :aria-label="label ?? 'More actions'"
+      :aria-label="label ?? t('messageListMoreMenu.moreActions')"
       @keydown="onKeydown"
     >
       <template v-for="(group, index) in groups" :key="group.id">
@@ -132,10 +133,14 @@ defineExpose({ focusTrigger });
   content: none;
 }
 .msg-list__more-trigger:hover,
-.msg-list__more-trigger:focus-visible {
-  background: var(--rowHover);
+.msg-list__more-trigger:focus-visible,
+.msg-list__more[open] > .msg-list__more-trigger {
+  background: var(--control-hover-bg);
   color: var(--text);
-  outline: none;
+}
+.msg-list__more-trigger:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 /* Anchored to the row's end so it opens inside the column at any width. */
 .msg-list__more-menu {

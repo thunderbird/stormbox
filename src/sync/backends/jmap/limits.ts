@@ -1,3 +1,4 @@
+import { LocalizedError } from '../../../i18n/messages';
 import { JMAP_CAPS } from './transport';
 
 type JmapCoreLimit =
@@ -11,16 +12,16 @@ function coreLimit(transport: any, property: JmapCoreLimit): number {
     transport?.session?.capabilities?.[JMAP_CAPS.CORE]?.[property],
   );
   if (!Number.isSafeInteger(raw) || raw <= 0) {
-    throw capabilityLimitError(`JMAP Session missing valid ${property}`, property);
+    throw capabilityLimitError(
+      new LocalizedError('limits.sessionMissingLimit', { property }),
+      property,
+    );
   }
   return Math.max(1, Math.floor(raw));
 }
 
-function capabilityLimitError(message: string, capability: string) {
-  const error: any = new Error(message);
-  error.type = 'capabilityUnavailable';
-  error.capability = capability;
-  return error;
+function capabilityLimitError(error: Error, capability: string) {
+  return Object.assign(error, { type: 'capabilityUnavailable', capability });
 }
 
 export function maxObjectsInGet(transport: any): number {
@@ -47,10 +48,11 @@ export function maxSizeAttachmentsPerEmail(transport: any, account: any): number
       ?.maxSizeAttachmentsPerEmail,
   );
   if (!Number.isSafeInteger(raw) || raw <= 0) {
-    throw capabilityLimitError(
-      `JMAP account ${remoteAccountId ?? '(unknown)'} missing valid maxSizeAttachmentsPerEmail`,
-      'maxSizeAttachmentsPerEmail',
-    );
+    const property = 'maxSizeAttachmentsPerEmail';
+    const error = remoteAccountId == null
+      ? new LocalizedError('limits.unknownAccountMissingLimit', { property })
+      : new LocalizedError('limits.accountMissingLimit', { accountId: remoteAccountId, property });
+    throw capabilityLimitError(error, property);
   }
   return Math.floor(raw);
 }

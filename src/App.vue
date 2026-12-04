@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from './i18n/messages';
 import {
   computed,
   nextTick,
@@ -33,10 +34,11 @@ import { COMPOSE_PRESENTATION, useComposeStore } from './stores/compose-store';
 import { useSettingsStore } from './stores/settings-store';
 import { AUTH_STATE } from './constants/states';
 import type { Palette, Theme } from './constants/settings';
-import { shortcutAria, shortcutHint } from './constants/shortcuts';
+import { shortcutAria, primaryShortcutHint } from './constants/shortcuts';
 
 import AppSpaces from './components/AppSpaces.vue';
 import LoginGate from './components/LoginGate.vue';
+import PlannedMaintenanceNotice from './components/PlannedMaintenanceNotice.vue';
 import FolderTree from './components/FolderTree.vue';
 import MessageColumns from './components/MessageColumns.vue';
 import MessageView from './components/MessageView.vue';
@@ -83,20 +85,20 @@ const contactsViewEl = ref<ContactsViewHandle | null>(null);
 const CONTACTS_SIDEBAR_ID = 'contacts-sidebar';
 const contactsDetailVisible = ref(false);
 const sidebarLabel = computed(() =>
-  space.value === 'contacts' ? 'address book list' : 'folder list');
+  space.value === 'contacts' ? t('app.addressBookList') : t('app.folderList'));
 const quickFilterQuery = ref('');
 const quickFilterPlaceholder = computed(() =>
-  space.value === 'contacts' ? 'Filter contacts or identities' : 'Filter messages',
+  space.value === 'contacts' ? t('app.filterContactsOrIdentities') : t('app.filterMessages'),
 );
 const quickFilterAriaLabel = computed(() =>
   space.value === 'contacts'
-    ? 'Filter contacts or identities by name or email address'
-    : 'Quick Filter messages by from, to, or subject',
+    ? t('app.filterContactsOrIdentitiesByNameOrEmailAddress')
+    : t('app.quickFilterMessagesByFromToOrSubject'),
 );
 const shortcutScheme = computed(() => settingsStore.get('shortcutScheme'));
 // The badge shows the scheme's first key; aria lists every binding.
 const quickFilterShortcutLabel = computed(() =>
-  shortcutHint('quickFilter', shortcutScheme.value)?.split(' or ')[0] ?? '');
+  primaryShortcutHint('quickFilter', shortcutScheme.value) ?? '');
 const quickFilterAriaShortcut = computed(() =>
   shortcutAria('quickFilter', shortcutScheme.value) ?? undefined);
 
@@ -146,7 +148,7 @@ const palette = computed<Palette>(() => settingsStore.get('palette'));
 applyPalette(palette.value);
 watch(palette, (value) => applyPalette(value));
 const themeToggleLabel = computed(() =>
-  appliedTheme.value === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
+  appliedTheme.value === 'dark' ? t('app.switchToLightMode') : t('app.switchToDarkMode'));
 const folderListWidth = ref(DEFAULT_COLUMN_WIDTHS.folderList);
 const folderListHidden = ref(false);
 const showWelcomeModal = ref(false);
@@ -179,11 +181,13 @@ watch(activeSpotlight, (id) => {
 }, { immediate: true });
 // With 'system' the OS decides, so a manual light/dark button would fight it.
 const showThemeToggle = computed(() => theme.value !== 'system');
+const messageViewMaximized = ref(false);
 // Modal dialogs own the keyboard: a single-letter mail shortcut must not
 // archive or delete the selection behind them, or move focus out of them.
 // An open beacon card counts as one.
 const shortcutsEnabled = computed(() =>
   authStore.status === AUTH_STATE.CONNECTED
+  && (!messageViewMaximized.value || composeStore.isExpanded)
   && !showWelcomeModal.value
   && !showSettingsDialog.value
   && !showTagManager.value
@@ -203,6 +207,12 @@ const showMessageView = computed(() =>
 const displayedMessageView = ref(
   showMessageView.value && !(space.value === 'mail' && windowWidth.value < COMPACT_READING_WIDTH),
 );
+watch(() => mailStore.selectedMessageId, () => {
+  messageViewMaximized.value = false;
+});
+watch(displayedMessageView, (visible) => {
+  if (!visible) messageViewMaximized.value = false;
+});
 const singleColumnLayout = computed(() => windowWidth.value < SINGLE_COLUMN_WIDTH);
 const shouldUseSingleMailColumn = computed(() =>
   space.value === 'mail'
@@ -272,16 +282,22 @@ onMounted(async () => {
   clampColumnWidths();
   window.addEventListener('resize', onWindowResize);
 
-  void settingsStore.attach().catch((error) => {
+  await settingsStore.attach().catch((error) => {
     console.warn('[app] settings attach failed', error);
+    authStore.reportDatabaseError(error);
   });
+  if (!appMounted || authStore.databaseUnavailable) return;
   await authStore.initialize();
-  if (!appMounted) return;
-  await mailStore.attach();
-  if (!appMounted) return;
-  await contactsStore.attach();
-  if (!appMounted) return;
-  await composeStore.attach();
+  if (!appMounted || authStore.databaseUnavailable) return;
+  try {
+    await mailStore.attach();
+    if (!appMounted) return;
+    await contactsStore.attach();
+    if (!appMounted) return;
+    await composeStore.attach();
+  } catch (error) {
+    if (!authStore.reportDatabaseError(error)) throw error;
+  }
 });
 
 onBeforeUnmount(() => {
@@ -650,6 +666,7 @@ function unwatchSystemTheme() {
     :class="{
       'shell--message-view-hidden': space === 'mail' && !displayedMessageView,
       'shell--message-list-hidden': space === 'mail' && !displayedMessageList,
+      'shell--message-view-maximized': messageViewMaximized,
       'shell--folder-list-hidden': folderListHidden,
       'shell--contacts': space === 'contacts',
       'shell--column-resizing': activeResizePane !== null,
@@ -657,10 +674,15 @@ function unwatchSystemTheme() {
     }"
     :style="shellStyle"
   >
-    <header class="quick-filter">
+    <PlannedMaintenanceNotice
+      v-if="!messageViewMaximized && displayedMessageList"
+      class="shell__notice"
+      @dismiss="quickFilterInputEl?.focus()"
+    />
+    <header class="quick-filter" :inert="messageViewMaximized" :aria-hidden="messageViewMaximized">
       <div class="quick-filter__brand">
         <span class="quick-filter__glyph" aria-hidden="true" v-html="mailGlyph" />
-        <span class="quick-filter__wordmark">Mail</span>
+        <span class="quick-filter__wordmark">{{ t('app.mail') }}</span>
       </div>
 
       <div class="quick-filter__search" role="search">
@@ -686,8 +708,8 @@ function unwatchSystemTheme() {
           v-if="quickFilterQuery.length > 0"
           class="quick-filter__clear"
           type="button"
-          aria-label="Clear Quick Filter"
-          title="Clear Quick Filter"
+          :aria-label="t('app.clearQuickFilter')"
+          :title="t('app.clearQuickFilter')"
           @click="clearQuickFilterQuery"
         >
           <X :size="17" :stroke-width="2.25" aria-hidden="true" />
@@ -700,8 +722,8 @@ function unwatchSystemTheme() {
           :href="BUG_REPORT_URL"
           target="_blank"
           rel="noopener noreferrer"
-          aria-label="Report a bug"
-          title="Report a bug"
+          :aria-label="t('app.reportABug')"
+          :title="t('app.reportABug')"
         >
           <Bug :size="18" :stroke-width="1.75" aria-hidden="true" />
         </a>
@@ -710,8 +732,8 @@ function unwatchSystemTheme() {
           :href="FEEDBACK_URL"
           target="_blank"
           rel="noopener noreferrer"
-          aria-label="Give feedback"
-          title="Give feedback"
+          :aria-label="t('app.giveFeedback')"
+          :title="t('app.giveFeedback')"
         >
           <Lightbulb :size="18" :stroke-width="1.75" aria-hidden="true" />
         </a>
@@ -736,11 +758,13 @@ function unwatchSystemTheme() {
           @open-settings="showSettingsDialog = true"
         />
         <FeatureBeaconMenu @reveal="revealBeacon" />
-        <AccountAvatarMenu />
+        <AccountAvatarMenu @open-settings="showSettingsDialog = true" />
       </div>
     </header>
 
     <AppSpaces
+      :inert="messageViewMaximized"
+      :aria-hidden="messageViewMaximized"
       :active="space"
       :unread-count="inboxUnread"
       :folder-list-hidden="folderListHidden"
@@ -753,8 +777,8 @@ function unwatchSystemTheme() {
     <div
       class="sidebar-slot"
       :class="{ 'sidebar-slot--hidden': folderListHidden }"
-      :aria-hidden="folderListHidden"
-      :inert="folderListHidden"
+      :aria-hidden="folderListHidden || messageViewMaximized"
+      :inert="folderListHidden || messageViewMaximized"
     >
       <aside v-if="space === 'mail'" class="sidebar">
         <header class="sidebar__header">
@@ -762,7 +786,7 @@ function unwatchSystemTheme() {
             <template #iconLeft>
               <Plus :size="16" :stroke-width="2" />
             </template>
-            New Message
+            {{ t('app.newMessage') }}
           </AppButton>
         </header>
 
@@ -790,13 +814,14 @@ function unwatchSystemTheme() {
         'column-resizer--hidden': folderListHidden,
       }"
       role="separator"
-      :aria-label="`Resize ${sidebarLabel}`"
+      :aria-label="t('app.resize', { value1: sidebarLabel })"
       aria-orientation="vertical"
       :aria-valuemin="MIN_COLUMN_WIDTHS.folderList"
       :aria-valuemax="maxFolderListWidth()"
       :aria-valuenow="folderListWidth"
-      :aria-hidden="folderListHidden"
-      :tabindex="folderListHidden ? -1 : 0"
+      :aria-hidden="folderListHidden || messageViewMaximized"
+      :inert="messageViewMaximized"
+      :tabindex="folderListHidden || messageViewMaximized ? -1 : 0"
       @pointerdown="startColumnResize('folderList', $event)"
       @keydown="onResizeHandleKeydown('folderList', $event)"
     />
@@ -804,10 +829,16 @@ function unwatchSystemTheme() {
     <template v-if="space === 'mail'">
       <MessageColumns
         v-if="displayedMessageList"
+        :inert="messageViewMaximized"
+        :aria-hidden="messageViewMaximized"
         :quick-filter-query="quickFilterQuery"
         :reading-pane-visible="displayedMessageView"
       />
-      <MessageView v-if="displayedMessageView" />
+      <MessageView
+        v-if="displayedMessageView"
+        :maximized="messageViewMaximized"
+        @toggle-maximized="messageViewMaximized = !messageViewMaximized"
+      />
     </template>
     <ContactsView
       v-else-if="space === 'contacts'"
@@ -920,6 +951,9 @@ html.light,
   color: var(--text);
   overflow: hidden;
 }
+.shell:has(> .shell__notice) {
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
 .shell--message-view-hidden {
   grid-template-columns:
     56px
@@ -984,10 +1018,31 @@ body.spotlighting .folder-subs {
 .shell > .message-view {
   grid-column: 5;
 }
+.shell--message-view-maximized > .message-view {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  width: 100%;
+  height: var(--app-viewport-height);
+}
+.shell--message-view-maximized > :is(
+  .quick-filter,
+  .app-spaces,
+  .sidebar-slot,
+  .column-resizer,
+  .msg-columns
+) {
+  visibility: hidden;
+}
 .shell--message-list-hidden > .message-view {
   grid-column: 4 / -1;
 }
 .shell > .contacts { grid-column: 4 / -1; }
+
+.shell__notice {
+  grid-column: 1 / -1;
+  background: var(--top-nav-bg);
+}
 
 .quick-filter {
   grid-column: 1 / -1;
@@ -1062,9 +1117,13 @@ body.spotlighting .folder-subs {
 .quick-filter__action:focus-visible,
 .quick-filter__action.theme-toggle:hover,
 .quick-filter__action.theme-toggle:focus-visible {
-  background: var(--rowHover);
-  border-color: var(--border-soft);
-  outline: none;
+  background: var(--control-hover-bg);
+  border-color: var(--control-hover-border);
+}
+.quick-filter__action:focus-visible,
+.quick-filter__action.theme-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .quick-filter__search {
   position: relative;
@@ -1139,10 +1198,13 @@ body.spotlighting .folder-subs {
 }
 .quick-filter__clear:hover,
 .quick-filter__clear:focus-visible {
-  background: var(--rowHover);
-  border-color: var(--border-soft);
+  background: var(--control-hover-bg);
+  border-color: var(--control-hover-border);
   color: var(--text);
-  outline: none;
+}
+.quick-filter__clear:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 @media (max-width: 639px) {
@@ -1244,6 +1306,23 @@ body.spotlighting .folder-subs {
   .shell--message-list-hidden > .message-view {
     grid-column: 1;
     grid-row: 2;
+  }
+  .shell:has(> .shell__notice) {
+    grid-template-rows: auto auto minmax(0, 1fr) var(--spaces-bar-height);
+  }
+  .shell:has(> .shell__notice) > .quick-filter {
+    grid-row: 2;
+  }
+  .shell:has(> .shell__notice) > .app-spaces {
+    grid-row: 4;
+  }
+  .shell:has(> .shell__notice) > :is(.msg-columns, .message-view, .contacts) {
+    grid-row: 3;
+  }
+  .shell:has(> .shell__notice) > .sidebar-slot {
+    grid-row: 3 / 4;
+    top: 0;
+    bottom: 0;
   }
 }
 

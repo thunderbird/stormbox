@@ -1,3 +1,4 @@
+import { t, LocalizedError, errorMessage } from '../i18n/messages';
 /**
  * Main-thread repository client. Pinia stores call this; it speaks
  * MessagePort RPC to the SharedWorker. Stores never import wa-sqlite or
@@ -19,12 +20,14 @@ import type {
   MessageRow,
 } from '../types/db';
 import type { ServerClockReferenceLike } from '../utils/schedule-time';
-import { assertSupportedBrowser } from './availability';
+import { assertSupportedBrowser, DatabaseUnavailableError } from './availability';
+import { needsFirefoxLockWorkaround } from './worker-ownership';
 import {
   BROADCAST_CHANNEL,
   DB_RPC,
   SHARED_WORKER_NAME,
   type MutationProgress,
+  type WorkerStatus,
 } from './protocol';
 import {
   RPC_CANCEL,
@@ -33,6 +36,7 @@ import {
   RPC_RESPONSE,
   TABLES_TOUCHED,
   WORKER_LOG,
+  WORKER_RESTARTED,
 } from './rpc-dispatch';
 
 export interface BlobTransferProgress {
@@ -72,6 +76,35 @@ interface CallOptions {
   onProgress?: (progress: any) => void;
 }
 
+export interface MessageContentTimings {
+  count: number;
+  lastMs: number | null;
+  averageMs: number | null;
+  slowestMs: number | null;
+  pending: number;
+  oldestPendingMs: number | null;
+}
+
+export async function connectRepository(options: Parameters<typeof createRepository>[0], timeoutMs = 15_000) {
+  const repo = createRepository(options);
+  if (!needsFirefoxLockWorkaround()) return repo;
+  let timer: ReturnType<typeof setTimeout>;
+  try {
+    await Promise.race([
+      repo.getWorkerStatus(),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new DatabaseUnavailableError()), timeoutMs);
+      }),
+    ]);
+    return repo;
+  } catch (error) {
+    repo.close(error, { keepRestartListener: true });
+    throw error instanceof DatabaseUnavailableError ? error : new DatabaseUnavailableError(error);
+  } finally {
+    clearTimeout(timer!);
+  }
+}
+
 /**
  * @typedef {import('./protocol').DB_RPC} DBRpcMethods
  */
@@ -87,7 +120,11 @@ interface CallOptions {
  * @returns {Repository}
  */
 export function createRepository(
-  { worker, workerUrl }: { worker?: SharedWorker; workerUrl?: string | URL },
+  { worker, workerUrl, onWorkerRestart }: {
+    worker?: SharedWorker;
+    workerUrl?: string | URL;
+    onWorkerRestart?: () => void;
+  },
 ) {
   assertSupportedBrowser();
   if (!worker && workerUrl == null) {
@@ -95,7 +132,8 @@ export function createRepository(
   }
   worker ??= new SharedWorker(workerUrl!, { type: 'module', name: SHARED_WORKER_NAME });
   const channel = new BroadcastChannel(BROADCAST_CHANNEL);
-  const repo = new Repository(worker.port, channel);
+  const repo = new Repository(worker.port, channel, onWorkerRestart,
+    workerUrl == null ? undefined : new URL(workerUrl, globalThis.location?.href).href);
   worker.port.start();
   return repo;
 }
@@ -109,18 +147,36 @@ export class Repository {
     reject: (e: any) => void;
     onProgress?: (progress: any) => void;
     removeAbort?: () => void;
+    messageContentStartedAt?: number;
   }>;
   _listeners: Set<(tables: string[]) => void>;
+  _messageContentTimings: number[] = [];
+  _onWorkerRestart?: () => void;
+  _workerUrl?: string;
 
-  constructor(port: MessagePort, channel: BroadcastChannel) {
+  constructor(port: MessagePort, channel: BroadcastChannel, onWorkerRestart?: () => void, workerUrl?: string) {
     this._port = port;
     this._channel = channel;
     this._nextId = 1;
     this._pending = new Map();
     this._listeners = new Set();
+    this._onWorkerRestart = onWorkerRestart;
+    this._workerUrl = workerUrl;
 
     port.addEventListener('message', (msg) => this._onMessage(msg));
     channel.addEventListener('message', (msg) => this._onBroadcast(msg));
+  }
+
+  close(reason: unknown = new LocalizedError('repository.databaseConnectionClosed'), { keepRestartListener = false } = {}) {
+    for (const pending of this._pending.values()) {
+      pending.removeAbort?.();
+      pending.reject(reason);
+    }
+    this._pending.clear();
+    this._listeners.clear();
+    this._port.close();
+    // Failed startup can precede the retiring worker's reload notification.
+    if (!keepRestartListener || !this._onWorkerRestart) this._channel.close();
   }
 
   /**
@@ -166,6 +222,9 @@ export class Repository {
         resolve,
         reject,
         onProgress: options.onProgress,
+        messageContentStartedAt: method === DB_RPC.SYNC_MESSAGE_BODY_FOR_DISPLAY
+          ? performance.now()
+          : undefined,
         removeAbort: options.signal
           ? () => options.signal?.removeEventListener('abort', onAbort)
           : undefined,
@@ -181,6 +240,29 @@ export class Repository {
   }
 
   // Account ------------------------------------------------------------
+
+  getWorkerStatus(): Promise<WorkerStatus> {
+    return this.call(DB_RPC.WORKER_STATUS);
+  }
+
+  restartWorker(): Promise<void> {
+    return this.call(DB_RPC.WORKER_RESTART);
+  }
+
+  getMessageContentTimings(): MessageContentTimings {
+    const samples = this._messageContentTimings;
+    const pending = [...this._pending.values()]
+      .flatMap((request) => request.messageContentStartedAt == null
+        ? [] : [request.messageContentStartedAt]);
+    return {
+      count: samples.length,
+      lastMs: samples.at(-1) ?? null,
+      averageMs: samples.length ? samples.reduce((sum, ms) => sum + ms, 0) / samples.length : null,
+      slowestMs: samples.length ? Math.max(...samples) : null,
+      pending: pending.length,
+      oldestPendingMs: pending.length ? performance.now() - Math.min(...pending) : null,
+    };
+  }
 
   listAccounts() {
     return this.call(DB_RPC.ACCOUNT_LIST);
@@ -370,9 +452,9 @@ export class Repository {
   /** Distinct (lowercase) keywords on the cached messages of these accounts, with counts. */
   listMessageKeywords(
     accountIds: number[],
-    { excludeKeywords = [] }: { excludeKeywords?: ReadonlyArray<string> } = {},
+    { excludeKeywords = [], forTagView = false }: { excludeKeywords?: ReadonlyArray<string>; forTagView?: boolean } = {},
   ): Promise<Array<{ keyword: string; count: number }>> {
-    return this.call(DB_RPC.MESSAGE_LIST_KEYWORDS, { accountIds, excludeKeywords: [...excludeKeywords] });
+    return this.call(DB_RPC.MESSAGE_LIST_KEYWORDS, { accountIds, excludeKeywords: [...excludeKeywords], forTagView });
   }
 
   /** Cached messages carrying a keyword, newest first, across folders (a tag view). */
@@ -788,6 +870,10 @@ export class Repository {
     }
     this._pending.delete(data.id);
     pending.removeAbort?.();
+    if (pending.messageContentStartedAt != null) {
+      this._messageContentTimings.push(performance.now() - pending.messageContentStartedAt);
+      if (this._messageContentTimings.length > 20) this._messageContentTimings.shift();
+    }
     if (data.error) {
       pending.reject(deserializeRpcError(data.error));
       return;
@@ -798,6 +884,15 @@ export class Repository {
   _onBroadcast(msg) {
     const data = msg.data;
     if (!data) return;
+
+    if (data.type === WORKER_RESTARTED) {
+      if (this._workerUrl && (data.replacementWorkerUrl === this._workerUrl
+        || (!data.workerUrl && data.replacementWorkerUrl)
+        || (data.workerUrl && data.workerUrl !== this._workerUrl))) return;
+      this._channel.close();
+      this._onWorkerRestart?.();
+      return;
+    }
 
     if (data.type === WORKER_LOG) {
       // Mirror SharedWorker logs onto the main-thread console so they
@@ -820,7 +915,7 @@ export class Repository {
 }
 
 function cancelledRpcError() {
-  const error: any = new Error('RPC request was cancelled');
+  const error: any = new LocalizedError('repository.rPCRequestWasCancelled');
   error.name = 'AbortError';
   error.type = 'cancelled';
   return error;
@@ -828,10 +923,13 @@ function cancelledRpcError() {
 
 function deserializeRpcError(serialized: any) {
   if (typeof serialized === 'string') return new Error(serialized);
-  const error: any = new Error(serialized?.message ?? 'Worker RPC failed');
+  const error: any = new Error(serialized?.message ?? t('repository.workerRpcFailed'));
   error.name = serialized?.name ?? 'Error';
   for (const [key, value] of Object.entries(serialized ?? {})) {
     if (key !== 'name' && key !== 'message') error[key] = value;
+  }
+  if (typeof serialized?.messageKey === 'string') {
+    Object.defineProperty(error, 'message', { get: () => errorMessage(serialized), configurable: true });
   }
   return error;
 }

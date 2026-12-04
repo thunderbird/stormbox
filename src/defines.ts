@@ -16,17 +16,28 @@ export function isProdWebmailHostname(hostname = globalThis.location?.hostname):
 
 export function defaultJmapServerUrl(hostname = globalThis.location?.hostname): string {
   if (isProdWebmailHostname(hostname)) {
-    return "https://jmap.thundermail.com";
+    return "https://mail.thundermail.com";
   }
-  return "https://jmap.stage-thundermail.com";
+  return "https://mail.stage-thundermail.com";
 }
 
 export function defaultJmapWsProxyUrl(hostname = globalThis.location?.hostname): string {
   return jmapWsProxyUrlForServer(defaultJmapServerUrl(hostname));
 }
 
-export function jmapWsProxyUrlForServer(serverUrl: string): string {
+/** Stable hosted account keys preserve cached mail and pending mutations. */
+export function jmapAccountOriginForServer(serverUrl: string): string {
   const url = new URL(serverUrl);
+  if (url.origin === "https://mail.thundermail.com") {
+    url.hostname = "jmap.thundermail.com";
+  } else if (url.origin === "https://mail.stage-thundermail.com") {
+    url.hostname = "jmap.stage-thundermail.com";
+  }
+  return url.origin;
+}
+
+export function jmapWsProxyUrlForServer(serverUrl: string): string {
+  const url = new URL(jmapAccountOriginForServer(serverUrl));
   url.protocol = url.protocol === "http:" ? "ws:" : "wss:";
   url.username = "";
   url.password = "";
@@ -40,7 +51,7 @@ export function accountsUrlForHostname(hostname = globalThis.location?.hostname)
   if (isProdWebmailHostname(hostname)) {
     return "https://accounts.tb.pro";
   }
-  return "https://accounts-stage.tb.pro";
+  return "https://accounts.stage-thundermail.com";
 }
 
 export function appointmentUrlForHostname(hostname = globalThis.location?.hostname): string {
@@ -80,6 +91,8 @@ export const BUG_REPORT_URL = "https://github.com/thunderbird/stormbox/issues";
 
 export const FEEDBACK_URL = "https://ideas.tb.pro/";
 
+export const SUPPORT_URL = "https://accounts.tb.pro/contact";
+
 export const JMAP_SERVER_URL =
   import.meta.env.VITE_JMAP_SERVER_URL || defaultJmapServerUrl();
 
@@ -100,16 +113,14 @@ export const STAFF_APP_URL =
   import.meta.env.VITE_STAFF_APP_URL ?? staffAppUrlForHostname();
 
 export const OIDC_ISSUER =
-  import.meta.env.VITE_OIDC_ISSUER || "https://auth-stage.tb.pro/realms/tbpro";
+  import.meta.env.VITE_OIDC_ISSUER || "https://auth.stage-thundermail.com/realms/tbpro";
 
 export const OIDC_CLIENT_ID =
   import.meta.env.VITE_OIDC_CLIENT_ID || "thunderbird-stormbox-test";
 
 /**
- * URL of the JMAP-over-WebSocket auth bridge. It is derived from the
- * same public bridge origin as JMAP HTTP, with /jmap/ws on the WS
- * scheme. The bridge reads the credential off the URL query string
- * and synthesises the Authorization header upstream.
+ * The hosted mail servers use their jmap.* WebSocket auth bridges.
+ * Local and custom servers default to /jmap/ws on the server origin.
  */
 export const JMAP_WS_PROXY_URL = jmapWsProxyUrlForServer(JMAP_SERVER_URL);
 

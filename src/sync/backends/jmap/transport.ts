@@ -1,3 +1,4 @@
+import { LocalizedError } from '../../../i18n/messages';
 /**
  * JMAP transport over HTTP and WebSocket.
  *
@@ -53,11 +54,18 @@ function httpResponseError(
   return error;
 }
 
+function uploadResponseError(response: { status: number; statusText: string }, detail: string) {
+  const { status, statusText } = response;
+  const error = detail
+    ? new LocalizedError('transport.uploadHttpErrorWithDetail', { status, statusText, detail })
+    : new LocalizedError('transport.uploadHttpError', { status, statusText });
+  return Object.assign(error, { type: 'httpError', status });
+}
+
 function downloadTooLargeError(maxBytes: number, actualBytes?: number) {
-  const error: any = new Error(
-    actualBytes == null
-      ? `JMAP download exceeds the ${maxBytes} byte limit`
-      : `JMAP download is ${actualBytes} bytes, exceeding the ${maxBytes} byte limit`,
+  const error: any = new LocalizedError(
+    actualBytes == null ? 'transport.downloadTooLarge' : 'transport.downloadKnownTooLarge',
+    { maxBytes, actualBytes },
   );
   error.type = 'tooLarge';
   error.status = 413;
@@ -537,11 +545,9 @@ export class JmapTransport {
           'jmap-transport',
           `${label} ${idle ? 'idle ' : ''}timeout after ${elapsedMs}ms`,
         );
-        const timeoutErr: any = new Error(
-          idle
-            ? `JMAP HTTP transfer ${label} made no progress for ${timeoutMs}ms`
-            : `JMAP HTTP request ${label} timed out after ${elapsedMs}ms`,
-        );
+        const timeoutErr: any = idle
+          ? new LocalizedError('transport.transferIdleTimeout', { transfer: label, milliseconds: timeoutMs })
+          : new Error(`JMAP HTTP request ${label} timed out after ${elapsedMs}ms`);
         timeoutErr.type = idle ? 'httpIdleTimeout' : 'httpRequestTimeout';
         timeoutErr.elapsedMs = elapsedMs;
         throw timeoutErr;
@@ -632,7 +638,7 @@ export class JmapTransport {
         });
         if (!response.ok) {
           const detail = await response.text().catch(() => '');
-          throw httpResponseError('JMAP upload failed', response, detail);
+          throw uploadResponseError(response, detail);
         }
         const result = await response.json();
         reportTransferProgress(onProgress, {
@@ -714,9 +720,9 @@ export class JmapTransport {
       const timeoutError = () => {
         const elapsedMs = Date.now() - started;
         wlog.warn('jmap-transport', `${label} idle timeout after ${elapsedMs}ms`);
-        const error: any = new Error(
-          `JMAP HTTP transfer ${label} made no progress for ${this._httpUploadIdleTimeoutMs}ms`,
-        );
+        const error: any = new LocalizedError('transport.transferIdleTimeout', {
+          transfer: label, milliseconds: this._httpUploadIdleTimeoutMs,
+        });
         error.type = 'httpIdleTimeout';
         error.elapsedMs = elapsedMs;
         return error;
@@ -781,16 +787,14 @@ export class JmapTransport {
         }
       };
       const onError = () => {
-        rejectOnce(new Error(`JMAP upload failed: ${request.statusText || 'network error'}`));
+        rejectOnce(request.statusText
+          ? new LocalizedError('transport.uploadStatusError', { statusText: request.statusText })
+          : new LocalizedError('transport.uploadNetworkError'));
       };
       const onLoad = () => {
         markUploadFinished();
         if (request.status < 200 || request.status >= 300) {
-          rejectOnce(httpResponseError(
-            'JMAP upload failed',
-            request,
-            request.responseText || '',
-          ));
+          rejectOnce(uploadResponseError(request, request.responseText || ''));
           return;
         }
         try {
@@ -982,7 +986,7 @@ export class JmapTransport {
     }
     const template = this._session?.uploadUrl;
     if (!template) {
-      throw new Error('JMAP session does not advertise an uploadUrl');
+      throw new LocalizedError('transport.sessionMissingUploadProperty', { property: 'uploadUrl' });
     }
     const url = template.replace('{accountId}', encodeURIComponent(accountId));
     const auth = await this._getAuthHeader();

@@ -1,3 +1,4 @@
+import { t } from '../i18n/messages';
 import { ref } from 'vue';
 
 import { createListDragDrop } from './useListDragDrop';
@@ -8,7 +9,7 @@ export const MESSAGE_DRAG_MIME = 'application/x-stormbox-message-ids';
 const messageDragDrop = createListDragDrop<number, number>({
   dragImageClass: 'stormbox-message-drag-image',
   effectAllowed: 'copyMove',
-  itemLabel: 'message',
+  dragLabel: (count) => t('useMessageDragDrop.dragCount', { count }, count),
   mimeType: MESSAGE_DRAG_MIME,
   normalizeId(value) {
     const id = Number(value);

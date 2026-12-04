@@ -28,6 +28,8 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { nextTick } from 'vue';
 
+import '../_fixtures/happy-dom-node-name';
+
 import MessageView from '../../../src/components/MessageView.vue';
 import { useMailStore } from '../../../src/stores/mail-store';
 import { useAuthStore } from '../../../src/stores/auth-store';
@@ -167,10 +169,11 @@ describe('MessageView with a sparse messages array', () => {
       'Reply All (Shift+R)',
       'Forward (F)',
       'Tag (T)',
+      'Maximize message view',
     ]);
     expect(
       actions.map((button) => button.attributes('aria-label')),
-    ).toEqual(['Back', 'Archive', 'Mark as junk', 'Delete', 'Reply', 'Reply All', 'Forward', 'Tag']);
+    ).toEqual(['Back', 'Archive', 'Mark as junk', 'Delete', 'Reply', 'Reply All', 'Forward', 'Tag', 'Maximize message view']);
 
     useSettingsStore().settings = { shortcutScheme: 'thunderbird' };
     await nextTick();
@@ -180,14 +183,15 @@ describe('MessageView with a sparse messages array', () => {
       'Forward (Ctrl+L)',
       // The Thunderbird scheme leaves T alone (MK-4.2).
       'Tag',
+      'Maximize message view',
     ]);
     expect(actions.every((button) => button.text() === '')).toBe(true);
     // The tag stack draws its own icons (MessageTagStack); the rest are icon buttons.
-    const iconActions = actions.slice(0, -1);
+    const iconActions = actions.filter((button) => button.attributes('aria-label') !== 'Tag');
     // Every action must render exactly one inline icon (Lucide svg or
     // tb-themed svg). We do not pin its dimensions.
     expect(
-      iconActions.every((button) => button.find('.message-view__toolbar-icon').exists()),
+      iconActions.every((button) => button.find('svg').exists()),
     ).toBe(true);
   });
 
@@ -511,6 +515,28 @@ describe('MessageView with a sparse messages array', () => {
 });
 
 describe('MessageView HTML body rendering', () => {
+  function compactHeaderMedia(initial: boolean) {
+    const query = '(max-width: 639px)';
+    const matchMedia = window.matchMedia.bind(window);
+    const media = matchMedia(query);
+    let matches = initial;
+    Object.defineProperty(media, 'matches', { configurable: true, get: () => matches });
+    vi.spyOn(window, 'matchMedia').mockImplementation((value) => value === query ? media : matchMedia(value));
+    return async (next: boolean) => {
+      matches = next;
+      const event = new Event('change');
+      Object.defineProperty(event, 'matches', { value: next });
+      media.dispatchEvent(event);
+      await flushPromises();
+    };
+  }
+
+  function visibleMetadata(wrapper: ReturnType<typeof mount>) {
+    return wrapper.findAll('.message-view__metadata-row')
+      .filter((row) => row.isVisible())
+      .map((row) => [row.find('dt').text(), row.find('dd').text()]);
+  }
+
   function makeSelectedMessage(messageBody, repoOverrides: Record<string, any> = {}) {
     const authStore = useAuthStore();
     authStore.accountId = 1;
@@ -531,6 +557,136 @@ describe('MessageView HTML body rendering', () => {
       return mailStore;
     });
   }
+
+  it('starts the compact header with sender and subject and an associated disclosure', async () => {
+    compactHeaderMedia(true);
+    const store = await makeSelectedMessage({ text: 'Body', html: '', attachments: [] });
+    store.messages[0].from_text = 'Newsletter Person <newsletter@example.com>';
+    store.messages[0].to_text = 'Reader <reader@example.com>';
+    store.selectedMessageAddresses = [
+      { kind: 'cc', position: 0, name: 'Copy', email: 'copy@example.com' },
+      { kind: 'bcc', position: 0, name: null, email: 'private@example.com' },
+    ];
+    const wrapper = mount(MessageView, { attachTo: document.body });
+    await flushPromises();
+
+    expect(visibleMetadata(wrapper)).toEqual([
+      ['From', 'Newsletter Person'],
+      ['Subject', 'Wide marketing email'],
+    ]);
+    const button = wrapper.find('.message-view__details-toggle');
+    expect(button.isVisible()).toBe(true);
+    expect(button.attributes('aria-expanded')).toBe('false');
+    expect(button.attributes('aria-label')).toBe('Show message details');
+    expect(button.attributes('aria-controls')).toBe(wrapper.find('.message-view__metadata').attributes('id'));
+    wrapper.unmount();
+  });
+
+  it.each([
+    ['sender@example.com', 'sender@example.com'],
+    [null, '(no sender)'],
+  ])('uses %s as the compact sender fallback', async (from, expected) => {
+    compactHeaderMedia(true);
+    const store = await makeSelectedMessage({ text: 'Body', html: '', attachments: [] });
+    store.messages[0].from_text = from;
+    const wrapper = mount(MessageView, { attachTo: document.body });
+    await flushPromises();
+    expect(visibleMetadata(wrapper)[0]).toEqual(['From', expected]);
+    wrapper.unmount();
+  });
+
+  it('expands full metadata and collapses it without replacing the reader or moving its body', async () => {
+    compactHeaderMedia(true);
+    const store = await makeSelectedMessage({ text: '', html: '<p>Body</p>', attachments: [] });
+    store.messages[0].from_text = 'Newsletter Person <newsletter@example.com>';
+    store.messages[0].to_text = 'Reader <reader@example.com>';
+    store.selectedMessageAddresses = [
+      { kind: 'cc', position: 0, name: 'Copy', email: 'copy@example.com' },
+      { kind: 'bcc', position: 0, name: null, email: 'private@example.com' },
+    ];
+    const wrapper = mount(MessageView, { attachTo: document.body });
+    await flushPromises();
+    const root = wrapper.element;
+    const body = wrapper.find('.message-view__body').element;
+    const frame = wrapper.find('iframe').element;
+    const metadata = wrapper.find('.message-view__metadata').element;
+    body.scrollTop = 37;
+
+    await wrapper.find('.message-view__details-toggle').trigger('click');
+    expect(visibleMetadata(wrapper).map(([label]) => label)).toEqual(['From', 'To', 'Cc', 'Bcc', 'Subject', 'Date']);
+    expect(visibleMetadata(wrapper)[0]).toEqual(['From', 'Newsletter Person <newsletter@example.com>']);
+    expect(wrapper.find('.message-view__details-toggle').attributes('aria-expanded')).toBe('true');
+    expect(wrapper.find('.message-view__details-toggle').attributes('aria-label')).toBe('Hide message details');
+    metadata.scrollTop = 80;
+    await wrapper.find('.message-view__details-toggle').trigger('click');
+    expect(visibleMetadata(wrapper).map(([label]) => label)).toEqual(['From', 'Subject']);
+    expect(metadata.scrollTop).toBe(0);
+    expect(wrapper.element).toBe(root);
+    expect(wrapper.find('.message-view__body').element).toBe(body);
+    expect(wrapper.find('iframe').element).toBe(frame);
+    expect(body.scrollTop).toBe(37);
+    wrapper.unmount();
+  });
+
+  it('resets the mobile disclosure and metadata scroll for another message', async () => {
+    compactHeaderMedia(true);
+    const store = await makeSelectedMessage({ text: 'Body', html: '', attachments: [] });
+    const wrapper = mount(MessageView, { attachTo: document.body });
+    await flushPromises();
+    await wrapper.find('.message-view__details-toggle').trigger('click');
+    const metadata = wrapper.find('.message-view__metadata').element;
+    metadata.scrollTop = 80;
+    store.messages = [{ ...store.messages[0], id: 8, subject: 'Next message' }];
+    store.selectedMessageId = 8;
+    await nextTick();
+    expect(wrapper.find('.message-view__details-toggle').attributes('aria-expanded')).toBe('false');
+    expect(metadata.scrollTop).toBe(0);
+    expect(visibleMetadata(wrapper)).toContainEqual(['Subject', 'Next message']);
+    expect(visibleMetadata(wrapper).map(([label]) => label)).toEqual(['From', 'Subject']);
+    wrapper.unmount();
+  });
+
+  it('shows full desktop metadata and preserves complete wrapped subjects across responsive changes', async () => {
+    const resize = compactHeaderMedia(false);
+    const store = await makeSelectedMessage({ text: 'Body', html: '', attachments: [] });
+    const subject = 'UnbrokenSubject'.repeat(30);
+    store.messages[0].subject = subject;
+    store.messages[0].from_text = 'Newsletter Person <newsletter@example.com>';
+    store.messages[0].to_text = 'Reader <reader@example.com>';
+    const wrapper = mount(MessageView, { attachTo: document.body });
+    await flushPromises();
+    const body = wrapper.find('.message-view__body').element;
+    expect(wrapper.find('.message-view__details-toggle').isVisible()).toBe(false);
+    expect(visibleMetadata(wrapper).map(([label]) => label)).toEqual(['From', 'To', 'Subject', 'Date']);
+    expect(visibleMetadata(wrapper)[0][1]).toContain('<newsletter@example.com>');
+
+    await resize(true);
+    expect(visibleMetadata(wrapper).map(([label]) => label)).toEqual(['From', 'Subject']);
+    expect(wrapper.find('.message-view__title h2').text()).toBe(subject);
+    expect(wrapper.find('.message-view__metadata').attributes('tabindex')).toBe('0');
+    await resize(false);
+    expect(visibleMetadata(wrapper).map(([label]) => label)).toEqual(['From', 'To', 'Subject', 'Date']);
+    expect(wrapper.find('.message-view__title h2').text()).toBe(subject);
+    expect(wrapper.find('.message-view__body').element).toBe(body);
+    wrapper.unmount();
+  });
+
+  it.each(['.message-view__details-toggle', '.message-view__metadata'])(
+    'keeps keyboard focus in the reader when %s stops being focusable on desktop',
+    async (selector) => {
+      const resize = compactHeaderMedia(true);
+      await makeSelectedMessage({ text: 'Body', html: '', attachments: [] });
+      const wrapper = mount(MessageView, { attachTo: document.body });
+      await flushPromises();
+      const body = wrapper.find('.message-view__body').element as HTMLElement;
+      const compactControl = wrapper.find(selector).element as HTMLElement;
+      compactControl.focus();
+      expect(document.activeElement).toBe(compactControl);
+      await resize(false);
+      expect(document.activeElement).toBe(body);
+      wrapper.unmount();
+    },
+  );
 
   it('renders HTML bodies inside a sandboxed iframe via srcdoc, not inline', async () => {
     // Marketing emails ship inline <style> blocks plus <script> stubs.
@@ -909,7 +1065,12 @@ describe('MessageView HTML body rendering', () => {
     wrapper.unmount();
   });
 
-  it('zooms a wide iframe document down to the visible message width instead of clipping it', async () => {
+  it.each([
+    { margin: 0, rootInset: 0, rootBorder: 0, scrollY: 0, expectedHeight: 400 },
+    { margin: 40, rootInset: 0, rootBorder: 0, scrollY: 0, expectedHeight: 440 },
+    { margin: 40, rootInset: 0, rootBorder: 0, scrollY: 100, expectedHeight: 440 },
+    { margin: 0, rootInset: 40, rootBorder: 2, scrollY: 0, expectedHeight: 442 },
+  ])('fits wide iframe content with $margin px body margins and $rootInset px root insets', async ({ margin, rootInset, rootBorder, scrollY, expectedHeight }) => {
     // Fit-to-width is applied via CSS `zoom` on the iframe's own
     // documentElement (the approach Gmail's mobile web viewer uses).
     // We deliberately avoid `transform: scale` on the host iframe
@@ -937,6 +1098,11 @@ describe('MessageView HTML body rendering', () => {
     const iframe = wrapper.find('iframe.message-view__html-frame').element as HTMLIFrameElement;
     const doc = iframe.contentDocument;
     expect(doc).toBeTruthy();
+    doc!.body.style.margin = `${margin}px`;
+    Object.defineProperty(doc!.defaultView, 'scrollY', { configurable: true, value: scrollY });
+    doc!.documentElement.style.padding = `${rootInset}px 0`;
+    doc!.documentElement.style.border = `${rootBorder}px solid transparent`;
+    vi.spyOn(doc!.body, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, margin + rootInset + rootBorder - scrollY, 640, 800));
 
     Object.defineProperty(doc!.documentElement, 'scrollWidth', {
       configurable: true,
@@ -944,7 +1110,7 @@ describe('MessageView HTML body rendering', () => {
     });
     Object.defineProperty(doc!.documentElement, 'scrollHeight', {
       configurable: true,
-      value: 800,
+      value: 8000,
     });
     Object.defineProperty(doc!.body, 'scrollWidth', {
       configurable: true,
@@ -960,7 +1126,7 @@ describe('MessageView HTML body rendering', () => {
 
     expect(doc!.documentElement.style.zoom).toBe('0.5');
     const iframeStyle = iframe.getAttribute('style') ?? '';
-    expect(iframeStyle).toContain('height: 400px');
+    expect(iframeStyle).toContain(`height: ${expectedHeight}px`);
     expect(iframeStyle).not.toContain('transform');
     expect(iframeStyle).not.toMatch(/\bwidth:\s*640px/);
     expect(shell.getAttribute('style') ?? '').not.toMatch(/\bheight:/);
@@ -1134,7 +1300,7 @@ describe('MessageView HTML body rendering', () => {
     const wrapper = mount(MessageView);
     await nextTick();
 
-    const open = wrapper.get('[aria-label="Open report.pdf"]');
+    const open = wrapper.get('[aria-label="Open PDF report.pdf in a new tab"]');
     expect(open.element.tagName).toBe('A');
     expect(open.attributes('href')).toMatch(/^\/pdf-viewer\.html#[0-9a-f-]{36}$/u);
     expect(open.attributes('target')).toBe('_blank');
@@ -1245,6 +1411,22 @@ describe('MessageView HTML body rendering', () => {
     expect(previews.findAll('figure figcaption').map((caption) => caption.text()))
       .toEqual(['first.png', 'second.png']);
     expect(wrapper.findAll('.message-attachment-row')).toHaveLength(2);
+    const firstRow = wrapper.findAll('.message-attachment-row')[0]!;
+    const firstRowElement = firstRow.element;
+    const firstControl = firstRow.get('button[aria-label="Hide preview of first.png"]').element;
+    await previews.find('figure').get('button[aria-label="Hide preview of first.png"]').trigger('click');
+    await nextTick();
+    expect(previews.findAll('figure figcaption').map((caption) => caption.text())).toEqual(['second.png']);
+    expect(firstRow.get('button[aria-label="Show preview of first.png"]').text()).toBe('Show preview');
+    expect(firstRow.get('button[aria-label="Show preview of first.png"]').element).toBe(firstControl);
+    expect(wrapper.findAll('.message-attachment-row')[0]!.element).toBe(firstRowElement);
+
+    await firstRow.get('button[aria-label="Show preview of first.png"]').trigger('click');
+    await flushPromises();
+    expect(previews.findAll('figure figcaption').map((caption) => caption.text()))
+      .toEqual(['first.png', 'second.png']);
+    expect(firstRow.get('button[aria-label="Hide preview of first.png"]').text()).toBe('Hide preview');
+    expect(wrapper.findAll('.message-attachment-row')).toHaveLength(2);
     expect(createUrl).toHaveBeenCalledTimes(2);
 
     wrapper.unmount();
@@ -1277,7 +1459,10 @@ describe('MessageView HTML body rendering', () => {
     await nextTick();
     expect(wrapper.find('.message-attachment-preview--text').exists()).toBe(false);
 
-    await wrapper.find('[aria-label="Preview notes.txt"]').trigger('click');
+    const row = wrapper.get('.message-attachment-row');
+    const rowElement = row.element;
+    const control = row.get('button[aria-label="Show preview of notes.txt"]');
+    await control.trigger('click');
     await flushPromises();
     await nextTick();
 
@@ -1289,6 +1474,20 @@ describe('MessageView HTML body rendering', () => {
     expect(preview.find('pre').text()).toBe('<img src=x onerror=alert(1)>');
     expect(preview.find('pre img').exists()).toBe(false);
     expect(preview.text()).toContain('Preview truncated at 256 KiB.');
+    expect(row.get('button[aria-label="Hide preview of notes.txt"]').element).toBe(control.element);
+
+    await row.get('button[aria-label="Hide preview of notes.txt"]').trigger('click');
+    expect(wrapper.find('.message-attachment-preview--text').exists()).toBe(false);
+    expect(row.get('button[aria-label="Show preview of notes.txt"]').text()).toBe('Show preview');
+
+    await row.get('button[aria-label="Show preview of notes.txt"]').trigger('click');
+    await flushPromises();
+    await wrapper.get('.message-attachment-preview--text')
+      .get('button[aria-label="Hide preview of notes.txt"]').trigger('click');
+    expect(wrapper.find('.message-attachment-preview--text').exists()).toBe(false);
+    expect(wrapper.get('.message-attachment-row').element).toBe(rowElement);
+    expect(row.get('button[aria-label="Show preview of notes.txt"]').element).toBe(control.element);
+    expect(calls).toHaveLength(1);
 
     wrapper.unmount();
   });
@@ -1322,7 +1521,7 @@ describe('MessageView HTML body rendering', () => {
     const wrapper = mount(MessageView, { attachTo: document.body });
     await nextTick();
 
-    await wrapper.get('[aria-label="Preview notes.txt"]').trigger('click');
+    await wrapper.get('[aria-label="Show preview of notes.txt"]').trigger('click');
     await flushPromises();
 
     mailStore.messages = [];
@@ -1371,7 +1570,7 @@ describe('MessageView HTML body rendering', () => {
     const wrapper = mount(MessageView, { attachTo: document.body });
     await nextTick();
 
-    await wrapper.find('[aria-label="Preview notes.txt"]').trigger('click');
+    await wrapper.find('[aria-label="Show preview of notes.txt"]').trigger('click');
     await nextTick();
     expect(wrapper.find('[role="status"]').text()).toContain('Preparing preview');
 

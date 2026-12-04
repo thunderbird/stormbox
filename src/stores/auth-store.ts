@@ -1,3 +1,4 @@
+import { t, LocalizedError } from '../i18n/messages';
 /**
  * Auth + connection lifecycle. Holds the OIDC handle, the active local
  * account id, and an enum-typed status that the UI maps to its
@@ -11,13 +12,14 @@ import type { Oidc } from 'oidc-spa/core';
 import { computed, ref } from 'vue';
 
 import { initOidc, getOidc } from '../services/auth';
-import { currentHref, replaceLocation } from '../services/navigation';
+import { currentHref, reloadLocation, replaceLocation } from '../services/navigation';
 import { JMAP_SERVER_URL, JMAP_WS_PROXY_URL, STAFF_APP_URL } from '../defines';
 import { AUTH_STATE } from '../constants/states';
 import type { AuthState } from '../constants/states';
 import { isStaffEmail } from '../constants/staff';
 import { staffRedirectUrl } from '../utils/staff-redirect';
 import { getRepositoryAsync } from '../composables/useRepository';
+import { DatabaseUnavailableError } from '../db/availability';
 
 interface BasicAuth { kind: 'basic'; username: string; password: string }
 interface BearerAuth {
@@ -38,6 +40,33 @@ type ConnectAuth = BasicAuth | BearerAuth;
 const TOKEN_RENEWAL_WINDOW_MS = 25_000;
 const TOKEN_RENEWAL_RETRY_MS = 5_000;
 const MIN_TOKEN_RENEWAL_DELAY_MS = 1_000;
+const OIDC_REDIRECT_PENDING_KEY = 'stormbox.oidcRedirectPending';
+
+function appPasswordRequested(): boolean {
+  if (new URLSearchParams(globalThis.location?.search ?? '').has('app-password')) return true;
+  try {
+    return globalThis.localStorage?.getItem('stormbox.appPassword') === '1';
+  } catch {
+    return false;
+  }
+}
+
+function oidcRedirectPending(): boolean {
+  try {
+    return globalThis.sessionStorage?.getItem(OIDC_REDIRECT_PENDING_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function setOidcRedirectPending(pending: boolean): void {
+  try {
+    if (pending) globalThis.sessionStorage?.setItem(OIDC_REDIRECT_PENDING_KEY, '1');
+    else globalThis.sessionStorage?.removeItem(OIDC_REDIRECT_PENDING_KEY);
+  } catch {
+    // Storage can be unavailable in a restricted browser session.
+  }
+}
 
 function bearerAuth(tokens: OidcTokenSnapshot): BearerAuth {
   return {
@@ -70,6 +99,7 @@ function parseServerUrl(): { origin: string; hostname: string } {
 
 export const useAuthStore = defineStore('auth', () => {
   const status = ref<AuthState>(AUTH_STATE.IDLE);
+  const appPasswordMode = ref(appPasswordRequested());
   const accountId = ref<number | null>(null);
   const username = ref<string | null>(null);
   /** OIDC ID-token `email` claim; null for password sign-in. */
@@ -77,6 +107,8 @@ export const useAuthStore = defineStore('auth', () => {
   /** OIDC ID-token `recovery_email` claim; null when unavailable. */
   const recoveryEmail = ref<string | null>(null);
   const error = ref<string | null>(null);
+  const authServerUnavailable = ref(false);
+  const databaseUnavailable = ref(false);
 
   /**
    * Global staff flag: gates staff-only UI. The same claim decides the
@@ -137,24 +169,48 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   /**
-   * Run the OIDC bootstrap and, if the user already has a session, kick
-   * off a connect right away. Safe to call once on app boot.
+   * Select the explicit password flow or connect through OIDC once on boot.
    */
   async function initialize(): Promise<void> {
     if (status.value !== AUTH_STATE.IDLE) {
       return;
     }
-    status.value = AUTH_STATE.OIDC_LOADING;
-    try {
-      const oidc = await initOidc();
+    if (appPasswordMode.value) {
+      setOidcRedirectPending(false);
       status.value = AUTH_STATE.OIDC_READY;
-      if (oidc?.isUserLoggedIn) {
-        await connectViaOidc();
-      }
-    } catch (err: any) {
-      status.value = AUTH_STATE.FAILED;
-      error.value = err?.message ?? String(err);
+      return;
     }
+    status.value = AUTH_STATE.OIDC_LOADING;
+    let oidc: Awaited<ReturnType<typeof initOidc>>;
+    try {
+      oidc = await initOidc();
+    } catch (err) {
+      reportOidcInitializationError(err);
+      return;
+    }
+    if (databaseUnavailable.value) return;
+    if (oidc && !oidc.isUserLoggedIn && oidc.initializationError) {
+      reportOidcInitializationError(oidc.initializationError);
+      return;
+    }
+    if (!oidc?.isUserLoggedIn && oidcRedirectPending()) {
+      status.value = AUTH_STATE.FAILED;
+      error.value = t('authStore.signInDidNotCompleteTryAgainToReturn');
+      return;
+    }
+    status.value = AUTH_STATE.OIDC_READY;
+    await connectViaOidc();
+  }
+
+  function reportOidcInitializationError(err: unknown): void {
+    if (databaseUnavailable.value) return;
+    console.error('Could not initialize OIDC sign-in', err);
+    authServerUnavailable.value = typeof err === 'object' && err != null
+      && 'isAuthServerLikelyDown' in err && err.isAuthServerLikelyDown === true;
+    status.value = AUTH_STATE.FAILED;
+    error.value = authServerUnavailable.value
+      ? t('authStore.theSignInServiceIsUnavailablePleaseTryAgain')
+      : t('authStore.signInCouldNotBeInitializedPleaseTryAgain');
   }
 
   /**
@@ -163,8 +219,9 @@ export const useAuthStore = defineStore('auth', () => {
   async function connectWithPassword(
     { username: u, password }: { username: string; password: string },
   ): Promise<boolean> {
+    if (databaseUnavailable.value) return false;
     if (!u || !password) {
-      error.value = 'Username and password are required.';
+      error.value = t('authStore.usernameAndPasswordAreRequired');
       status.value = AUTH_STATE.FAILED;
       return false;
     }
@@ -177,16 +234,38 @@ export const useAuthStore = defineStore('auth', () => {
    * them to the IdP; on return, initialize() will pick the session up.
    */
   async function connectViaOidc(): Promise<boolean> {
+    if (databaseUnavailable.value || status.value === AUTH_STATE.CONNECTING) return false;
+    status.value = AUTH_STATE.CONNECTING;
+    authServerUnavailable.value = false;
+    error.value = null;
+    try {
+      return await _connectViaOidc();
+    } catch (err: any) {
+      stopTokenSync();
+      if (databaseUnavailable.value || reportDatabaseError(err)) return false;
+      status.value = AUTH_STATE.FAILED;
+      error.value = err?.message ?? String(err);
+      return false;
+    }
+  }
+
+  async function _connectViaOidc(): Promise<boolean> {
     const oidc = getOidc();
     if (!oidc) {
-      error.value = 'OIDC is not available on this server.';
+      error.value = t('authStore.oIDCIsNotAvailableOnThisServer');
       status.value = AUTH_STATE.FAILED;
       return false;
     }
     if (!oidc.isUserLoggedIn) {
+      if (oidc.initializationError) {
+        reportOidcInitializationError(oidc.initializationError);
+        return false;
+      }
+      setOidcRedirectPending(true);
       await oidc.login();
-      return false;
+      throw new Error(t('authStore.signInDidNotCompleteTryAgainToReturn'));
     }
+    setOidcRedirectPending(false);
     const generation = startTokenSync(oidc);
     let tokens: Oidc.Tokens;
     try {
@@ -195,11 +274,12 @@ export const useAuthStore = defineStore('auth', () => {
       if (generation === tokenSyncGeneration) stopTokenSync();
       throw err;
     }
+    if (databaseUnavailable.value) return false;
     handleOidcTokens(generation, oidc, tokens);
     const initialAuth = latestBearerAuth;
     if (!initialAuth) {
       stopTokenSync();
-      error.value = 'OIDC did not provide an access token.';
+      error.value = t('authStore.oIDCDidNotProvideAnAccessToken');
       status.value = AUTH_STATE.FAILED;
       return false;
     }
@@ -239,11 +319,39 @@ export const useAuthStore = defineStore('auth', () => {
         email.value = null;
         recoveryEmail.value = null;
         clearStorageQuota();
+        if (databaseUnavailable.value) return false;
         status.value = AUTH_STATE.FAILED;
-        error.value = 'Could not initialize renewable JMAP authentication.';
+        error.value = t('authStore.couldNotInitializeRenewableJMAPAuthentication');
         return false;
       }
     }
+    return true;
+  }
+
+  function cancelOidcLogin(): void {
+    if (status.value !== AUTH_STATE.CONNECTING || getOidc()?.isUserLoggedIn) return;
+    status.value = AUTH_STATE.FAILED;
+    error.value = t('authStore.signInDidNotCompleteTryAgainToReturn');
+  }
+
+  async function retryOidc(): Promise<void> {
+    if (status.value !== AUTH_STATE.FAILED) return;
+    setOidcRedirectPending(false);
+    const oidc = getOidc();
+    if (databaseUnavailable.value || !oidc || (!oidc.isUserLoggedIn && oidc.initializationError)) {
+      reloadLocation();
+      return;
+    }
+    await connectViaOidc();
+  }
+
+  function reportDatabaseError(cause: unknown): boolean {
+    if (!(cause instanceof DatabaseUnavailableError)) return false;
+    stopTokenSync();
+    databaseUnavailable.value = true;
+    authServerUnavailable.value = false;
+    status.value = AUTH_STATE.FAILED;
+    error.value = cause.message;
     return true;
   }
 
@@ -330,7 +438,7 @@ export const useAuthStore = defineStore('auth', () => {
     if (tokenSyncAccountId == null) return;
     const oidc = getOidc();
     if (!oidc?.isUserLoggedIn) {
-      throw new Error('Authentication is no longer available.');
+      throw new LocalizedError('authStore.authenticationIsNoLongerAvailable');
     }
     const connectedAccountId = tokenSyncAccountId;
     let tokens: Oidc.Tokens;
@@ -338,7 +446,7 @@ export const useAuthStore = defineStore('auth', () => {
       tokens = await oidc.getTokens();
     } catch {
       scheduleTokenUpdateRetry(generation);
-      throw new Error('Authentication could not be refreshed.');
+      throw new LocalizedError('authStore.authenticationCouldNotBeRefreshed');
     }
     handleOidcTokens(generation, oidc, tokens);
 
@@ -349,7 +457,7 @@ export const useAuthStore = defineStore('auth', () => {
           || accountId.value !== connectedAccountId
           || tokenSyncAccountId !== connectedAccountId
           || status.value !== AUTH_STATE.CONNECTED) {
-        throw new Error('Authentication changed before it could be synchronized.');
+        throw new LocalizedError('authStore.authenticationChangedBeforeItCouldBeSynchronized');
       }
       await queueTokenUpdate(generation, connectedAccountId, auth);
       if (latestBearerAuth === auth) return;
@@ -386,7 +494,7 @@ export const useAuthStore = defineStore('auth', () => {
           expiresAt: auth.expiresAt,
         });
         if (result?.updated !== true) {
-          throw new Error('The active JMAP worker rejected an OIDC token update.');
+          throw new LocalizedError('authStore.theActiveJMAPWorkerRejectedAnOIDCTokenUpdate');
         }
         if (tokenUpdateRetryTimer != null) clearTimeout(tokenUpdateRetryTimer);
         tokenUpdateRetryTimer = null;
@@ -404,16 +512,19 @@ export const useAuthStore = defineStore('auth', () => {
     emailClaim: string | null = null,
     recoveryEmailClaim: string | null = null,
   ): Promise<boolean> {
+    if (databaseUnavailable.value) return false;
     status.value = AUTH_STATE.CONNECTING;
     error.value = null;
     try {
       const repo = await getRepositoryAsync();
+      if (databaseUnavailable.value) return false;
       const result = await repo.startSyncAccount({
         sessionUrl: `${JMAP_SERVER_URL.replace(/\/$/, '')}/.well-known/jmap`,
         serverOrigin: serverOrigin.value,
         auth,
         wsProxyUrl: JMAP_WS_PROXY_URL || null,
       });
+      if (databaseUnavailable.value) return false;
       accountId.value = result.accountId;
       username.value = displayName;
       email.value = emailClaim;
@@ -422,6 +533,7 @@ export const useAuthStore = defineStore('auth', () => {
       refreshStorageQuota().catch(() => {});
       return true;
     } catch (err: any) {
+      if (databaseUnavailable.value || reportDatabaseError(err)) return false;
       status.value = AUTH_STATE.FAILED;
       error.value = err?.message ?? String(err);
       return false;
@@ -441,6 +553,8 @@ export const useAuthStore = defineStore('auth', () => {
     email.value = null;
     recoveryEmail.value = null;
     error.value = null;
+    authServerUnavailable.value = false;
+    databaseUnavailable.value = false;
     status.value = AUTH_STATE.IDLE;
     clearStorageQuota();
   }
@@ -465,12 +579,16 @@ export const useAuthStore = defineStore('auth', () => {
 
   return {
     status,
+    appPasswordMode,
     accountId,
     username,
     email,
     recoveryEmail,
     isStaff,
     error,
+    authServerUnavailable,
+    databaseUnavailable,
+    reportDatabaseError,
     serverOrigin,
     serverHostname,
     isOidcReady,
@@ -484,6 +602,8 @@ export const useAuthStore = defineStore('auth', () => {
     initialize,
     connectWithPassword,
     connectViaOidc,
+    cancelOidcLogin,
+    retryOidc,
     $reset,
     logout,
   };

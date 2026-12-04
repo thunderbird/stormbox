@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { t } from '../i18n/messages';
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
 import {
   Check,
   ChevronDown,
+  Minus,
   Paperclip,
   RotateCw,
   Save,
@@ -44,6 +46,7 @@ import {
 import AppButton from './AppButton.vue';
 import AppDropdown from './AppDropdown.vue';
 import AppIconButton from './AppIconButton.vue';
+import MaximizeButton from './MaximizeButton.vue';
 import RecipientInput from './RecipientInput.vue';
 import RichTextEditor from './RichTextEditor.vue';
 import ScheduleSendDialog from './ScheduleSendDialog.vue';
@@ -63,14 +66,18 @@ const draft = computed(() => session.value?.draft ?? composeStore.draft);
 const sessionStatus = computed(() => session.value?.status ?? COMPOSE_STATE.IDLE);
 const sessionError = computed(() => session.value?.error ?? null);
 const isSending = computed(() => sessionStatus.value === COMPOSE_STATE.SENDING);
-const attachments = computed(() => session.value?.attachments ?? []);
-const uncheckpointedAttachmentCount = computed(() =>
-  session.value ? composeStore.uncheckpointedAttachmentCount(session.value.id) : 0);
+const attachments = computed(() => (session.value?.attachments ?? []).map((attachment) => ({
+  attachment,
+  progress: composeStore.attachmentProgress(attachment, session.value?.id ?? null),
+})));
+const unfinishedAttachmentCount = computed(() =>
+  session.value ? composeStore.unfinishedAttachmentCount(session.value.id) : 0);
 const attachmentBusy = computed(() =>
   session.value ? composeStore.isAttachmentBusy(session.value.id) : false);
 const fromIdentity = computed(() => composeStore.identityForSession(session.value));
 const isExpanded = computed(() =>
   session.value?.presentation === COMPOSE_PRESENTATION.EXPANDED);
+const isMaximized = ref(false);
 
 function fieldId(field: RecipientField): string {
   return isExpanded.value ? `compose-${field}` : `compose-${session.value?.id}-${field}`;
@@ -84,8 +91,8 @@ const dialogTitleId = computed(() =>
   isExpanded.value ? 'compose-title' : `compose-${session.value?.id}-title`);
 const closeTriggerLabel = computed(() =>
   session.value && composeStore.isSessionMeaningfullyNonEmpty(session.value.id)
-    ? 'Close options'
-    : 'Close');
+    ? t('composeDialog.closeOptions')
+    : t('composeDialog.close'));
 
 const dialogEl = ref<HTMLElement | null>(null);
 const closePromptEl = ref<HTMLElement | null>(null);
@@ -109,7 +116,7 @@ const schedulePresets = ref<SchedulePresetResolution[]>(
     targetAt: null,
     resolvedLabel: null,
     reason: 'capabilityUnavailable',
-    message: 'Checking whether scheduled sending is available.',
+    get message() { return t('composeDialog.checkingWhetherScheduledSendingIsAvailable'); },
   })),
 );
 let scheduleActionGeneration = 0;
@@ -145,31 +152,30 @@ const sendDisabled = computed(() =>
   || attachmentBusy.value
   || Boolean(stagedSchedule.value && scheduleChoiceDisabled.value));
 const sendButtonText = computed(() => {
-  if (isScheduling.value) return 'Scheduling…';
-  if (isSending.value) return 'Sending…';
-  return 'Send';
+  if (isScheduling.value) return t('composeDialog.scheduling');
+  if (isSending.value) return t('composeDialog.sending');
+  return t('composeDialog.send');
 });
 const scheduleTriggerLabel = computed(() => stagedSchedule.value
-  ? `Schedule send: ${stagedSchedule.value.optionLabel}`
-  : 'Schedule send');
+  ? t('composeDialog.scheduleSend', { value1: stagedSchedule.value.optionLabel })
+  : t('composeDialog.scheduleSend2'));
 const scheduleTriggerTitle = computed(() => stagedSchedule.value
   ? `${stagedSchedule.value.optionLabel} — ${stagedSchedule.value.resolvedLabel}`
-  : 'Schedule send');
+  : t('composeDialog.scheduleSend2'));
 const scheduleDescriptionId = computed(() =>
   `compose-${session.value?.id ?? 'inactive'}-schedule-description`);
 const scheduleAvailabilityMessage = computed(() => {
-  if (isScheduling.value) return 'Scheduling this message.';
+  if (isScheduling.value) return t('composeDialog.schedulingThisMessage');
   if (stagedSchedule.value) {
-    return `Selected ${stagedSchedule.value.resolvedLabel}. `
-      + 'Click Send to schedule this message.';
+    return t('composeDialog.selectedCombined', { arg1: stagedSchedule.value.resolvedLabel });
   }
   if (!composeStore.scheduleCapabilityKnown) {
-    return 'Checking whether scheduled sending is available.';
+    return t('composeDialog.checkingWhetherScheduledSendingIsAvailable');
   }
   if (!composeStore.canScheduleSend) {
-    return 'Scheduled sending is not supported by this account. Immediate Send is still available.';
+    return t('composeDialog.scheduledSendingIsNotSupportedByThisAccountImmediate');
   }
-  return `Scheduled sending uses ${selectedTimeZone.value}.`;
+  return t('composeDialog.scheduledSendingUses', { value1: selectedTimeZone.value });
 });
 const richTextEditorEl = ref<{
   focus: () => void;
@@ -298,7 +304,7 @@ function pickSchedulePreset(id: SchedulePresetId): void {
     serverClockReference: composeStore.scheduleCapability.serverClockReference,
   });
   if (!current.available || !current.targetAt) {
-    scheduleUiError.value = current.message ?? 'Choose another scheduled time.';
+    scheduleUiError.value = current.message ?? t('composeDialog.chooseAnotherScheduledTime');
     refreshResolvedPresets();
     return;
   }
@@ -306,7 +312,7 @@ function pickSchedulePreset(id: SchedulePresetId): void {
 }
 
 function stageCustomScheduleTarget(targetAt: string, timeZone: string): void {
-  stageScheduleTarget(targetAt, timeZone, 'Custom');
+  stageScheduleTarget(targetAt, timeZone, t('composeDialog.custom'));
 }
 
 function openCustomSchedule(event: Event): void {
@@ -440,7 +446,7 @@ const recipientEntries = reactive<Record<RecipientField, RecipientEntry[]>>({
 const showCc = ref(false);
 const showBcc = ref(false);
 
-const RECIPIENT_LABELS: Record<RecipientField, string> = { to: 'To', cc: 'Cc', bcc: 'Bcc' };
+const RECIPIENT_LABELS: Record<RecipientField, string> = { get to() { return t('composeDialog.to'); }, get cc() { return t('composeDialog.cc'); }, get bcc() { return t('composeDialog.bcc'); } };
 
 const visibleRecipientFields = computed<RecipientField[]>(() => [
   'to',
@@ -557,7 +563,7 @@ async function send() {
       && !scheduled
     ) {
       scheduleUiError.value = sessionError.value
-        ?? 'Could not schedule this message. Try another time.';
+        ?? t('composeDialog.couldNotScheduleThisMessageTryAnotherTime');
     }
   } finally {
     if (actionGeneration === scheduleActionGeneration) {
@@ -592,7 +598,10 @@ function identityInitials(id: IdentityRow): string {
       v-show="isExpanded"
       ref="dialogEl"
       class="compose-dialog"
-      :class="{ 'compose-dialog--expanded': isExpanded }"
+      :class="{
+        'compose-dialog--expanded': isExpanded,
+        'compose-dialog--maximized': isMaximized,
+      }"
       role="dialog"
       aria-modal="true"
       :aria-labelledby="dialogTitleId"
@@ -602,39 +611,47 @@ function identityInitials(id: IdentityRow): string {
     >
     <div class="compose-dialog__card">
       <header>
-        <h2 :id="dialogTitleId">{{ draft.subject || 'New Message' }}</h2>
+        <h2 :id="dialogTitleId" :title="draft.subject || t('composeDialog.newMessage')">{{ draft.subject || t('composeDialog.newMessage') }}</h2>
         <div class="compose-dialog__window-actions">
-          <button
-            type="button"
-            class="icon icon--minimize"
+          <AppIconButton
+            class="icon--minimize"
             :disabled="session.isSaving || session.isDiscarding"
-            title="Minimize"
-            aria-label="Minimize"
+            :title="t('composeDialog.minimize')"
+            :aria-label="t('composeDialog.minimize')"
             @click="composeStore.minimize(session.id)"
-          >−</button>
+          >
+            <Minus :size="18" :stroke-width="1.65" aria-hidden="true" />
+          </AppIconButton>
+          <MaximizeButton
+            :maximized="isMaximized"
+            surface="composer"
+            @toggle="isMaximized = !isMaximized"
+          />
           <AppDropdown
             class="compose-close-menu"
             :disabled="scheduleBusy || session.isDiscarding"
           >
             <summary
               ref="closeMenuTriggerEl"
-              class="icon compose-close-menu__trigger"
+              class="compose-close-menu__trigger"
               role="button"
               aria-haspopup="menu"
               :title="isScheduling
-                ? 'Scheduling — please wait'
-                : (isSending ? 'Sending — please wait' : closeTriggerLabel)"
+                ? t('composeDialog.schedulingPleaseWait')
+                : (isSending ? t('composeDialog.sendingPleaseWait') : closeTriggerLabel)"
               :aria-label="closeTriggerLabel"
               :aria-disabled="scheduleBusy || session.isDiscarding
                 ? 'true'
                 : undefined"
               :tabindex="scheduleBusy || session.isDiscarding ? -1 : undefined"
               @click="activateCloseTrigger"
-            >×</summary>
+            >
+              <X :size="18" :stroke-width="1.65" aria-hidden="true" />
+            </summary>
             <div
               class="app-dropdown__menu compose-close-menu__menu"
               role="menu"
-              aria-label="Close options"
+              :aria-label="t('composeDialog.closeOptions')"
             >
               <button
                 type="button"
@@ -644,7 +661,7 @@ function identityInitials(id: IdentityRow): string {
                 @click="discardFromCloseMenu"
               >
                 <Trash2 :size="15" aria-hidden="true" />
-                <span>Discard</span>
+                <span>{{ t('composeDialog.discard') }}</span>
               </button>
               <button
                 type="button"
@@ -654,7 +671,7 @@ function identityInitials(id: IdentityRow): string {
                 @click="saveFromCloseMenu"
               >
                 <Save :size="15" aria-hidden="true" />
-                <span>Save Draft</span>
+                <span>{{ t('composeDialog.saveDraft') }}</span>
               </button>
             </div>
           </AppDropdown>
@@ -666,7 +683,7 @@ function identityInitials(id: IdentityRow): string {
            (CS-1.15). display: contents keeps the card's own flex layout. -->
       <div class="compose-dialog__body" :inert="isSending">
       <div class="row">
-        <label :id="fromLabelId">From</label>
+        <label :id="fromLabelId">{{ t('composeDialog.from') }}</label>
         <!-- An identity is a person with an address, so its rows wear the
              same avatar-and-two-lines dress the suggestion list and the
              message list use: one look for one kind of thing. -->
@@ -683,11 +700,11 @@ function identityInitials(id: IdentityRow): string {
             >{{ identityInitials(fromIdentity) }}</span>
             <span class="from-picker__summary-text">
               {{ session.unresolvedFrom
-                ? `Unavailable identity: ${session.unresolvedFrom.email}`
+                ? t('composeDialog.unavailableIdentity', { value1: session.unresolvedFrom.email })
                 : identityLabel(fromIdentity) }}
             </span>
           </summary>
-          <div class="app-dropdown__menu from-picker__menu" role="menu" aria-label="From identity">
+          <div class="app-dropdown__menu from-picker__menu" role="menu" :aria-label="t('composeDialog.fromIdentity')">
             <button
               v-for="(id, idx) in composeStore.identities"
               :key="id.id"
@@ -745,18 +762,18 @@ function identityInitials(id: IdentityRow): string {
             type="button"
             class="recipient-toggle"
             @click="revealField('cc')"
-          >Cc</button>
+          >{{ t('composeDialog.cc') }}</button>
           <button
             v-if="!showBcc"
             type="button"
             class="recipient-toggle"
             @click="revealField('bcc')"
-          >Bcc</button>
+          >{{ t('composeDialog.bcc') }}</button>
         </div>
       </div>
 
       <div class="row">
-        <label :for="subjectInputId">Subject</label>
+        <label :for="subjectInputId">{{ t('composeDialog.subject') }}</label>
         <input
           :id="subjectInputId"
           type="text"
@@ -778,10 +795,10 @@ function identityInitials(id: IdentityRow): string {
       <section
         v-if="attachments.length > 0"
         class="compose-attachments"
-        aria-label="Attachments"
+        :aria-label="t('composeDialog.attachments')"
       >
         <article
-          v-for="attachment in attachments"
+          v-for="{ attachment, progress } in attachments"
           :key="attachment.clientId"
           class="compose-attachment"
         >
@@ -791,32 +808,31 @@ function identityInitials(id: IdentityRow): string {
             </strong>
             <span class="compose-attachment__meta">
               {{ attachmentSize(attachment.size) }}
-              <template v-if="attachment.status === 'ready'"> · Ready</template>
-              <template v-else-if="attachment.status === 'failed'"> · Upload failed</template>
+              <template v-if="progress.state === 'failed'"> {{ t('composeDialog.uploadFailed') }}</template>
             </span>
             <div
-              v-if="attachment.status === 'uploading'"
+              v-if="progress.state === 'uploading'"
               class="compose-attachment__progress"
             >
               <progress
-                :value="attachment.progress"
+                :value="progress.progress"
                 max="100"
-                :aria-label="`Uploading ${attachmentDisplayName(attachment.name)}: ${attachment.progress}%`"
+                :aria-label="t('composeDialog.uploading', { filename: attachmentDisplayName(attachment.name), percent: progress.progress })"
               />
-              <span>{{ attachment.progress }}%</span>
+              <span>{{ t('composeDialog.uploadProgress', { percent: progress.progress }) }}</span>
             </div>
             <span
-              v-if="attachment.error"
+              v-if="progress.state === 'failed'"
               class="compose-attachment__error"
               role="status"
-            >{{ attachment.error }}</span>
+            >{{ progress.error }}</span>
           </div>
           <div class="compose-attachment__actions">
             <AppIconButton
-              v-if="attachment.status === 'failed'"
+              v-if="progress.state === 'failed'"
               class="compose-attachment__action"
-              :aria-label="`Retry ${attachmentDisplayName(attachment.name)}`"
-              :title="`Retry ${attachmentDisplayName(attachment.name)}`"
+              :aria-label="t('composeDialog.retry', { value1: attachmentDisplayName(attachment.name) })"
+              :title="t('composeDialog.retry', { value1: attachmentDisplayName(attachment.name) })"
               @click="composeStore.retryAttachment(attachment.clientId, session.id)"
             >
               <RotateCw :size="15" aria-hidden="true" />
@@ -824,16 +840,16 @@ function identityInitials(id: IdentityRow): string {
             <AppIconButton
               v-if="attachment.status === 'uploading'"
               class="compose-attachment__action"
-              :aria-label="`Cancel upload of ${attachmentDisplayName(attachment.name)}`"
-              :title="`Cancel upload of ${attachmentDisplayName(attachment.name)}`"
+              :aria-label="t('composeDialog.cancelUploadOf', { value1: attachmentDisplayName(attachment.name) })"
+              :title="t('composeDialog.cancelUploadOf', { value1: attachmentDisplayName(attachment.name) })"
               @click="composeStore.cancelAttachment(attachment.clientId, session.id)"
             >
               <X :size="15" aria-hidden="true" />
             </AppIconButton>
             <AppIconButton
               class="compose-attachment__action"
-              :aria-label="`Remove ${attachmentDisplayName(attachment.name)}`"
-              :title="`Remove ${attachmentDisplayName(attachment.name)}`"
+              :aria-label="t('composeDialog.remove', { value1: attachmentDisplayName(attachment.name) })"
+              :title="t('composeDialog.remove', { value1: attachmentDisplayName(attachment.name) })"
               @click="composeStore.removeAttachment(attachment.clientId, session.id)"
             >
               <Trash2 :size="15" aria-hidden="true" />
@@ -841,16 +857,6 @@ function identityInitials(id: IdentityRow): string {
           </div>
         </article>
       </section>
-
-      <p
-        v-if="uncheckpointedAttachmentCount > 0"
-        class="compose-attachment-warning"
-        role="status"
-      >
-        {{ uncheckpointedAttachmentCount === 1
-          ? '1 attachment has not reached the draft yet.'
-          : `${uncheckpointedAttachmentCount} attachments have not reached the draft yet.` }}
-      </p>
 
       <footer>
         <input
@@ -863,14 +869,14 @@ function identityInitials(id: IdentityRow): string {
         <AppButton
           variant="outline"
           :disabled="scheduleBusy || session.isDiscarding"
-          aria-label="Attach files"
-          title="Attach files"
+          :aria-label="t('composeDialog.attachFiles')" data-attach-files
+          :title="t('composeDialog.attachFiles')"
           @click="openAttachmentPicker"
         >
           <template #iconLeft>
             <Paperclip :size="17" aria-hidden="true" />
           </template>
-          Attach
+          {{ t('composeDialog.attach') }}
         </AppButton>
         <div class="compose-send-split">
           <AppButton
@@ -914,7 +920,7 @@ function identityInitials(id: IdentityRow): string {
             <div
               class="app-dropdown__menu compose-schedule-menu__menu"
               role="menu"
-              aria-label="Schedule send"
+              :aria-label="t('composeDialog.scheduleSend2')"
             >
               <button
                 v-if="stagedSchedule"
@@ -924,8 +930,8 @@ function identityInitials(id: IdentityRow): string {
                 :disabled="scheduleBusy"
                 @click="clearStagedSchedule"
               >
-                <span class="compose-schedule-menu__label">Send now</span>
-                <span class="compose-schedule-menu__secondary">Immediately</span>
+                <span class="compose-schedule-menu__label">{{ t('composeDialog.sendNow') }}</span>
+                <span class="compose-schedule-menu__secondary">{{ t('composeDialog.immediately') }}</span>
               </button>
               <div
                 v-if="stagedSchedule"
@@ -957,7 +963,7 @@ function identityInitials(id: IdentityRow): string {
                 :disabled="scheduleChoiceDisabled"
                 @click="openCustomSchedule"
               >
-                <span class="compose-schedule-menu__label">Choose a date and time</span>
+                <span class="compose-schedule-menu__label">{{ t('composeDialog.chooseADateAndTime') }}</span>
               </button>
             </div>
           </AppDropdown>
@@ -1024,26 +1030,25 @@ function identityInitials(id: IdentityRow): string {
         >
           <h3
             id="compose-close-title"
-          >Save this draft?</h3>
+          >{{ t('composeDialog.saveThisDraft') }}</h3>
           <p id="compose-close-description">
-            {{ uncheckpointedAttachmentCount > 0
-              ? 'Some attachments have not reached the draft. Keep this window open to finish '
-                + 'or retry them, or close without saving those attachments.'
-              : 'Save your latest changes before closing this compose window.' }}
+            {{ unfinishedAttachmentCount > 0
+              ? t('composeDialog.someAttachmentsHaveNotFinishedUploadingKeepThisWindowCombined', {  })
+              : t('composeDialog.saveYourLatestChangesBeforeClosingThisComposeWindow') }}
           </p>
           <div class="compose-confirm__actions">
             <AppButton
               variant="outline"
               @click="composeStore.cancelClose(session.id)"
-            >Cancel</AppButton>
+            >{{ t('composeDialog.cancel') }}</AppButton>
             <AppButton
               variant="outline"
               @click="composeStore.closeWithoutSaving(session.id)"
-            >Don't Save</AppButton>
+            >{{ t('composeDialog.donTSave') }}</AppButton>
             <AppButton
               :disabled="session.isSaving"
               @click="composeStore.saveAndClose(session.id)"
-            >Save draft</AppButton>
+            >{{ t('composeDialog.saveDraft2') }}</AppButton>
           </div>
         </section>
       </div>
@@ -1057,6 +1062,7 @@ function identityInitials(id: IdentityRow): string {
   inset: 0;
   background: rgba(13, 22, 42, 0.4);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   z-index: 50;
 }
@@ -1073,34 +1079,60 @@ function identityInitials(id: IdentityRow): string {
   padding: 16px;
   gap: 8px;
 }
+.compose-dialog--maximized .compose-dialog__card {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border-radius: 0;
+}
 .compose-dialog__card header {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
+  align-items: center;
+  gap: 8px;
 }
 .compose-dialog__body {
   display: contents;
 }
-.compose-dialog__card header h2 { margin: 0; font-size: 16px; }
+.compose-dialog__card header h2 {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 16px;
+}
 .compose-dialog__window-actions {
   display: flex;
   align-items: center;
+  flex-shrink: 0;
   gap: 4px;
 }
-.icon {
-  background: transparent;
-  border: 0;
-  font-size: 24px;
-  cursor: pointer;
+.compose-dialog__window-actions .app-icon-button,
+.compose-close-menu__trigger {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
   color: inherit;
 }
-.icon--minimize {
-  font-size: 20px;
-}
 .compose-close-menu__trigger {
-  display: grid;
+  display: inline-grid;
   place-items: center;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+  font: inherit;
   list-style: none;
+}
+.compose-close-menu__trigger:hover:not([aria-disabled="true"]) {
+  background: var(--control-hover-bg);
+}
+.compose-close-menu__trigger:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .compose-close-menu__trigger::-webkit-details-marker {
   display: none;
@@ -1269,15 +1301,13 @@ function identityInitials(id: IdentityRow): string {
 }
 .compose-attachment__meta,
 .compose-attachment__error,
-.compose-attachment__progress,
-.compose-attachment-warning {
+.compose-attachment__progress {
   font-size: var(--txt-small, 0.75rem);
 }
 .compose-attachment__meta {
   color: var(--colour-ti-secondary, var(--muted, #6b7280));
 }
-.compose-attachment__error,
-.compose-attachment-warning {
+.compose-attachment__error {
   color: var(--colour-ti-warning, #8a4b00);
 }
 .compose-attachment__progress {
@@ -1303,9 +1333,6 @@ function identityInitials(id: IdentityRow): string {
 }
 .compose-attachment__action:hover {
   border-color: var(--accent, #0060df);
-}
-.compose-attachment-warning {
-  margin: 0;
 }
 footer {
   display: flex;

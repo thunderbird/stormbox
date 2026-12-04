@@ -1,13 +1,16 @@
 <script setup lang="ts">
+import { t } from '../i18n/messages';
 import { computed, ref } from 'vue';
 import { onClickOutside } from '@vueuse/core';
-import { LogOut, Settings } from '@lucide/vue';
+import { CircleUserRound, LogOut, Settings } from '@lucide/vue';
 
 import { useAuthStore } from '../stores/auth-store';
-import { ACCOUNTS_URL } from '../defines';
+import { ACCOUNTS_URL, SUPPORT_URL } from '../defines';
 import { senderAvatarStyle, senderInitials } from '../utils/sender-avatar';
+import supportIcon from '../assets/icons/tb-support.svg?raw';
 
 const authStore = useAuthStore();
+const emit = defineEmits<{ openSettings: [] }>();
 
 const detailsEl = ref<HTMLDetailsElement | null>(null);
 
@@ -26,11 +29,19 @@ function onLogout() {
   if (detailsEl.value) detailsEl.value.open = false;
   authStore.logout();
 }
+
+function onSettings() {
+  if (detailsEl.value) {
+    detailsEl.value.open = false;
+    detailsEl.value.querySelector('summary')?.focus({ preventScroll: true });
+  }
+  emit('openSettings');
+}
 </script>
 
 <template>
   <details ref="detailsEl" class="account-menu">
-    <summary class="account-menu__button" aria-label="Open account menu">
+    <summary class="account-menu__button" :aria-label="t('accountAvatarMenu.openAccountMenu')">
       <span class="account-menu__avatar" :style="avatarStyle" aria-hidden="true">
         {{ initials }}
       </span>
@@ -42,13 +53,21 @@ function onLogout() {
         </span>
         <span class="account-menu__email">{{ identityLabel }}</span>
       </div>
-      <a class="account-menu__item" :href="ACCOUNTS_URL" role="menuitem">
+      <button class="account-menu__item" type="button" role="menuitem" @click="onSettings">
         <Settings :size="16" :stroke-width="1.75" aria-hidden="true" />
-        <span>Account Settings</span>
+        <span>{{ t('accountAvatarMenu.settings') }}</span>
+      </button>
+      <a class="account-menu__item" :href="ACCOUNTS_URL" role="menuitem">
+        <CircleUserRound :size="16" :stroke-width="1.75" aria-hidden="true" />
+        <span>{{ t('accountAvatarMenu.accountSettings') }}</span>
+      </a>
+      <a class="account-menu__item" :href="SUPPORT_URL" role="menuitem">
+        <span class="account-menu__support-icon" aria-hidden="true" v-html="supportIcon" />
+        <span>{{ t('accountAvatarMenu.contactSupport') }}</span>
       </a>
       <button class="account-menu__item" type="button" role="menuitem" @click="onLogout">
         <LogOut :size="16" :stroke-width="1.75" aria-hidden="true" />
-        <span>Log Out</span>
+        <span>{{ t('accountAvatarMenu.logOut') }}</span>
       </button>
     </div>
   </details>
@@ -166,5 +185,16 @@ function onLogout() {
 .account-menu__item svg {
   flex-shrink: 0;
   color: var(--muted);
+}
+.account-menu__support-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+}
+.account-menu__support-icon :deep(svg) {
+  width: 100%;
+  height: 100%;
 }
 </style>

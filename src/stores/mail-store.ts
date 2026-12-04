@@ -1,3 +1,4 @@
+import { t, errorDescription } from '../i18n/messages';
 /**
  * Mail data store. Reads folder + message metadata exclusively from the
  * Repository (SQLite via SharedWorker RPC). The sync layer pushes
@@ -156,13 +157,9 @@ export const useMailStore = defineStore('mail', () => {
    */
   const folderStates = shallowReactive(new Map<number, FolderCache>());
   /** View of the primary column while it has no folder; never written to in production. */
-  const noFolderView = reactive<FolderView>({ messages: [], total: 0, isLoading: false });
+  const noFolderView = createFolderView();
   /** Shared read-only view for a folder that has no cache yet. */
-  const unboundFolderView: FolderView = Object.freeze({
-    messages: Object.freeze([]) as unknown as CachedRow[],
-    total: 0,
-    isLoading: false,
-  });
+  const unboundFolderView: FolderView = Object.freeze(createFolderView());
   /**
    * Folders currently displayed by a list column, ref-counted. Together
    * with `currentFolderId` these are the folders whose painted pages are
@@ -177,13 +174,24 @@ export const useMailStore = defineStore('mail', () => {
   }
 
   /** Rows a folder's column currently paints (sparse: unfetched positions are undefined). */
-  function rowsForFolder(folderId: number | null | undefined): CachedRow[] {
+  function rowsForFolder(folderId: number | null | undefined): readonly CachedRow[] {
     return folderView(folderId).messages;
   }
 
+  function createFolderView(total = 0): FolderView {
+    return shallowReactive({
+      snapshot: Object.freeze({ messages: Object.freeze([]) as readonly CachedRow[], total }),
+      get messages() { return this.snapshot.messages; },
+      get total() { return this.snapshot.total; },
+      isLoading: false,
+    });
+  }
+
   function publishView(state: FolderCache) {
-    state.view.messages = state.rows.slice();
-    state.view.total = state.total;
+    state.view.snapshot = Object.freeze({
+      messages: Object.freeze(state.rows.slice()),
+      total: state.total,
+    });
   }
 
   /** Whether `state` is still the live cache for its folder (not replaced by a reset). */
@@ -195,11 +203,14 @@ export const useMailStore = defineStore('mail', () => {
   // fetched are `undefined`, so the virtualiser renders skeleton
   // placeholders for them and the scrollbar reflects the true total.
   // Writable so callers (and tests) can seed the primary view directly.
-  const messages = computed<CachedRow[]>({
+  const messages = computed<readonly CachedRow[]>({
     get: () => folderView(currentFolderId.value).messages,
     set: (rows) => {
       if (currentFolderId.value == null) {
-        noFolderView.messages = rows;
+        noFolderView.snapshot = Object.freeze({
+          messages: Object.freeze(rows.slice()),
+          total: noFolderView.total,
+        });
         return;
       }
       const state = ensureFolderState(currentFolderId.value);
@@ -211,7 +222,7 @@ export const useMailStore = defineStore('mail', () => {
     get: () => folderView(currentFolderId.value).total,
     set: (total) => {
       if (currentFolderId.value == null) {
-        noFolderView.total = total;
+        noFolderView.snapshot = Object.freeze({ messages: noFolderView.messages, total });
         return;
       }
       const state = ensureFolderState(currentFolderId.value);
@@ -346,6 +357,14 @@ export const useMailStore = defineStore('mail', () => {
       notice.value = null;
       noticeTimer = null;
     }, 5000);
+  }
+
+  function setFilingNotice(role: 'archive' | 'junk', count: number) {
+    if (count <= 0) return;
+    const message = role === 'archive'
+      ? t('mailStore.archivedPlural', { count }, count)
+      : t('mailStore.markedAsJunkPlural', { count }, count);
+    setNotice(message);
   }
 
   // Bulk move/destroy state for the blocking, indeterminate overlay.
@@ -513,8 +532,8 @@ export const useMailStore = defineStore('mail', () => {
   // by a negative id so columns, selection, the cursor and the open
   // message bind to it unchanged; folderById answers with a synthetic row
   // named after the tag. Rows keep their real folder in source_folder_id.
-  // Filing actions (archive, junk, delete, move, drag) are not offered in
-  // a tag view; keyword actions are.
+  // Archive, junk and delete file by account; generic moves and drags
+  // require a real source folder (MK-3.4).
 
   function isTagViewId(folderId: number | string | null | undefined): boolean {
     const id = Number(folderId);
@@ -540,7 +559,7 @@ export const useMailStore = defineStore('mail', () => {
     const keyword = tagViewKeyword(folderId);
     if (keyword == null) return null;
     const name = keyword === '$flagged'
-      ? 'Starred'
+      ? t('mailStore.starred')
       : resolveTag(keyword, settingsStore.get('messageTags')).name;
     return {
       id: folderId,
@@ -570,7 +589,7 @@ export const useMailStore = defineStore('mail', () => {
     if (!repo || authStore.accountId == null) return;
     if (typeof repo.listMessageKeywords !== 'function') return;
     try {
-      const entries = await repo.listMessageKeywords([authStore.accountId]);
+      const entries = await repo.listMessageKeywords([authStore.accountId], { forTagView: true });
       tagCounts.value = new Map(entries.map(({ keyword, count }) => [normalizeKeyword(keyword), count]));
     } catch (err) {
       console.warn('[mail-store] refreshTagCounts failed', err);
@@ -640,10 +659,10 @@ export const useMailStore = defineStore('mail', () => {
     return { shown: TAG_VIEW_LIMIT, total };
   });
 
-  /** Filing from a tag view is refused: the rows live in many folders. */
-  function rejectTagViewSource(sourceFolderId: number | null | undefined, verb: string): boolean {
+  /** Generic folder transfers require a real source folder. */
+  function rejectTagViewSource(sourceFolderId: number | null | undefined, verb: 'delete' | 'move'): boolean {
     if (!isTagViewId(sourceFolderId)) return false;
-    error.value = `Open the message's folder to ${verb} it.`;
+    error.value = verb === 'delete' ? t('mailStore.openFolderToDelete') : t('mailStore.openFolderToMove');
     return true;
   }
 
@@ -657,8 +676,7 @@ export const useMailStore = defineStore('mail', () => {
     folders.value = [];
     accounts.value = [];
     currentFolderId.value = null;
-    noFolderView.messages = [];
-    noFolderView.total = 0;
+    noFolderView.snapshot = unboundFolderView.snapshot;
     noFolderView.isLoading = false;
     openMessageRef.value = { id: null, folderId: null };
     focusedRef.value = { id: null, folderId: null };
@@ -971,8 +989,7 @@ export const useMailStore = defineStore('mail', () => {
     clearInteractionForFolder(previous);
     clearInteractionForFolder(folderId);
     if (folderId == null) {
-      noFolderView.messages = [];
-      noFolderView.total = 0;
+      noFolderView.snapshot = unboundFolderView.snapshot;
       noFolderView.isLoading = false;
       return;
     }
@@ -1029,7 +1046,7 @@ export const useMailStore = defineStore('mail', () => {
       scrollTop: 0,
       pageInflight: null,
       requestedRange: null,
-      view: reactive<FolderView>({ messages: [], total, isLoading: false }),
+      view: createFolderView(total),
     };
     folderStates.set(id, state);
     return state;
@@ -1279,7 +1296,6 @@ export const useMailStore = defineStore('mail', () => {
     staleFolderIds.delete(state.folderId);
     if (Number.isFinite(result?.total)) {
       state.total = Number(result.total);
-      state.view.total = state.total;
     }
     const rows = await repo.listMessagesForView({
       accountId: accountIdForFolder(state.folderId),
@@ -1289,7 +1305,8 @@ export const useMailStore = defineStore('mail', () => {
       limit,
     });
     if (!isLiveState(state)) return;
-    if (rows.length > 0) _splice(state, offset, rows);
+    if (rows.length > 0) _splice(state, offset, rows, { publish: false });
+    publishView(state);
     // Always mark the requested range as covered up to the
     // server's authoritative end. If the server reported fewer
     // rows than `limit` because we're near the tail of a small
@@ -1418,11 +1435,14 @@ export const useMailStore = defineStore('mail', () => {
    */
   async function _refreshLoadedPagesFor(state: FolderCache) {
     if (!repo || !isLiveState(state)) return;
+    const beforeRows = state.rows.slice();
     if (isTagViewId(state.folderId)) {
+      if (state.pageInflight) await state.pageInflight;
+      if (!isLiveState(state)) return;
       await loadTagView(state);
+      if (isLiveState(state)) reconcileViewRemoval(state, beforeRows);
       return;
     }
-    const beforeRows = state.rows.slice();
 
     try {
       const progress = await repo.queryViewProgress({
@@ -1435,7 +1455,6 @@ export const useMailStore = defineStore('mail', () => {
         const newTotal = Number(progress.total);
         if (newTotal !== state.total) {
           state.total = newTotal;
-          state.view.total = newTotal;
         }
       }
       if (progress?.stale) {
@@ -1489,6 +1508,25 @@ export const useMailStore = defineStore('mail', () => {
     }
     publishView(state);
 
+    reconcileViewRemoval(state, beforeRows);
+
+    // If the view grew (new mail extended state.total beyond the
+    // last painted position) load the new tail through the same
+    // ensureLoaded path so the message at the head is visible
+    // without waiting for the MessageList virtualizer to notice
+    // the rowCount change and re-pump.
+    if (state.total > 0 && isLiveState(state)) {
+      const lastPainted = state.paintedRanges.reduce(
+        (acc, r) => Math.max(acc, r.end),
+        0,
+      );
+      if (lastPainted < state.total) {
+        await ensureLoaded(0, Math.min(state.total, PAGE_SIZE), state.folderId);
+      }
+    }
+  }
+
+  function reconcileViewRemoval(state: FolderCache, beforeRows: CachedRow[]) {
     const removedIds = removedMessageIds(beforeRows, state.rows);
     const nextPreviewId = nextPreviewIdAfterRemoval(removedIds, beforeRows, state.folderId);
 
@@ -1513,21 +1551,6 @@ export const useMailStore = defineStore('mail', () => {
     }
 
     applyPreviewAfterRemoval(nextPreviewId, state.folderId);
-
-    // If the view grew (new mail extended state.total beyond the
-    // last painted position) load the new tail through the same
-    // ensureLoaded path so the message at the head is visible
-    // without waiting for the MessageList virtualizer to notice
-    // the rowCount change and re-pump.
-    if (state.total > 0 && isLiveState(state)) {
-      const lastPainted = state.paintedRanges.reduce(
-        (acc, r) => Math.max(acc, r.end),
-        0,
-      );
-      if (lastPainted < state.total) {
-        await ensureLoaded(0, Math.min(state.total, PAGE_SIZE), state.folderId);
-      }
-    }
   }
 
   // Persist the user's scroll position so navigating away and back
@@ -1608,7 +1631,10 @@ export const useMailStore = defineStore('mail', () => {
   }
 
   /**
-   * Select every row in the open folder's canonical query view.
+   * Select every row in the open mailbox or loaded tag view.
+   *
+   * Tag views use their loaded keyword rows; their synthetic IDs have
+   * no mailbox query view (MK-3.4).
    *
    * Reads from `query_view_items` (via listMessagesForView) so the
    * selection set matches what All Mail can actually render. When the
@@ -1629,9 +1655,9 @@ export const useMailStore = defineStore('mail', () => {
     folderId?: number | null;
   } = {}): Promise<number> {
     const state = folderId == null ? null : folderStates.get(Number(folderId)) ?? null;
-    let rows: CachedRow[] = rowsForFolder(folderId);
+    let rows: readonly CachedRow[] = rowsForFolder(folderId);
 
-    if (repo && authStore.accountId != null && state) {
+    if (repo && authStore.accountId != null && state && !isTagViewId(state.folderId)) {
       const limit = Math.max(
         Number(state.total) || 0,
         state.rows.length,
@@ -1706,11 +1732,12 @@ export const useMailStore = defineStore('mail', () => {
         const newTotal = Number(progress.total);
         if (newTotal !== state.total) {
           state.total = newTotal;
-          state.view.total = state.total;
         }
       }
       if (state.paintedRanges.length > 0) {
         await refreshLoadedPages();
+      } else {
+        publishView(state);
       }
     } catch (err) {
       console.warn('[mail-store] reconcileSelectedFolderViewState failed', err);
@@ -2129,24 +2156,121 @@ export const useMailStore = defineStore('mail', () => {
     return setTagsMany(ids, { remove: [...remove] }, options);
   }
 
+  async function fileTagMessages(
+    ids: number[],
+    role: 'trash' | 'archive' | 'junk',
+    options: BulkSourceOptions,
+  ): Promise<MoveResult> {
+    const messageIds = normalizeMessageIds(ids);
+    if (!repo || authStore.accountId == null || messageIds.length === 0) {
+      return { succeeded: 0, failed: 0, skipped: messageIds.length };
+    }
+    const accountId = authStore.accountId;
+    const actionRepo = repo;
+    const sourceId = options.sourceFolderId ?? currentFolderId.value;
+    const sourceState = sourceId == null ? null : folderStates.get(sourceId);
+    const destination = folders.value.find((folder) => (
+      folder.account_id === accountId && folder.role === role
+    ));
+    if (!destination) {
+      error.value = t(({ trash: 'mailStore.noTrashFolder', archive: 'mailStore.noArchiveFolder', junk: 'mailStore.noJunkFolder' })[role]);
+      return { succeeded: 0, failed: messageIds.length, skipped: 0 };
+    }
+    if (!folderCapabilities(destination, authStore.accountId).mayAddItems) {
+      error.value = t('mailStore.youDoNotHavePermissionToMoveMessagesTo', { value1: destination.name });
+      return { succeeded: 0, failed: messageIds.length, skipped: 0 };
+    }
+    const mutable = await filterMutableMessageIds(messageIds, destination.account_id);
+    if (mutable.blockedScheduled) {
+      error.value = t('mailStore.scheduledMessagesCanTBeFiledCancelTheSend');
+      return { succeeded: 0, failed: messageIds.length, skipped: 0 };
+    }
+    if (authStore.accountId !== accountId || repo !== actionRepo) {
+      return { succeeded: 0, failed: 0, skipped: messageIds.length };
+    }
+    const liveIds = mutable.ids;
+    if (liveIds.length === 0) return { succeeded: 0, failed: 0, skipped: messageIds.length };
+    const beforeRows = [...(sourceState?.rows ?? [])];
+    // Archive stays in a tag view; Trash and Junk leave it (MK-3.4).
+    const removesFromTagView = role !== 'archive';
+    if (role === 'junk') {
+      await setKeywordsMany(liveIds, { add: ['$junk'], remove: ['$notjunk'] }, options);
+    }
+    const finalize = async (succeeded: number[]) => {
+      if (succeeded.length === 0 || authStore.accountId !== accountId || repo !== actionRepo) return;
+      const nextPreviewId = removesFromTagView
+        ? nextPreviewIdAfterRemoval(succeeded, beforeRows, sourceId)
+        : undefined;
+      if (removesFromTagView && sourceState && isLiveState(sourceState)) {
+        spliceMessagesOut(sourceState, succeeded);
+      }
+      if (selection.value.folderId === sourceId) {
+        const next = new Set(selection.value.ids);
+        for (const id of succeeded) next.delete(id);
+        setSelection(sourceId, next);
+      }
+      if (removesFromTagView && openMessageRef.value.folderId === sourceId
+        && succeeded.includes(Number(openMessageRef.value.id))) {
+        clearSelectionFor(succeeded);
+      }
+      applyPreviewAfterRemoval(nextPreviewId, sourceId);
+      if (removesFromTagView && focusedRef.value.folderId === sourceId
+        && succeeded.includes(Number(focusedRef.value.id))) {
+        focusedRef.value = { id: null, folderId: null };
+      }
+      await refreshFolders();
+      await refreshLoadedPages();
+    };
+    let succeeded: number[];
+    try {
+      succeeded = await runBulkMutation({
+        liveIds,
+        kind: 'move',
+        get label() { return t('mailStore.movingMessagesTo', { value1: destination.name }); },
+        buildMutation: (chunkIds) => ({
+          accountId: destination.account_id,
+          mutationType: MUTATION_TYPE.MOVE_TO_FOLDERS,
+          targetMessageId: chunkIds.length === 1 ? chunkIds[0] : null,
+          requestJson: JSON.stringify({
+            messageIds: chunkIds,
+            addFolderIds: [destination.id],
+            replaceExisting: true,
+          }),
+        }),
+        failureAction: 'move',
+      });
+    } catch (err: any) {
+      await finalize(normalizeMessageIds(err?.succeededIds ?? []));
+      throw err;
+    }
+    await finalize(succeeded);
+    if (succeeded.length > 0 && role !== 'trash'
+      && authStore.accountId === accountId && repo === actionRepo) {
+      setFilingNotice(role, succeeded.length);
+    }
+    return { succeeded: succeeded.length, failed: 0, skipped: messageIds.length - liveIds.length };
+  }
+
   async function archiveMessages(ids: number[], options: Pick<BulkSourceOptions, 'sourceFolderId'> = {}) {
     const messageIds = normalizeMessageIds(ids);
-    if (rejectTagViewSource(options.sourceFolderId ?? currentFolderId.value, 'archive')) {
-      return { succeeded: 0, failed: 0, skipped: messageIds.length };
+    if (isTagViewId(options.sourceFolderId ?? currentFolderId.value)) {
+      return fileTagMessages(messageIds, 'archive', options);
     }
     const source = resolveSourceFolder(options.sourceFolderId);
     if (!source) {
-      error.value = 'Cannot archive messages because the current folder is no longer available.';
+      error.value = t('mailStore.cannotArchiveMessagesBecauseTheCurrentFolderIsNo');
       return { succeeded: 0, failed: messageIds.length, skipped: 0 };
     }
     const archive = folders.value.find(
       (folder) => folder.account_id === source.account_id && folder.role === 'archive',
     );
     if (!archive?.id) {
-      error.value = 'No archive folder is configured.';
+      error.value = t('mailStore.noArchiveFolderIsConfigured');
       return { succeeded: 0, failed: 0, skipped: 0 };
     }
-    return moveMessages(ids, archive.id, { sourceFolderId: source.id });
+    const result = await moveMessages(ids, archive.id, { sourceFolderId: source.id });
+    if (result.succeeded > 0) setFilingNotice('archive', result.succeeded);
+    return result;
   }
 
   /**
@@ -2161,19 +2285,19 @@ export const useMailStore = defineStore('mail', () => {
     if (!repo || authStore.accountId == null) return { succeeded: 0, failed: 0, skipped: 0 };
     const messageIds = normalizeMessageIds(ids);
     if (messageIds.length === 0) return { succeeded: 0, failed: 0, skipped: 0 };
-    if (rejectTagViewSource(options.sourceFolderId ?? currentFolderId.value, 'mark as junk')) {
-      return { succeeded: 0, failed: 0, skipped: messageIds.length };
+    if (isTagViewId(options.sourceFolderId ?? currentFolderId.value)) {
+      return fileTagMessages(messageIds, 'junk', options);
     }
     const source = resolveSourceFolder(options.sourceFolderId);
     if (!source) {
-      error.value = 'Cannot mark messages as junk because the current folder is no longer available.';
+      error.value = t('mailStore.cannotMarkMessagesAsJunkBecauseTheCurrentFolder');
       return { succeeded: 0, failed: messageIds.length, skipped: 0 };
     }
     const junk = folders.value.find(
       (folder) => folder.account_id === source.account_id && folder.role === 'junk',
     );
     if (!junk?.id) {
-      error.value = 'No junk folder is configured.';
+      error.value = t('mailStore.noJunkFolderIsConfigured');
       return { succeeded: 0, failed: 0, skipped: 0 };
     }
     try {
@@ -2183,7 +2307,7 @@ export const useMailStore = defineStore('mail', () => {
     }
     const mutable = await filterMutableMessageIds(messageIds, source.account_id);
     if (mutable.blockedScheduled) {
-      error.value = 'Scheduled messages can’t be marked as junk. Cancel the send instead.';
+      error.value = t('mailStore.scheduledMessagesCanTBeMarkedAsJunkCancel');
       return { succeeded: 0, failed: messageIds.length, skipped: 0 };
     }
 
@@ -2197,11 +2321,7 @@ export const useMailStore = defineStore('mail', () => {
     await setKeywordsMany(junkIds, { add: ['$junk'], remove: ['$notjunk'] }, { rows });
 
     const result = await moveMessages(junkIds, junk.id, { sourceFolderId: source.id });
-    if (result.succeeded > 0) {
-      setNotice(result.succeeded === 1
-        ? 'Marked as junk'
-        : `Marked ${result.succeeded} messages as junk`);
-    }
+    if (result.succeeded > 0) setFilingNotice('junk', result.succeeded);
     return result;
   }
 
@@ -2248,18 +2368,18 @@ export const useMailStore = defineStore('mail', () => {
     if (messageIds.length === 0) return { succeeded: 0, failed: 0, skipped: 0 };
     const source = resolveSourceFolder(options.sourceFolderId);
     if (!source) {
-      error.value = 'Cannot move these messages because the current folder is no longer available.';
+      error.value = t('mailStore.cannotMoveTheseMessagesBecauseTheCurrentFolderIs');
       return { succeeded: 0, failed: messageIds.length, skipped: 0 };
     }
     if (source.account_id !== authStore.accountId) {
-      error.value = 'Not junk is available only for your primary account.';
+      error.value = t('mailStore.notJunkIsAvailableOnlyForYourPrimaryAccount');
       return { succeeded: 0, failed: messageIds.length, skipped: 0 };
     }
     const target = folders.value.find(
       (folder) => folder.account_id === source.account_id && folder.role === 'inbox',
     );
     if (!target?.id) {
-      error.value = 'No Inbox folder is configured.';
+      error.value = t('mailStore.noInboxFolderIsConfigured');
       return { succeeded: 0, failed: 0, skipped: 0 };
     }
     try {
@@ -2317,26 +2437,24 @@ export const useMailStore = defineStore('mail', () => {
     // 2b) Move them all out of Junk into the Inbox (the visible effect).
     const result = await moveMessages(rescueIds, target.id, { sourceFolderId: source.id });
     if (result.succeeded > 0) {
-      const movedPhrase = result.succeeded === 1
-        ? 'moved to Inbox'
-        : `moved ${result.succeeded} messages to Inbox`;
-      if (senders.length === 0) {
-        setNotice(`Moved ${result.succeeded} ${result.succeeded === 1 ? 'message' : 'messages'} to Inbox`);
+      const count = result.succeeded;
+      const senderCount = senders.length;
+      const sender = senders[0]?.name ?? senders[0]?.email;
+      if (senderCount === 0) {
+        setNotice(t('mailStore.movedToInboxPlural', { count }, count));
       } else if (trusted) {
-        const who = senders.length === 1
-          ? (senders[0].name ?? senders[0].email)
-          : `${senders.length} senders`;
-        setNotice(`Whitelisted ${who} — ${movedPhrase}`);
+        setNotice(senderCount === 1
+          ? t('mailStore.whitelistedSender', { sender, count }, count)
+          : t('mailStore.whitelistedSenders', {
+            senders: t('mailStore.whitelistedSenderCount', { count: senderCount }, senderCount),
+            count,
+          }, count));
       } else {
         // Messages moved, but the trust write did not apply — don't claim
         // the senders were whitelisted.
-        const what = result.succeeded === 1
-          ? 'Moved to Inbox'
-          : `Moved ${result.succeeded} messages to Inbox`;
-        const who = senders.length === 1
-          ? (senders[0].name ?? senders[0].email)
-          : 'the senders';
-        error.value = `${what}, but ${who} could not be added to your trusted contacts — future mail from them may still be treated as junk.`;
+        error.value = senderCount === 1
+          ? t('mailStore.couldNotWhitelistSender', { sender, count }, count)
+          : t('mailStore.couldNotWhitelistSenders', { count }, count);
       }
     }
     return result;
@@ -2357,7 +2475,7 @@ export const useMailStore = defineStore('mail', () => {
     const row = findLoadedRow(messageId, options.sourceFolderId);
     if (!row) return { succeeded: 0, failed: 0, skipped: 0 };
     if (!parseSender(row.from_text)) {
-      error.value = 'Could not determine the sender to whitelist.';
+      error.value = t('mailStore.couldNotDetermineTheSenderToWhitelist');
       return { succeeded: 0, failed: 0, skipped: 0 };
     }
     return whitelistSenders([messageId], options);
@@ -2385,16 +2503,19 @@ export const useMailStore = defineStore('mail', () => {
     { permanent = false, sourceFolderId }: { permanent?: boolean } & Pick<BulkSourceOptions, 'sourceFolderId'> = {},
   ) {
     if (!repo || authStore.accountId == null) return;
+    if (isTagViewId(sourceFolderId ?? currentFolderId.value) && !permanent) {
+      return fileTagMessages(ids, 'trash', { sourceFolderId });
+    }
     if (rejectTagViewSource(sourceFolderId ?? currentFolderId.value, 'delete')) return;
     if (!Array.isArray(ids) || ids.length === 0) return;
     const source = resolveSourceFolder(sourceFolderId);
     if (!source) {
-      error.value = 'Cannot delete messages because the current folder is no longer available.';
+      error.value = t('mailStore.cannotDeleteMessagesBecauseTheCurrentFolderIsNo');
       return;
     }
     const sourceCapabilities = folderCapabilities(source, authStore.accountId);
     if (!sourceCapabilities.mayRemoveItems) {
-      error.value = 'You do not have permission to remove messages from this folder.';
+      error.value = t('mailStore.youDoNotHavePermissionToRemoveMessagesFrom');
       return;
     }
     // Drop ids that no longer exist in messages (e.g. a previous
@@ -2409,7 +2530,7 @@ export const useMailStore = defineStore('mail', () => {
     // instead. Everything else in the Scheduled folder is ordinary mail.
     const mutable = await filterMutableMessageIds(ids, source.account_id);
     if (mutable.blockedScheduled) {
-      error.value = 'Scheduled messages can’t be deleted. Cancel the send instead.';
+      error.value = t('mailStore.scheduledMessagesCanTBeDeletedCancelTheSend');
       return;
     }
     const liveIds = mutable.ids;
@@ -2423,7 +2544,7 @@ export const useMailStore = defineStore('mail', () => {
         (folder) => folder.account_id === source.account_id && folder.role === 'trash',
       ) ?? null;
     if (!permanent && source.role !== 'trash' && !trashTarget) {
-      error.value = 'No Trash folder is configured for this account.';
+      error.value = t('mailStore.noTrashFolderIsConfiguredForThisAccount');
       return;
     }
     if (
@@ -2431,12 +2552,12 @@ export const useMailStore = defineStore('mail', () => {
       && trashTarget.id !== source.id
       && !folderCapabilities(trashTarget, authStore.accountId).mayAddItems
     ) {
-      error.value = 'You do not have permission to move messages to this account’s Trash folder.';
+      error.value = t('mailStore.youDoNotHavePermissionToMoveMessagesTo2');
       return;
     }
     const overlayLabel = permanent
-      ? 'Deleting messages permanently'
-      : (trashTarget?.name ? `Moving messages to ${trashTarget.name}` : 'Deleting messages');
+      ? t('mailStore.deletingMessagesPermanently')
+      : (trashTarget?.name ? t('mailStore.movingMessagesTo', { value1: trashTarget.name }) : t('mailStore.deletingMessages'));
     const finalize = (succeeded: number[]) => (
       finalizeMovedMessages(succeeded, source.id, trashTarget?.id ?? null));
     let succeededIds: number[];
@@ -2557,7 +2678,7 @@ export const useMailStore = defineStore('mail', () => {
    */
   function nextPreviewIdAfterRemoval(
     ids: number | number[],
-    rows: CachedRow[],
+    rows: readonly CachedRow[],
     folderId: number | null,
   ): number | null | undefined {
     const removed = new Set(normalizeMessageIds(ids));
@@ -2649,11 +2770,11 @@ export const useMailStore = defineStore('mail', () => {
     }
     const outcome = await runCancelScheduledSendMutation(id);
     if (outcome.ok) {
-      setNotice('Sending canceled. The message is back in Drafts.');
+      setNotice(t('mailStore.sendingCanceledTheMessageIsBackInDrafts'));
       return true;
     }
     error.value = outcome.description
-      ?? 'Could not cancel the scheduled send yet; it will keep retrying in the background.';
+      ?? t('mailStore.couldNotCancelTheScheduledSendYetItWill');
     return false;
   }
 
@@ -2686,15 +2807,12 @@ export const useMailStore = defineStore('mail', () => {
       }
     }
     if (summary.failed === 0) {
-      setNotice(summary.succeeded === 1
-        ? 'Sending canceled. The message is back in Drafts.'
-        : `Sending canceled for ${summary.succeeded} messages. They are back in Drafts.`);
+      setNotice(t('mailStore.sendingCanceledTheMessageIsBackInDraftsPlural', { count: summary.succeeded }, summary.succeeded));
     } else if (numeric.length === 1) {
       error.value = firstDescription
-        ?? 'Could not cancel the scheduled send yet; it will keep retrying in the background.';
+        ?? t('mailStore.couldNotCancelTheScheduledSendYetItWill');
     } else {
-      error.value = `Could not cancel ${summary.failed} of ${numeric.length} scheduled sends yet; `
-        + 'they will keep retrying in the background.';
+      error.value = t('mailStore.couldNotCancelOfScheduledSendsYetCombined', { arg1: summary.failed, arg2: numeric.length });
     }
     return summary;
   }
@@ -2722,7 +2840,7 @@ export const useMailStore = defineStore('mail', () => {
       try {
         const failed = await repo.getPendingMutationError(mutation.id);
         const parsed = failed?.error_json ? JSON.parse(failed.error_json) : null;
-        if (typeof parsed?.description === 'string') description = parsed.description;
+        description = errorDescription(parsed);
       } catch {
         // Fall through to the generic line.
       }
@@ -2771,7 +2889,7 @@ export const useMailStore = defineStore('mail', () => {
 
     const mutable = await filterMutableMessageIds(messageIds, source.account_id);
     if (mutable.blockedScheduled) {
-      throwMoveError('Scheduled messages can’t be moved or copied. Cancel the send instead.');
+      throwMoveError(t('mailStore.scheduledMessagesCanTBeMovedOrCopiedCancel'));
     }
     const liveIds = mutable.ids;
     if (liveIds.length === 0) {
@@ -2786,8 +2904,8 @@ export const useMailStore = defineStore('mail', () => {
         liveIds,
         kind: mode,
         label: target.name
-          ? `${mode === 'copy' ? 'Copying' : 'Moving'} messages to ${target.name}`
-          : `${mode === 'copy' ? 'Copying' : 'Moving'} messages`,
+          ? t(mode === 'copy' ? 'mailStore.copyingTo' : 'mailStore.movingTo', { name: target.name })
+          : t(mode === 'copy' ? 'mailStore.copyingMessages' : 'mailStore.movingMessages'),
         buildMutation: (chunkIds) => buildMoveMutation(chunkIds, target.id, source.id),
         failureAction: mode,
       });
@@ -3011,34 +3129,61 @@ export const useMailStore = defineStore('mail', () => {
   }: {
     result: MutationOutcome | null | undefined;
     detail: { error_json?: string | null } | null | undefined;
-    action: string;
+    action: 'delete' | 'move' | 'copy';
     succeeded: number;
     total: number;
   }): string {
-    const base = describeMutationFailure(result, detail, action);
-    if (succeeded <= 0) return base;
-    const trimmed = base.endsWith('.') ? base.slice(0, -1) : base;
-    return `${trimmed} (${succeeded} of ${total} succeeded).`;
+    const keys = {
+      delete: {
+        failed: 'mailStore.deleteMessageFailed', withReason: 'mailStore.deleteMessageFailedWithReason',
+        partial: 'mailStore.deleteMessagePartiallySucceeded',
+        partialWithReason: 'mailStore.deleteMessagePartiallySucceededWithReason',
+      },
+      move: {
+        failed: 'mailStore.moveMessageFailed', withReason: 'mailStore.moveMessageFailedWithReason',
+        partial: 'mailStore.moveMessagePartiallySucceeded',
+        partialWithReason: 'mailStore.moveMessagePartiallySucceededWithReason',
+      },
+      copy: {
+        failed: 'mailStore.copyMessageFailed', withReason: 'mailStore.copyMessageFailedWithReason',
+        partial: 'mailStore.copyMessagePartiallySucceeded',
+        partialWithReason: 'mailStore.copyMessagePartiallySucceededWithReason',
+      },
+    }[action];
+    const reason = mutationFailureReason(result, detail);
+    if (succeeded > 0) {
+      return reason
+        ? t(keys.partialWithReason, { reason, succeeded, total })
+        : t(keys.partial, { succeeded, total });
+    }
+    return reason ? t(keys.withReason, { reason }) : t(keys.failed);
   }
 
-  function describeMutationFailure(
+  function mutationFailureReason(
     result: MutationOutcome | null | undefined,
     detail: { error_json?: string | null } | null | undefined,
-    action: string = 'delete',
   ): string {
+    let reason = '';
     if (detail?.error_json) {
-      try {
-        const parsed = JSON.parse(detail.error_json);
-        const errType = parsed?.type ?? 'error';
-        return `Could not ${action} message (${errType}).`;
-      } catch {
-        // fall through
-      }
+      try { reason = JSON.parse(detail.error_json)?.type ?? 'error'; } catch { /* No structured server error. */ }
     }
-    if ((result?.attempted ?? 0) === 0) {
-      return `Could not ${action} message (no sync backend available).`;
-    }
-    return `Could not ${action} message.`;
+    return reason || ((result?.attempted ?? 0) === 0 ? t('mailStore.noBackend') : '');
+  }
+
+  function describeFolderMutationFailure(
+    result: MutationOutcome | null | undefined,
+    detail: { error_json?: string | null } | null | undefined,
+    action: 'create' | 'rename' | 'delete' | 'subscribe' | 'unsubscribe',
+  ): string {
+    const keys = {
+      delete: ['mailStore.deleteFolderFailed', 'mailStore.deleteFolderFailedWithReason'],
+      create: ['mailStore.createFolderFailed', 'mailStore.createFolderFailedWithReason'],
+      rename: ['mailStore.renameFolderFailed', 'mailStore.renameFolderFailedWithReason'],
+      subscribe: ['mailStore.subscribeFolderFailed', 'mailStore.subscribeFolderFailedWithReason'],
+      unsubscribe: ['mailStore.unsubscribeFolderFailed', 'mailStore.unsubscribeFolderFailedWithReason'],
+    }[action];
+    const reason = mutationFailureReason(result, detail);
+    return reason ? t(keys[1], { reason }) : t(keys[0]);
   }
 
   /**
@@ -3134,10 +3279,10 @@ export const useMailStore = defineStore('mail', () => {
 
   function assertCanMoveToFolder(source: FolderRow | null | undefined, target: FolderRow | null): asserts source is FolderRow {
     if (!source?.id) {
-      throwMoveError('Cannot move message without a source folder.');
+      throwMoveError(t('mailStore.cannotMoveMessageWithoutASourceFolder'));
     }
     if (!target || Number(target.is_deleted) === 1) {
-      throwMoveError('Cannot move message to that folder.');
+      throwMoveError(t('mailStore.cannotMoveMessageToThatFolder'));
     }
     if (Number(source.id) === Number(target.id)) {
       return;
@@ -3145,13 +3290,13 @@ export const useMailStore = defineStore('mail', () => {
     const sourceCapabilities = folderCapabilities(source, authStore.accountId);
     const targetCapabilities = folderCapabilities(target, authStore.accountId);
     if (source.account_id === target.account_id && !sourceCapabilities.mayMoveMessages) {
-      throwMoveError('Cannot move messages out of this folder.');
+      throwMoveError(t('mailStore.cannotMoveMessagesOutOfThisFolder'));
     }
     if (source.account_id !== target.account_id && !sourceCapabilities.mayReadItems) {
-      throwMoveError('Cannot copy messages from this folder.');
+      throwMoveError(t('mailStore.cannotCopyMessagesFromThisFolder'));
     }
     if (!targetCapabilities.mayAddItems) {
-      throwMoveError(`Cannot ${source.account_id === target.account_id ? 'move' : 'copy'} messages into that folder.`);
+      throwMoveError(t(source.account_id === target.account_id ? 'mailStore.cannotMoveIntoFolder' : 'mailStore.cannotCopyIntoFolder'));
     }
   }
 
@@ -3219,7 +3364,6 @@ export const useMailStore = defineStore('mail', () => {
     }
     if (Number.isFinite(anchorResult?.total)) {
       state.total = Number(anchorResult.total);
-      state.view.total = state.total;
     }
 
     const position = Number(anchorResult?.position);
@@ -3228,6 +3372,7 @@ export const useMailStore = defineStore('mail', () => {
       : Math.max(0, snapshot.index);
     await ensureLoaded(offset, offset + 1, state.folderId);
     if (!isLiveState(state)) return;
+    publishView(state);
 
     if (selectRefreshSelectionIfLoaded(state, snapshot)) return;
     clearRefreshSelectionIfUnchanged(snapshot);
@@ -3308,8 +3453,9 @@ export const useMailStore = defineStore('mail', () => {
       if (!isLiveState(state)) return;
       if (Number.isFinite(result?.total)) {
         state.total = Number(result.total);
-        state.view.total = state.total;
       }
+      // The reset left no old rows; keep the rebuilt extent visible if its first read fails.
+      publishView(state);
       // The manual refresh is the user's explicit recovery path; let
       // the next folder open re-check for drift with a clean slate.
       state.driftRebuildAttempted = false;
@@ -3405,14 +3551,10 @@ export const useMailStore = defineStore('mail', () => {
       const allOk = omittedPendingIds.length === 0 && succeeded.size === ids.length;
       if (!allOk) {
         if (omittedPendingIds.length > 0 && succeeded.size === ids.length) {
-          error.value = 'Some folders already have a subscription change in progress.';
+          error.value = t('mailStore.someFoldersAlreadyHaveASubscriptionChangeInProgress');
         } else {
           const detail = mutation?.id != null ? await loadMutationError(mutation.id) : null;
-          error.value = describeMutationFailure(
-            result,
-            detail,
-            isSubscribed ? 'subscribe to' : 'unsubscribe from',
-          ).replace('message', 'folder');
+          error.value = describeFolderMutationFailure(result, detail, isSubscribed ? 'subscribe' : 'unsubscribe');
         }
       }
       return allOk;
@@ -3517,7 +3659,7 @@ export const useMailStore = defineStore('mail', () => {
   async function runFolderMutation(
     mutationType: MutationType,
     request: Record<string, unknown>,
-    action: string,
+    action: 'create' | 'rename' | 'delete',
   ): Promise<FolderOpResult> {
     if (!repo || authStore.accountId == null) {
       return { ok: false, reason: 'noBackend' };
@@ -3534,7 +3676,7 @@ export const useMailStore = defineStore('mail', () => {
     if ((result?.failed ?? 0) > 0 || (result?.succeeded ?? 0) === 0) {
       const detail = mutation?.id != null ? await loadMutationError(mutation.id) : null;
       const failure = folderOpFailure(detail, 'serverFail');
-      error.value = describeMutationFailure(result, detail, action).replace('message', 'folder');
+      error.value = describeFolderMutationFailure(result, detail, action);
       return {
         ...failure,
         succeededIds: result.result?.succeededIds ?? [],
@@ -3578,7 +3720,7 @@ export const useMailStore = defineStore('mail', () => {
     }
     const targetAccountId = parent?.account_id ?? authStore.accountId;
     if (targetAccountId != null && siblingNameTaken(targetAccountId, parent?.id ?? null, trimmed)) {
-      error.value = `A folder named “${trimmed}” already exists here.`;
+      error.value = t('mailStore.aFolderNamedAlreadyExistsHere', { value1: trimmed });
       return { ok: false, reason: 'duplicateName' };
     }
     folderCreatePending.value = true;
@@ -3646,7 +3788,7 @@ export const useMailStore = defineStore('mail', () => {
       ? (request.parentFolderId as number | null)
       : (folder.parent_id ?? null);
     if (siblingNameTaken(folder.account_id, finalParent, finalName, id)) {
-      error.value = `A folder named “${finalName}” already exists here.`;
+      error.value = t('mailStore.aFolderNamedAlreadyExistsHere', { value1: finalName });
       return { ok: false, reason: 'duplicateName' };
     }
 
@@ -3713,7 +3855,7 @@ export const useMailStore = defineStore('mail', () => {
           && Number(candidate.is_deleted) !== 1
           && !selected.has(candidate.id),
       )) {
-        error.value = 'Move or delete its subfolders first.';
+        error.value = t('mailStore.moveOrDeleteItsSubfoldersFirst');
         return { ok: false, reason: 'mailboxHasChild' };
       }
     }
@@ -3837,7 +3979,7 @@ export const useMailStore = defineStore('mail', () => {
         && actionableReasons.every((value) => value === 'mailboxHasEmail');
       error.value = escalationOnly
         ? null
-        : `Could not delete folder (${reason}).`;
+        : t('mailStore.couldNotDeleteFolder', { value1: reason });
       return { ok: false, reason, succeededIds, errors };
     } catch (err) {
       error.value = err?.message ?? String(err);

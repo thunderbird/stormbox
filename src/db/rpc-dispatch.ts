@@ -1,3 +1,4 @@
+import { LocalizedError } from '../i18n/messages';
 /**
  * Pure RPC dispatcher used by the SharedWorker. Extracted from the worker
  * entry so it can be exercised in unit tests against a fake port + handler
@@ -23,6 +24,7 @@ export const RPC_CANCEL = 'rpc.cancel';
 export const RPC_PROGRESS = 'rpc.progress';
 export const TABLES_TOUCHED = 'tables.touched';
 export const WORKER_LOG = 'worker.log';
+export const WORKER_RESTARTED = 'worker.restarted';
 
 export const RPC_PROGRESS_INTERVAL_MS = 250;
 
@@ -47,6 +49,7 @@ const RPC_ERROR_FIELDS = [
   'elapsedMs',
   'requestId',
   'capability',
+  'messageKey',
 ] as const;
 
 function transferPercent(progress: any): number | null {
@@ -123,6 +126,10 @@ export function serializeRpcError(error: any): SerializedRpcError {
     ) {
       if (value != null) serialized[field] = value;
     }
+  }
+  if (error?.messageParams && typeof error.messageParams === 'object') {
+    serialized.messageParams = Object.fromEntries(Object.entries(error.messageParams)
+      .filter(([, value]) => value == null || ['string', 'number', 'boolean'].includes(typeof value)));
   }
   return serialized;
 }
@@ -207,9 +214,9 @@ export function serveRpcPort(
         response = {
           type: RPC_RESPONSE,
           id: message.id,
-          error: serializeRpcError(new Error(
-            `Database failed to initialise: ${error?.message ?? error}`,
-          )),
+          error: serializeRpcError(new LocalizedError('rpcDispatch.databaseFailedToInitialise', {
+            detail: String(error?.message ?? error),
+          })),
         };
       } finally {
         if (inFlight.get(message.id) === controller) {

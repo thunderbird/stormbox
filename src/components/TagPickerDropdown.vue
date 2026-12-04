@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { nextTick, ref } from 'vue';
+import { t } from '../i18n/messages';
+import { computed, nextTick, ref } from 'vue';
 import { Tag } from '@lucide/vue';
 
 import { closeContainingDropdown } from '../utils/dropdown';
@@ -14,7 +15,7 @@ import TagPickerPanel from './TagPickerPanel.vue';
  * Opening focuses the first item; Escape and outside clicks close it
  * and toggles keep it open.
  */
-withDefaults(defineProps<{
+const props = withDefaults(defineProps<{
   targets: ReadonlyArray<MessageRowLike | null | undefined>;
   definitions: ReadonlyArray<MessageTagDefinition>;
   /** Accessible name of the trigger. */
@@ -27,12 +28,14 @@ withDefaults(defineProps<{
   /** Extra classes on the trigger, for the owner's hooks. */
   triggerClass?: string;
 }>(), {
-  label: 'Tag',
+  label: undefined,
   title: undefined,
   align: 'start',
   disabled: false,
   triggerClass: '',
 });
+
+const resolvedLabel = computed(() => props.label ?? t('tagPickerDropdown.tag'));
 
 const emit = defineEmits<{
   toggle: [keyword: string, on: boolean];
@@ -76,8 +79,8 @@ defineExpose({ focusTrigger });
       class="app-dropdown__summary tag-picker-dropdown__trigger"
       :class="triggerClass"
       aria-haspopup="menu"
-      :aria-label="label"
-      :title="title ?? label"
+      :aria-label="resolvedLabel"
+      :title="title ?? resolvedLabel"
       data-tag-picker-trigger
     >
       <slot name="trigger">
@@ -117,14 +120,14 @@ defineExpose({ focusTrigger });
   border-radius: 8px;
   color: var(--muted);
 }
-.tag-picker-dropdown__trigger:hover,
+.tag-picker-dropdown:not(.app-dropdown--disabled) > .tag-picker-dropdown__trigger:hover,
 .tag-picker-dropdown[open] > .tag-picker-dropdown__trigger {
-  background: var(--rowHover);
+  background: var(--control-hover-bg);
   color: var(--text);
 }
 .tag-picker-dropdown__trigger:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: -2px;
+  outline-offset: 2px;
 }
 /* Content height, capped only by the viewport below the toolbar. */
 .tag-picker-dropdown__menu {

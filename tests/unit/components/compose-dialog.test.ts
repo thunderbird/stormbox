@@ -13,11 +13,14 @@ vi.mock('../../../src/services/auth', () => ({
   getOidc: () => null,
 }));
 
+import '../_fixtures/happy-dom-node-name';
+
 import ComposeDialog from '../../../src/components/ComposeDialog.vue';
 import ComposeManager from '../../../src/components/ComposeManager.vue';
 import RichTextEditor from '../../../src/components/RichTextEditor.vue';
 import ScheduleSendDialog from '../../../src/components/ScheduleSendDialog.vue';
 import StoreErrorToast from '../../../src/components/StoreErrorToast.vue';
+import { SPOTLIGHT_TARGETS } from '../../../src/composables/featureSpotlightScripts';
 import {
   __resetRepositoryForTests,
   __setRepositoryForTests,
@@ -115,6 +118,54 @@ afterEach(() => {
 });
 
 describe('ComposeDialog rich text integration', () => {
+  it('maximizes and restores without replacing the editor or changing its selection or draft', async () => {
+    const { wrapper, composeStore } = await mountOpenCompose('<p>Original body</p>');
+    const editor = wrapper.get('.editor').element as HTMLElement;
+    editor.focus();
+    const text = editor.querySelector('p')!.firstChild!;
+    const range = document.createRange();
+    range.setStart(text, 4);
+    range.collapse(true);
+    const selection = window.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+    const before = JSON.stringify(composeStore.draft);
+    const touchSession = vi.spyOn(composeStore, 'touchSession');
+
+    for (const action of ['Maximize', 'Restore']) {
+      const button = wrapper.get(`[aria-label="${action} composer"]`);
+      expect(button.attributes('title')).toBe(`${action} composer`);
+      const pointerDown = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+      button.element.dispatchEvent(pointerDown);
+      expect(pointerDown.defaultPrevented).toBe(true);
+      await button.trigger('click');
+      expect(wrapper.get('.compose-dialog').classes('compose-dialog--maximized'))
+        .toBe(action === 'Maximize');
+      expect(wrapper.get('.editor').element).toBe(editor);
+      expect(document.activeElement).toBe(editor);
+      expect(selection.anchorNode).toBe(text);
+      expect(selection.anchorOffset).toBe(4);
+      expect(JSON.stringify(composeStore.draft)).toBe(before);
+    }
+    expect(touchSession).not.toHaveBeenCalled();
+  });
+
+  it('retains the maximized size when minimizing and restoring from the dock', async () => {
+    const { wrapper, composeStore } = await mountOpenCompose();
+    const firstId = composeStore.activeSessionId!;
+    await wrapper.setProps({ sessionId: firstId });
+    const editor = wrapper.get('.editor').element;
+    await wrapper.get('[aria-label="Maximize composer"]').trigger('click');
+    await wrapper.get(SPOTLIGHT_TARGETS.composeMinimize).trigger('click');
+    await nextTick();
+    expect(wrapper.get('.compose-dialog').isVisible()).toBe(false);
+    composeStore.restore(firstId);
+    await nextTick();
+    expect(wrapper.get('.compose-dialog').isVisible()).toBe(true);
+    expect(wrapper.get('[aria-label="Restore composer"]').attributes('title')).toBe('Restore composer');
+    expect(wrapper.get('.editor').element).toBe(editor);
+  });
+
   it('mounts the editor after opening and syncs paired body values', async () => {
     const composeStore = useComposeStore();
     composeStore.identities = [{
@@ -601,8 +652,9 @@ describe('ComposeDialog attachment controls', () => {
     const remove = vi.spyOn(composeStore, 'removeAttachment').mockReturnValue(true);
     await nextTick();
 
+    // Bytes fill the first 90% of the bar; the draft save fills the rest.
     expect(wrapper.get('progress').attributes('aria-label'))
-      .toBe('Uploading uploading.txt: 40%');
+      .toBe('Uploading uploading.txt: 36%');
     expect(wrapper.text()).toContain('uploading.txt');
     expect(wrapper.text()).toContain('3 B');
     expect(wrapper.text()).toContain('Upload failed: offline');
@@ -659,7 +711,40 @@ describe('ComposeDialog attachment controls', () => {
     );
   });
 
-  it('explains uncheckpointed attachments in the close prompt', async () => {
+  it('keeps an uploaded attachment in progress until the draft holds it', async () => {
+    const { wrapper, composeStore } = await mountOpenCompose();
+    const session = composeStore.activeSession!;
+    session.isSaving = true;
+    session.attachments.push({
+      clientId: 'uploaded',
+      name: 'report.pdf',
+      type: 'application/pdf',
+      size: 2048,
+      source: 'picker',
+      status: 'ready',
+      uploadBlobId: 'uploaded-blob',
+      canonicalBlobId: null,
+      partId: null,
+      error: null,
+      progress: 100,
+    });
+    await nextTick();
+
+    const row = wrapper.get('.compose-attachment');
+    expect(row.get('progress').attributes('value')).toBe('90');
+    expect(row.get('progress').attributes('aria-label')).toBe('Uploading report.pdf: 90%');
+    expect(row.text()).not.toContain('Ready');
+    expect(row.find('[aria-label="Cancel upload of report.pdf"]').exists()).toBe(false);
+
+    session.attachments[0].canonicalBlobId = 'canonical-blob';
+    session.isSaving = false;
+    await nextTick();
+
+    expect(row.find('progress').exists()).toBe(false);
+    expect(row.get('.compose-attachment__meta').text()).toBe('2 KB');
+  });
+
+  it('explains unfinished attachments in the close prompt', async () => {
     const { wrapper, composeStore } = await mountOpenCompose('');
     const session = composeStore.activeSession!;
     session.attachments.push({
@@ -679,7 +764,7 @@ describe('ComposeDialog attachment controls', () => {
     await nextTick();
 
     expect(wrapper.get('#compose-close-description').text())
-      .toContain('attachments have not reached the draft');
+      .toContain('attachments have not finished uploading');
   });
 });
 
@@ -1400,6 +1485,48 @@ describe('ComposeDialog opening focus', () => {
 });
 
 describe('ComposeDialog accessibility', () => {
+  it('keeps every header label associated with its own control across docked drafts', async () => {
+    const composeStore = useComposeStore();
+    composeStore.identities = [{ id: 1, email: 'sender@example.com' } as any];
+    const recipients = {
+      cc: [{ email: 'copy@example.com' }],
+      bcc: [{ email: 'blind@example.com' }],
+    };
+    const firstId = composeStore.open({ subject: 'First draft', ...recipients });
+    composeStore.open({ subject: 'Second draft', ...recipients });
+    const wrapper = mount(ComposeManager, { attachTo: document.body });
+    mountedWrappers.push(wrapper);
+    await nextTick();
+
+    for (const restoreFirst of [false, true]) {
+      if (restoreFirst) {
+        composeStore.restore(firstId);
+        await nextTick();
+      }
+      const dialogs = wrapper.findAll('.compose-dialog');
+      expect(dialogs).toHaveLength(2);
+      const referencedIds: string[] = [];
+      for (const dialog of dialogs) {
+        const fromId = dialog.get('.from-picker__summary').attributes('aria-labelledby');
+        const fromLabel = document.getElementById(fromId!);
+        expect(fromLabel?.textContent).toBe('From');
+        expect(dialog.element.contains(fromLabel)).toBe(true);
+        referencedIds.push(fromId!);
+
+        const labels = dialog.findAll('.row > label[for]');
+        expect(labels.map((label) => label.text())).toEqual(['To', 'Cc', 'Bcc', 'Subject']);
+        for (const label of labels) {
+          const inputId = label.attributes('for');
+          const input = document.getElementById(inputId!);
+          expect(input?.tagName).toBe('INPUT');
+          expect(dialog.element.contains(input)).toBe(true);
+          referencedIds.push(inputId!);
+        }
+      }
+      expect(new Set(referencedIds).size).toBe(referencedIds.length);
+    }
+  });
+
   it('names the dialog, subject, and message body', async () => {
     const { wrapper } = await mountOpenCompose();
     const dialog = wrapper.get('[role="dialog"]');

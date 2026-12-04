@@ -1,3 +1,4 @@
+import { t, errorDescription, sourceText } from '../i18n/messages';
 /**
  * Compose state. Holds the in-flight draft and the identity picker.
  * Send is implemented as a pending_mutations row plus a drainOutbox
@@ -86,11 +87,28 @@ export type RecipientField = 'to' | 'cc' | 'bcc';
 type PendingDiscardIntent = 'discard-all' | 'keep-confirmed';
 
 export const RECIPIENT_FIELDS: readonly RecipientField[] = ['to', 'cc', 'bcc'];
-export const INVALID_RECIPIENT_MESSAGE =
-  'Fix invalid recipients before saving or sending this message.';
-export const UNCHECKPOINTED_ATTACHMENT_MESSAGE =
-  'Some attachments have not reached the draft. Wait for uploads to finish, '
-  + 'then retry or remove failed attachments.';
+const INVALID_RECIPIENT_KEY = 'composeStore.fixInvalidRecipientsBeforeSavingOrSendingThisMessage';
+export const INVALID_RECIPIENT_MESSAGE = sourceText(INVALID_RECIPIENT_KEY);
+export const UNFINISHED_ATTACHMENT_MESSAGE =
+  sourceText('composeStore.someAttachmentsHaveNotFinishedUploadingWaitForThemCombined');
+const invalidRecipientIssue = Symbol('invalid recipients');
+type ComposeIssue = string | typeof invalidRecipientIssue | null;
+
+function describeComposeIssue(issue: ComposeIssue): string | null {
+  return issue === invalidRecipientIssue ? t(INVALID_RECIPIENT_KEY) : issue;
+}
+/** Share of an attachment's progress bar covered by the byte upload; the draft save fills the rest. */
+const ATTACHMENT_UPLOAD_PROGRESS_SHARE = 90;
+
+/**
+ * What an attachment row shows. An attachment is finished only once a
+ * confirmed draft holds it (AT-4.3), so a completed byte upload still
+ * reads as uploading until that save lands.
+ */
+export type ComposeAttachmentProgress =
+  | { state: 'uploading'; progress: number }
+  | { state: 'failed'; error: string }
+  | { state: 'attached' };
 
 export type { ComposeAttachment, ComposeAttachmentSource, ComposeAttachmentStatus };
 
@@ -220,6 +238,8 @@ export interface ComposeSession {
   dockedSendFailure: boolean;
   error: string | null;
   saveError: string | null;
+  errorIssue: ComposeIssue;
+  saveErrorIssue: ComposeIssue;
   isSaving: boolean;
   isDiscarding: boolean;
   closePromptOpen: boolean;
@@ -263,6 +283,10 @@ function assertNeverOpenOrigin(value: never): never {
   throw new Error(`Unhandled compose open origin: ${String(value)}`);
 }
 
+function assertNeverAttachmentStatus(value: never): never {
+  throw new Error(`Unhandled attachment status: ${String(value)}`);
+}
+
 export function isExpandedPresentation(presentation: ComposePresentation): boolean {
   switch (presentation) {
     case COMPOSE_PRESENTATION.EXPANDED:
@@ -280,7 +304,7 @@ export function sessionLabel(session: ComposeSession): string {
   const subject = session.draft.subject.trim();
   if (subject) return subject;
   const recipient = session.draft.to[0] ?? session.draft.cc[0] ?? session.draft.bcc[0];
-  return recipient?.name?.trim() || recipient?.email || 'New message';
+  return recipient?.name?.trim() || recipient?.email || t('composeStore.newMessage');
 }
 
 function makeSessionId(): string {
@@ -321,7 +345,7 @@ function composeAttachmentsFromBody(
       partId: attachment.part_id || null,
       error: attachment.blob_id
         ? null
-        : 'This attachment is missing its server data. Remove it or select the file again.',
+        : t('composeStore.thisAttachmentIsMissingItsServerDataRemoveIt'),
       progress: attachment.blob_id ? 100 : 0,
     }));
 }
@@ -599,7 +623,7 @@ export const useComposeStore = defineStore('compose', () => {
     accountId: () => authStore.accountId,
     repo: () => repo,
     touchSession,
-    saveDraft,
+    saveDraft: (sessionId) => saveDraft(sessionId, { forAttachment: true }),
     unblockAutosave: (sessionId) => {
       runtimeFor(sessionId).blocked = false;
     },
@@ -607,7 +631,6 @@ export const useComposeStore = defineStore('compose', () => {
   const {
     isAttachmentBusy,
     addAttachments,
-    retryAttachment,
     cancelAttachment,
     removeAttachment,
   } = attachmentController;
@@ -1218,6 +1241,7 @@ export const useComposeStore = defineStore('compose', () => {
   function canonicalSessionJson(
     session: ComposeSession,
     attachmentClientIds: ReadonlySet<string> | null = null,
+    { pendingRecipients = true } = {},
   ): string {
     const identity = identityForSession(session);
     const recipients = (field: RecipientField) => ({
@@ -1225,7 +1249,7 @@ export const useComposeStore = defineStore('compose', () => {
         'email' in entry
           ? { email: entry.email, name: entry.name ?? '' }
           : { invalid: true, text: entry.text }),
-      pending: session.pendingRecipientText[field],
+      pending: pendingRecipients ? session.pendingRecipientText[field] : '',
     });
     return JSON.stringify({
       identity: session.unresolvedFrom?.email
@@ -1266,8 +1290,13 @@ export const useComposeStore = defineStore('compose', () => {
     );
   }
 
+  /** The session as a draft save writes it: ready attachments, committed recipients only. */
   function canonicalReadySessionJson(session: ComposeSession): string {
-    return canonicalSessionJson(session, readyAttachmentClientIds(session));
+    return canonicalSessionJson(
+      session,
+      readyAttachmentClientIds(session),
+      { pendingRecipients: false },
+    );
   }
 
   function isSessionSaveableDirty(sessionId: string): boolean {
@@ -1461,14 +1490,18 @@ export const useComposeStore = defineStore('compose', () => {
     nextDraft.htmlBody = stripInternalProvenanceHtml(initialEditorHtml);
     const id = makeSessionId();
     sessionGeneration += 1;
-    const session: ComposeSession = reactive({
+    const session = reactive<ComposeSession>({
       id,
       presentation: COMPOSE_PRESENTATION.EXPANDED,
       status: COMPOSE_STATE.EDITING,
       sendingScheduledAt: null,
       dockedSendFailure: false,
-      error: null,
-      saveError: null,
+      errorIssue: null,
+      saveErrorIssue: null,
+      get error() { return describeComposeIssue(this.errorIssue); },
+      set error(value) { this.errorIssue = value; },
+      get saveError() { return describeComposeIssue(this.saveErrorIssue); },
+      set saveError(value) { this.saveErrorIssue = value; },
       isSaving: false,
       isDiscarding: false,
       closePromptOpen: false,
@@ -1639,8 +1672,8 @@ export const useComposeStore = defineStore('compose', () => {
         .map((entry) => entry.text);
     }
     if (!hasInvalidRecipientPills(session)) {
-      if (session.saveError === INVALID_RECIPIENT_MESSAGE) session.saveError = null;
-      if (session.error === INVALID_RECIPIENT_MESSAGE) session.error = null;
+      if (session.saveErrorIssue === invalidRecipientIssue) session.saveError = null;
+      if (session.errorIssue === invalidRecipientIssue) session.error = null;
     }
   }
 
@@ -1878,21 +1911,21 @@ export const useComposeStore = defineStore('compose', () => {
         && result?.errorType === 'blobNotFound') {
       const released = await releaseBlobFailedDraftMutation(session);
       if (!released) {
-        session.saveError = 'Draft could not be saved.';
+        session.saveError = t('composeStore.draftCouldNotBeSaved');
         return false;
       }
       const clientIds = attachmentIdsForBlobFailure(request, result);
       const needsReselection = attachmentController.markBlobsMissing(session, clientIds);
       session.saveError = needsReselection
-        ? 'An attachment is no longer available. Remove it and select the file again.'
+        ? t('composeStore.anAttachmentIsNoLongerAvailableRemoveItAnd')
         : clientIds.length > 0
-          ? 'An attachment upload expired. Retry the attachment.'
-          : 'Draft image data expired. Retry saving the draft.';
+          ? t('composeStore.anAttachmentUploadExpiredRetryTheAttachment')
+          : t('composeStore.draftImageDataExpiredRetrySavingTheDraft');
       return false;
     }
     if (!(result?.succeeded > 0 && result?.failed === 0)
         || typeof detail?.emailId !== 'string') {
-      session.saveError = 'Draft could not be saved.';
+      session.saveError = t('composeStore.draftCouldNotBeSaved');
       return false;
     }
     const current = sessionById(session.id);
@@ -1944,11 +1977,7 @@ export const useComposeStore = defineStore('compose', () => {
       }
     }
     current.seedJson = checkpointJson;
-    current.saveError = hasInvalidRecipientPills(current)
-      ? INVALID_RECIPIENT_MESSAGE
-      : current.attachments.some((attachment) => !attachment.canonicalBlobId)
-        ? UNCHECKPOINTED_ATTACHMENT_MESSAGE
-        : null;
+    current.saveErrorIssue = hasInvalidRecipientPills(current) ? invalidRecipientIssue : null;
     current.failedSaveMutationId = null;
     current.failedSaveSeedJson = null;
     current.failedSaveRequest = null;
@@ -1958,6 +1987,7 @@ export const useComposeStore = defineStore('compose', () => {
   async function retryFailedDraftSave(
     session: ComposeSession,
     runtime: ReturnType<typeof runtimeFor>,
+    forAttachment: boolean,
   ): Promise<boolean> {
     if (!repo
         || authStore.accountId == null
@@ -1986,7 +2016,7 @@ export const useComposeStore = defineStore('compose', () => {
           result,
         );
       } catch (retryError: any) {
-        session.saveError = retryError?.message ?? 'Draft could not be saved.';
+        session.saveError = retryError?.message ?? t('composeStore.draftCouldNotBeSaved');
         session.error = session.saveError;
         return false;
       }
@@ -2001,7 +2031,7 @@ export const useComposeStore = defineStore('compose', () => {
       return false;
     }
     if (isSessionSaveableDirty(session.id)) {
-      return saveDraft(session.id, { explicit: true });
+      return saveDraft(session.id, { explicit: true, forAttachment });
     }
     return true;
   }
@@ -2066,9 +2096,14 @@ export const useComposeStore = defineStore('compose', () => {
     return { ok: true, mutationId, parked: false };
   }
 
+  /**
+   * `forAttachment` saves on behalf of an attachment, which is unfinished
+   * until a draft holds it (AT-4.8): it neither waits for nor commits
+   * recipient text the user is still typing.
+   */
   async function saveDraft(
     sessionId: string | null = activeSessionId.value,
-    { explicit = false } = {},
+    { explicit = false, forAttachment = false } = {},
   ): Promise<boolean> {
     const session = sessionById(sessionId);
     if (!session) return false;
@@ -2077,10 +2112,12 @@ export const useComposeStore = defineStore('compose', () => {
       return false;
     }
     if (runtime.blocked) {
-      return explicit ? retryFailedDraftSave(session, runtime) : false;
+      return explicit ? retryFailedDraftSave(session, runtime, forAttachment) : false;
     }
-    if (explicit) commitPendingRecipientText(session);
-    else if (hasPendingRecipientText(session)) return false;
+    if (!forAttachment) {
+      if (explicit) commitPendingRecipientText(session);
+      else if (hasPendingRecipientText(session)) return false;
+    }
     clearAutosaveTimer(session.id);
     if (runtime.inFlight) {
       runtime.queued = true;
@@ -2088,7 +2125,7 @@ export const useComposeStore = defineStore('compose', () => {
       if (!prior && explicit) return false;
       const current = sessionById(session.id);
       if (!current || !isSessionSaveableDirty(session.id)) return prior;
-      return saveDraft(session.id, { explicit });
+      return saveDraft(session.id, { explicit, forAttachment });
     }
     const needsInitialExplicitSave = explicit
       && !session.confirmedRevision
@@ -2096,13 +2133,13 @@ export const useComposeStore = defineStore('compose', () => {
     if (!isSessionSaveableDirty(session.id) && !needsInitialExplicitSave) return true;
     if (!session.confirmedRevision && !isSessionMeaningfullyNonEmpty(session.id)) return true;
     if (!repo || authStore.accountId == null) {
-      session.saveError = 'Draft could not be saved while disconnected.';
+      session.saveError = t('composeStore.draftCouldNotBeSavedWhileDisconnected');
       if (explicit) session.error = session.saveError;
       return false;
     }
     const identity = identityForSession(session);
     if (!identity) {
-      session.saveError = 'Draft could not be saved without a From identity.';
+      session.saveError = t('composeStore.draftCouldNotBeSavedWithoutAFromIdentity');
       if (explicit) session.error = session.saveError;
       return false;
     }
@@ -2133,7 +2170,7 @@ export const useComposeStore = defineStore('compose', () => {
       } catch (saveError: any) {
         const current = sessionById(session.id);
         if (current) {
-          current.saveError = saveError?.message ?? 'Draft could not be saved.';
+          current.saveError = saveError?.message ?? t('composeStore.draftCouldNotBeSaved');
           if (explicit) current.error = current.saveError;
         }
         return false;
@@ -2161,23 +2198,60 @@ export const useComposeStore = defineStore('compose', () => {
     if (!saved) return false;
     const current = sessionById(session.id);
     if (current?.attachments.some((attachment) => !attachment.canonicalBlobId)) {
-      if (hasInvalidRecipientPills(current)) {
-        current.saveError = INVALID_RECIPIENT_MESSAGE;
-        current.error = `${INVALID_RECIPIENT_MESSAGE} ${UNCHECKPOINTED_ATTACHMENT_MESSAGE}`;
-      } else {
-        current.saveError = UNCHECKPOINTED_ATTACHMENT_MESSAGE;
-        current.error = UNCHECKPOINTED_ATTACHMENT_MESSAGE;
-      }
+      current.error = hasInvalidRecipientPills(current)
+        ? t('composeStore.invalidRecipientsAndUnfinishedAttachments')
+        : t('composeStore.someAttachmentsHaveNotFinishedUploadingWaitForThemCombined');
       return false;
     }
     return close(session.id);
   }
 
-  function uncheckpointedAttachmentCount(
+  function unfinishedAttachmentCount(
     sessionId: string | null = activeSessionId.value,
   ): number {
     const session = sessionById(sessionId);
     return session?.attachments.filter((attachment) => !attachment.canonicalBlobId).length ?? 0;
+  }
+
+  function attachmentProgress(
+    attachment: ComposeAttachment,
+    sessionId: string | null = activeSessionId.value,
+  ): ComposeAttachmentProgress {
+    switch (attachment.status) {
+      case 'uploading':
+        return {
+          state: 'uploading',
+          progress: Math.round(attachment.progress * ATTACHMENT_UPLOAD_PROGRESS_SHARE / 100),
+        };
+      case 'failed':
+        return { state: 'failed', error: attachment.error ?? t('composeStore.uploadFailed') };
+      case 'ready': {
+        if (attachment.canonicalBlobId) return { state: 'attached' };
+        const session = sessionById(sessionId);
+        const saveFailed = !!session
+          && !session.isSaving
+          && session.saveErrorIssue != null
+          && session.saveErrorIssue !== invalidRecipientIssue;
+        return saveFailed
+          ? { state: 'failed', get error() { return t('composeStore.couldNotSaveItToTheDraft'); } }
+          : { state: 'uploading', progress: ATTACHMENT_UPLOAD_PROGRESS_SHARE };
+      }
+      default:
+        return assertNeverAttachmentStatus(attachment.status);
+    }
+  }
+
+  /** Re-uploads a failed transfer, or retries the draft save an uploaded attachment is waiting on. */
+  function retryAttachment(
+    clientId: string,
+    sessionId: string | null = activeSessionId.value,
+  ): Promise<boolean> {
+    const session = sessionById(sessionId);
+    const attachment = session?.attachments.find((candidate) => candidate.clientId === clientId);
+    if (session && attachment?.status === 'ready' && !attachment.canonicalBlobId) {
+      return saveDraft(session.id, { explicit: true, forAttachment: true });
+    }
+    return attachmentController.retryAttachment(clientId, sessionId);
   }
 
   function requestClose(sessionId: string | null = activeSessionId.value): boolean {
@@ -2209,7 +2283,7 @@ export const useComposeStore = defineStore('compose', () => {
     if (!sessionById(session.id)) return true;
     const abandoned = await abandonFailedDraftSave(session, 'keep-confirmed');
     if (!abandoned.ok) {
-      session.error = 'Draft could not be abandoned safely.';
+      session.error = t('composeStore.draftCouldNotBeAbandonedSafely');
       runtime.blocked = false;
       return false;
     }
@@ -2234,7 +2308,7 @@ export const useComposeStore = defineStore('compose', () => {
       return close(current.id);
     }
     if (!repo || authStore.accountId == null) {
-      current.error = 'Draft could not be discarded while disconnected.';
+      current.error = t('composeStore.draftCouldNotBeDiscardedWhileDisconnected');
       runtime.blocked = false;
       return false;
     }
@@ -2247,8 +2321,8 @@ export const useComposeStore = defineStore('compose', () => {
         const abandoned = await abandonFailedDraftSave(current, 'discard-all');
         if (!abandoned.ok) {
           current.error = abandoned.parked
-            ? 'Draft copies conflict and could not be discarded safely.'
-            : 'Draft could not be discarded safely.';
+            ? t('composeStore.draftCopiesConflictAndCouldNotBeDiscardedSafely')
+            : t('composeStore.draftCouldNotBeDiscardedSafely');
           runtime.blocked = false;
           return false;
         }
@@ -2276,7 +2350,7 @@ export const useComposeStore = defineStore('compose', () => {
         ? await repo.runMutation(authStore.accountId, mutationId)
         : await repo.drainOutbox(authStore.accountId);
       if (!(result?.succeeded > 0 && result?.failed === 0)) {
-        current.error = 'Draft could not be discarded.';
+        current.error = t('composeStore.draftCouldNotBeDiscarded');
         runtime.blocked = false;
         return false;
       }
@@ -2285,7 +2359,7 @@ export const useComposeStore = defineStore('compose', () => {
       current.isDiscarding = false;
       return close(current.id);
     } catch (discardError: any) {
-      current.error = discardError?.message ?? 'Draft could not be discarded.';
+      current.error = discardError?.message ?? t('composeStore.draftCouldNotBeDiscarded');
       runtime.blocked = false;
       return false;
     } finally {
@@ -2541,14 +2615,14 @@ export const useComposeStore = defineStore('compose', () => {
       gesture === prefillGeneration && authStore.accountId === accountId;
     if (typeof repo.isEmailClaimedBySend === 'function'
         && await repo.isEmailClaimedBySend(accountId, message.remote_id)) {
-      setNotice('This draft belongs to a send whose outcome is still being resolved.');
+      setNotice(t('composeStore.thisDraftBelongsToASendWhoseOutcomeIs'));
       return null;
     }
     if (!stillCurrent()) return null;
     const completedBody = await completeDraftBody(body);
     if (!stillCurrent()) return null;
     if (!completedBody) {
-      setNotice('This draft body could not be loaded completely, so it was not opened for editing.');
+      setNotice(t('composeStore.thisDraftBodyCouldNotBeLoadedCompletelySo'));
       return null;
     }
     const addressRows = await repo.listMessageAddresses(message.id);
@@ -2611,12 +2685,15 @@ export const useComposeStore = defineStore('compose', () => {
     return session.id;
   }
 
-  function failSend(message: string, sessionId: string | null = activeSessionId.value): false {
+  function failSend(
+    issue: NonNullable<ComposeIssue>,
+    sessionId: string | null = activeSessionId.value,
+  ): false {
     const session = sessionById(sessionId);
     if (session) {
       session.status = COMPOSE_STATE.FAILED;
       session.sendingScheduledAt = null;
-      session.error = message;
+      session.errorIssue = issue;
       const runtime = autosaveRuntime.get(session.id);
       if (runtime) {
         runtime.blocked = false;
@@ -2633,29 +2710,27 @@ export const useComposeStore = defineStore('compose', () => {
       }
     } else {
       fallbackStatus.value = COMPOSE_STATE.FAILED;
-      fallbackError.value = message;
+      fallbackError.value = describeComposeIssue(issue);
     }
     return false;
   }
 
   function attachmentSendError(session: ComposeSession): string | null {
     if (session.attachmentPreflights.length > 0) {
-      return 'Wait for attachment checks to finish before sending.';
+      return t('composeStore.waitForAttachmentChecksToFinishBeforeSending');
     }
     const uploading = session.attachments.find((attachment) => attachment.status === 'uploading');
     if (uploading) {
-      return `Wait for "${sanitizeAttachmentFilename(uploading.name)}" `
-        + 'to finish uploading before sending.';
+      return t('composeStore.waitForCombined', { arg1: sanitizeAttachmentFilename(uploading.name) });
     }
     const failed = session.attachments.find((attachment) => attachment.status === 'failed');
     if (failed) {
-      return `Retry or remove "${sanitizeAttachmentFilename(failed.name)}" before sending.`;
+      return t('composeStore.retryOrRemoveBeforeSending', { value1: sanitizeAttachmentFilename(failed.name) });
     }
     const missing = session.attachments.find((attachment) =>
       !(attachment.canonicalBlobId ?? attachment.uploadBlobId));
     if (missing) {
-      return `"${sanitizeAttachmentFilename(missing.name)}" has no uploaded data. `
-        + 'Retry or remove it before sending.';
+      return t('composeStore.hasNoUploadedDataCombined', { arg1: sanitizeAttachmentFilename(missing.name) });
     }
     return null;
   }
@@ -2739,11 +2814,11 @@ export const useComposeStore = defineStore('compose', () => {
     const initialAttachmentError = attachmentSendError(session);
     if (initialAttachmentError) return failSend(initialAttachmentError, session.id);
     if (runtimeFor(session.id).blocked && session.saveError) {
-      return failSend('Resolve the draft save failure before sending.', session.id);
+      return failSend(t('composeStore.resolveTheDraftSaveFailureBeforeSending'), session.id);
     }
-    if (!repo || authStore.accountId == null) return failSend('Not connected.', session.id);
+    if (!repo || authStore.accountId == null) return failSend(t('composeStore.notConnected'), session.id);
     const identity = identityForSession(session);
-    if (!identity) return failSend('No identities are configured.', session.id);
+    if (!identity) return failSend(t('composeStore.noIdentitiesAreConfigured'), session.id);
     commitPendingRecipientText(session);
     const sessionDraft = session.draft;
     // Report what could not be read before anything else: a fragment left
@@ -2752,12 +2827,12 @@ export const useComposeStore = defineStore('compose', () => {
     // for (CS-2.4).
     const rejected = RECIPIENT_FIELDS.flatMap((field) => session.rejectedRecipients[field]);
     if (rejected.length > 0) {
-      return failSend(INVALID_RECIPIENT_MESSAGE, session.id);
+      return failSend(invalidRecipientIssue, session.id);
     }
     // Any of the three carries the message, so requiring To would refuse a
     // send the user has every right to make (CS-2.2).
     const sessionRecipientCount = userRecipientCount(session);
-    if (sessionRecipientCount === 0) return failSend('Add at least one recipient.', session.id);
+    if (sessionRecipientCount === 0) return failSend(t('composeStore.addAtLeastOneRecipient'), session.id);
 
     const folders = mailStore.folders as FolderRow[];
     const findByRole = (role: MailboxRole) => folders.find((f) => f.role === role);
@@ -2802,10 +2877,10 @@ export const useComposeStore = defineStore('compose', () => {
       session.status = COMPOSE_STATE.SENT;
       close(session.id);
       setNotice(scheduledAt
-        ? 'Message scheduled.'
+        ? t('composeStore.messageScheduled')
         : filed === false
-          ? 'Message sent. It will be visible in your Sent folder shortly.'
-          : 'Message sent.');
+          ? t('composeStore.messageSentItWillBeVisibleInYourSent')
+          : t('composeStore.messageSent'));
     };
     try {
       const captured = capturedAttachments(session);
@@ -2863,7 +2938,7 @@ export const useComposeStore = defineStore('compose', () => {
       if (accepted) {
         // Closed at acceptance; only the filing report is still of use.
         if (result.result?.filed === false && !scheduledAt) {
-          setNotice('Message sent. It will be visible in your Sent folder shortly.');
+          setNotice(t('composeStore.messageSentItWillBeVisibleInYourSent'));
         }
         return true;
       }
@@ -2893,10 +2968,8 @@ export const useComposeStore = defineStore('compose', () => {
           session.status = COMPOSE_STATE.IDLE;
           close(session.id);
           setNotice(scheduledAt
-            ? 'Could not confirm this schedule. If it was accepted it is in '
-              + 'your Scheduled folder; if not, the message is in Drafts.'
-            : 'Could not confirm this send. If it went out it is in your '
-              + 'Sent folder; if not, the message is in Drafts.');
+            ? t('composeStore.couldNotConfirmThisScheduleIfItWasAcceptedCombined', {  })
+            : t('composeStore.couldNotConfirmThisSendIfItWentOutCombined', {  }));
           return false;
         }
         if (unknown) {
@@ -2906,10 +2979,8 @@ export const useComposeStore = defineStore('compose', () => {
           // after checking Sent, sending again is the user's call (CS-1.9).
           return failSend(
             scheduledAt
-              ? 'Could not confirm whether this message was scheduled. Check '
-                + 'your Scheduled folder before scheduling it again.'
-              : 'Could not confirm whether this message was sent. Check your '
-                + 'Sent folder before sending it again.',
+              ? t('composeStore.couldNotConfirmWhetherThisMessageWasScheduledCheckCombined', {  })
+              : t('composeStore.couldNotConfirmWhetherThisMessageWasSentCheckCombined', {  }),
             session.id,
           );
         }
@@ -2918,10 +2989,10 @@ export const useComposeStore = defineStore('compose', () => {
           const needsReselection = attachmentController.markBlobsMissing(session, clientIds);
           const failed = failSend(
             needsReselection
-              ? 'An attachment is no longer available. Remove it and select the file again.'
+              ? t('composeStore.anAttachmentIsNoLongerAvailableRemoveItAnd')
               : clientIds.length > 0
-                ? 'An attachment upload expired. Retry the attachment.'
-                : 'Inline image data expired. Send again to retry it.',
+                ? t('composeStore.anAttachmentUploadExpiredRetryTheAttachment')
+                : t('composeStore.inlineImageDataExpiredSendAgainToRetryIt'),
             session.id,
           );
           runtimeFor(session.id).blocked = attachmentController.hasBlobFailure(session);
@@ -2934,11 +3005,11 @@ export const useComposeStore = defineStore('compose', () => {
           const description = await readMutationErrorDescription(mutation?.id);
           return failSend(
             description
-              ?? 'Could not schedule this message; the draft remains available.',
+              ?? t('composeStore.couldNotScheduleThisMessageTheDraftRemainsAvailable'),
             session.id,
           );
         }
-        return failSend('Send failed; the message stays in your outbox.', session.id);
+        return failSend(t('composeStore.sendFailedTheMessageStaysInYourOutbox'), session.id);
       }
       if (!stillCurrent()) return true;
       acceptSend(result.result?.filed);
@@ -2962,9 +3033,7 @@ export const useComposeStore = defineStore('compose', () => {
     try {
       const failed = await repo.getPendingMutationError(mutationId);
       const error = failed?.error_json ? JSON.parse(failed.error_json) : null;
-      return typeof error?.description === 'string'
-        ? error.description
-        : (typeof error?.message === 'string' ? error.message : null);
+      return errorDescription(error) ?? (typeof error?.message === 'string' ? error.message : null);
     } catch {
       return null;
     }
@@ -2989,13 +3058,13 @@ export const useComposeStore = defineStore('compose', () => {
     try {
       if (!canScheduleSend.value) {
         return failSend(
-          'Scheduled sending is not supported by this account.',
+          t('composeStore.scheduledSendingIsNotSupportedByThisAccount'),
           session.id,
         );
       }
       const selectedTimeZone = timeZone ?? settingsStore.get('timeZone');
       if (!isUsableTimeZone(selectedTimeZone)) {
-        return failSend('Choose a valid time zone.', session.id);
+        return failSend(t('composeStore.chooseAValidTimeZone'), session.id);
       }
       const target = validateScheduleTarget({
         targetAt,
@@ -3045,7 +3114,8 @@ export const useComposeStore = defineStore('compose', () => {
     dismissSendFailureNotice,
     isSessionDirty,
     isSessionMeaningfullyNonEmpty,
-    uncheckpointedAttachmentCount,
+    unfinishedAttachmentCount,
+    attachmentProgress,
     isAttachmentBusy,
     setBodyContent,
     updateTrackedOrigins,

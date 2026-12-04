@@ -29,6 +29,30 @@ leader-elected `DedicatedWorker` fallback for browsers that do not ship
 SharedWorker (e.g. Android Chrome); that fallback is not implemented.
 Missing SharedWorker fails boot.
 
+## Staff worker diagnostics
+
+Staff settings shows the worker's monotonic uptime and a
+five-second status RPC round trip. Status runs outside the SQLite queue, so
+its timing measures worker scheduling and message delivery rather than a
+database query. The message-content RPC separately records its full
+request-to-reply duration in `Repository`, including cache reads, server
+fetches, compose recovery reads, and delivery back to the tab. Only the last twenty durations are
+retained, without message identifiers or content.
+
+Manual reset blocks new work and gives cleanup up to five seconds to finish
+account startup, stop sync and outbox runners, drain accepted RPC and storage
+work, and close SQLite. Cleanup failure or timeout still closes the worker.
+The worker then notifies connected
+tabs and calls `self.close()`; those tabs reload and open a new worker.
+The cache is not cleared. Reset can interrupt pending mutations; it makes no
+guarantee about their completion. Unsaved tab state is lost on reload, which
+the staff control calls out. This is a manual recovery action for a responsive
+but degraded worker, not a watchdog for a blocked worker event loop.
+
+The lifecycle follows the [HTML worker model](https://html.spec.whatwg.org/multipage/workers.html#the-worker's-lifetime).
+When cleanup completes, closing the database releases the VFS's exclusive lock before a new worker
+opens it; see the [wa-sqlite locking discussion](https://github.com/rhashimoto/wa-sqlite/discussions/55).
+
 ## Storage backend
 
 The SQLite database is backed by IndexedDB through wa-sqlite's
@@ -171,7 +195,7 @@ partial count with the JMAP error type. This differs from R-3.14's
 still-outstanding requirement for one durable row per wire chunk and
 stopping after the first failed chunk.
 
-## JMAP edge bridge
+## JMAP WebSocket authentication bridge
 
 Browsers cannot set `Authorization` on `new WebSocket(url, protocols)`,
 and JMAP `/jmap/ws` (RFC 8887) authenticates only via that header.
@@ -181,16 +205,11 @@ The Cloudflare Worker at `infra/jmap-bridge/` accepts
 the credential from the forwarded URL, sets the upstream
 `Authorization` header, and proxies the WebSocket.
 
-The same Worker fronts `/.well-known/jmap` and `/jmap/*` over HTTP
-on the `jmap.*.thundermail.com` hostnames. The bridge owns CORS
-itself: it allowlists the webmail origins (plus localhost on stage
-for vite dev), short-circuits preflights, and echoes back
-`Access-Control-Allow-Origin` only when the request `Origin` is in
-the allowlist — so the SPA's JMAP calls work cross-origin without
-needing Stalwart's CORS to be touched. It rewrites session-document
-URLs from `mail.*` to `jmap.*` for both HTTP fields and the WebSocket
-capability so every URL the client subsequently dereferences stays
-inside the bridge.
+HTTP session discovery, JMAP requests, uploads, and downloads go directly
+to `mail.*.thundermail.com`. Stalwart supplies the CORS headers and session
+URLs. WebSocket traffic keeps using the existing
+`jmap.*.thundermail.com/jmap/ws` authentication bridge. The Worker's HTTP
+proxy remains deployed for older clients until a later cleanup.
 
 The sync host binds `fetch` to `globalThis` so Firefox SharedWorker
 does not throw `WorkerGlobalScope`. `WebSocket` is passed through as
@@ -378,6 +397,5 @@ WebSocket via the proxy described above.
   handling.
 - `src/components/MessageList.vue`: virtualized list using
   `@tanstack/vue-virtual`.
-- `infra/jmap-bridge/`: Cloudflare Worker fronting both halves of
-  the JMAP transport on `jmap.*`: the HTTP proxy with first-party
-  CORS and the WebSocket auth bridge at `/jmap/ws`.
+- `infra/jmap-bridge/`: Cloudflare WebSocket authentication Worker
+  at `jmap.*.thundermail.com/jmap/ws`, with its legacy HTTP proxy retained.

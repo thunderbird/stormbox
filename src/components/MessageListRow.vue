@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../i18n/messages';
 /**
  * One positioned message-list row. Owns the row's markup and styling so
  * every list surface renders the same row;
@@ -30,6 +31,7 @@ const props = withDefaults(defineProps<{
   start: number;
   size: number;
   focused?: boolean;
+  cursor?: boolean;
   selected?: boolean;
   dragging?: boolean;
   showsRecipients?: boolean;
@@ -47,7 +49,7 @@ const props = withDefaults(defineProps<{
    * hover. The star keeps its slot when the row is not hovered so a
    * starred message shows its star in the same place; the summary
    * reserves a slot for tag and star and the date sits under archive and
-   * delete. Pointer-only: the buttons are not Tab stops. The
+   * delete. The grid manages keyboard focus for these buttons. The
    * single-column layout has no hover menu; it always shows the star
    * (set or not) and never tag, archive or delete.
    */
@@ -67,6 +69,7 @@ const props = withDefaults(defineProps<{
   tagDefinitions?: ReadonlyArray<MessageTagDefinition>;
 }>(), {
   focused: false,
+  cursor: false,
   selected: false,
   dragging: false,
   showsRecipients: false,
@@ -100,22 +103,34 @@ const isUnread = computed(() => Number(props.message.is_seen) === 0);
 const isFlagged = computed(() => Number(props.message.is_flagged) === 1);
 const tags = computed(() => resolveMessageTags(props.message.keywords_json, props.tagDefinitions));
 const tagStackLabel = computed(() => (
-  tags.value.length === 0 ? 'Tag' : `Tags: ${tags.value.map((tag) => tag.name).join(', ')}`
+  tags.value.length === 0 ? t('messageListRow.tag') : t('messageListRow.tags', { value1: tags.value.map((tag) => tag.name).join(', ') })
 ));
 const correspondent = computed(() => rowCorrespondent(props.message, props.showsRecipients));
 const avatar = computed(() => senderAvatar(correspondent.value));
 const label = computed(() => correspondentLabel(props.message, props.showsRecipients));
 const dateText = computed(() => fmtDate(rowTimestamp(props.message, props.sort)));
+const rowLabel = computed(() => [
+  label.value,
+  props.message.subject || t('messageListRow.noSubject'),
+  dateText.value,
+  isUnread.value ? t('messageListRow.unread') : '',
+  isFlagged.value ? t('messageListRow.starred') : '',
+  Number(props.message.has_attachment) === 1 ? t('messageListRow.hasAttachments') : '',
+  tags.value.length > 0 ? tagStackLabel.value : '',
+].filter(Boolean).join(', '));
 </script>
 
 <template>
   <li
     :id="`${domIdPrefix}${message.id}`"
     :data-index="index"
-    role="option"
+    role="row"
+    :aria-rowindex="index + 1"
+    :aria-label="rowLabel"
     :aria-selected="selected"
     :class="{
       'is-focused': focused,
+      'is-cursor': cursor,
       'is-selected': selected,
       'is-dragging': dragging,
       'is-unread': isUnread,
@@ -132,17 +147,27 @@ const dateText = computed(() => fmtDate(rowTimestamp(props.message, props.sort))
   >
     <div
       class="msg-list__item"
-      :class="{ 'msg-list__item--hover-actions': hoverActions }"
-      tabindex="-1"
+      :class="{ 'msg-list__item--hover-actions': hoverActions, 'has-tag-menu': tagMenuOpen }"
+      role="gridcell"
       :draggable="draggable && !isScheduledMessage(message)"
       @click="emit('row-click', $event)"
       @dragstart="emit('dragstart', $event)"
       @dragend="emit('dragend', $event)"
     >
+      <button
+        type="button"
+        class="msg-list__open"
+        data-message-control
+        tabindex="-1"
+        :aria-label="t('messageListRow.openMessage', { value1: message.subject || t('messageListRow.noSubject'), value2: label })"
+      />
       <div class="msg-list__state">
         <label v-if="selectable" class="msg-list__check" draggable="false" @click.stop>
           <input
             type="checkbox"
+            data-message-control
+            tabindex="-1"
+            :aria-label="t('messageListRow.selectMessage', { value1: message.subject || t('messageListRow.noSubject'), value2: label })"
             :checked="selected"
             @click="emit('checkbox-click', $event)"
           />
@@ -150,7 +175,7 @@ const dateText = computed(() => fmtDate(rowTimestamp(props.message, props.sort))
         <span
           v-if="isUnread"
           class="msg-list__unread-dot"
-          aria-label="Unread"
+          aria-hidden="true"
         />
       </div>
       <div
@@ -173,7 +198,7 @@ const dateText = computed(() => fmtDate(rowTimestamp(props.message, props.sort))
       <div class="msg-list__content">
         <div class="msg-list__summary">
           <span class="msg-list__from">{{ label }}</span>
-          <span class="msg-list__subject">{{ message.subject || '(no subject)' }}</span>
+          <span class="msg-list__subject">{{ message.subject || t('messageListRow.noSubject') }}</span>
           <span class="msg-list__icons">
             <Star v-if="isFlagged && !hoverActions" :size="13" :stroke-width="2" class="msg-list__star" />
             <Paperclip v-if="Number(message.has_attachment) === 1" :size="13" :stroke-width="1.75" class="msg-list__attach" />
@@ -199,6 +224,7 @@ const dateText = computed(() => fmtDate(rowTimestamp(props.message, props.sort))
               class="msg-list__action msg-list__action--tag"
               :class="{ 'is-tagged': tags.length > 0 }"
               tabindex="-1"
+              data-message-control
               :title="tagStackLabel"
               :aria-label="tagStackLabel"
               aria-haspopup="dialog"
@@ -213,20 +239,22 @@ const dateText = computed(() => fmtDate(rowTimestamp(props.message, props.sort))
               class="msg-list__action msg-list__action--star"
               :class="{ 'msg-list__action--starred': isFlagged }"
               tabindex="-1"
-              :title="isFlagged ? 'Unstar' : 'Star'"
-              :aria-label="isFlagged ? 'Unstar' : 'Star'"
+              data-message-control
+              :title="isFlagged ? t('messageListRow.unstar') : t('messageListRow.star')"
+              :aria-label="isFlagged ? t('messageListRow.unstar') : t('messageListRow.star')"
               :aria-pressed="isFlagged"
               @click="emit('star')"
             >
-              <Star :size="17" :stroke-width="1.75" :fill="isFlagged ? 'currentColor' : 'none'" />
+              <Star :size="17" :stroke-width="1.75" :fill="isFlagged ? '#facc15' : 'none'" />
             </button>
             <button
               v-if="archiveAction"
               type="button"
               class="msg-list__action"
               tabindex="-1"
-              title="Archive"
-              aria-label="Archive"
+              data-message-control
+              :title="t('messageListRow.archive')"
+              :aria-label="t('messageListRow.archive')"
               @click="emit('archive')"
             >
               <span class="msg-list__action-icon--folder" aria-hidden="true" v-html="archiveIcon" />
@@ -236,8 +264,9 @@ const dateText = computed(() => fmtDate(rowTimestamp(props.message, props.sort))
               type="button"
               class="msg-list__action msg-list__action--danger"
               tabindex="-1"
-              title="Delete"
-              aria-label="Delete"
+              data-message-control
+              :title="t('messageListRow.delete')"
+              :aria-label="t('messageListRow.delete')"
               @click="emit('delete')"
             >
               <Trash2 :size="18" :stroke-width="1.65" />
@@ -297,9 +326,54 @@ const dateText = computed(() => fmtDate(rowTimestamp(props.message, props.sort))
   user-select: none;
   -webkit-user-select: none;
 }
-.msg-list__item:hover { background: var(--rowHover); }
+.msg-list__item:hover,
+.msg-list__item:focus-within,
+.msg-list__item.has-tag-menu { background: var(--rowHover); }
+.msg-list__scroller:focus-visible .is-cursor .msg-list__item {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.msg-list__open {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.msg-list__state,
+.msg-list__avatar,
+.msg-list__content {
+  pointer-events: none;
+}
+.msg-list__check,
+.msg-list__content [data-row-tags] {
+  pointer-events: auto;
+}
 .msg-list__content {
   min-width: 0;
+}
+.msg-list__open:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.msg-list__action:focus-visible,
+.msg-list__check input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.msg-list__item.has-tag-menu .msg-list__action--tag,
+.msg-list__item:focus-within .msg-list__action--tag {
+  visibility: visible;
+}
+.msg-list__item:focus-within .msg-list__check {
+  opacity: 1;
+}
+.msg-list__item:focus-within .msg-list__unread-dot {
+  opacity: 0;
 }
 
 /* The action overlay is centred on the summary line, over its last three
@@ -323,6 +397,7 @@ const dateText = computed(() => fmtDate(rowTimestamp(props.message, props.sort))
   pointer-events: none;
 }
 .msg-list__action {
+  position: relative;
   display: inline-grid;
   place-items: center;
   width: 34px;
@@ -351,11 +426,18 @@ const dateText = computed(() => fmtDate(rowTimestamp(props.message, props.sort))
 @media (min-width: 640px) {
   /* Inherit down the chain so the overlay matches hover, focused and
      selected row fills alike. */
+  .msg-list__item--hover-actions.has-tag-menu .msg-list__content,
+  .msg-list__item--hover-actions.has-tag-menu .msg-list__summary,
+  .msg-list__item--hover-actions.has-tag-menu .msg-list__actions,
+  .msg-list__item--hover-actions:focus-within .msg-list__content,
+  .msg-list__item--hover-actions:focus-within .msg-list__summary,
+  .msg-list__item--hover-actions:focus-within .msg-list__actions,
   .msg-list__item--hover-actions:hover .msg-list__content,
   .msg-list__item--hover-actions:hover .msg-list__summary,
   .msg-list__item--hover-actions:hover .msg-list__actions {
     background: inherit;
   }
+  .msg-list__item--hover-actions:focus-within .msg-list__action,
   .msg-list__item--hover-actions:hover .msg-list__action {
     visibility: visible;
   }
@@ -372,17 +454,17 @@ const dateText = computed(() => fmtDate(rowTimestamp(props.message, props.sort))
     display: none;
   }
 }
-.msg-list__action:hover {
-  background: color-mix(in srgb, var(--text) 10%, transparent);
+.msg-list__action:hover:where(:not(:disabled)) {
+  background: var(--control-hover-bg);
   color: var(--text);
 }
 .msg-list__action--starred,
 .msg-list__action--starred:hover {
-  color: #f5b700;
+  color: var(--folder-icon-color);
 }
-.msg-list__action--danger:hover {
-  background: rgba(255, 107, 107, 0.12);
-  color: #ff6b6b;
+.msg-list__action--danger:hover:where(:not(:disabled)) {
+  background: var(--error-bg);
+  color: var(--error-fg);
 }
 .msg-list__action-icon--folder {
   display: block;
@@ -523,7 +605,10 @@ const dateText = computed(() => fmtDate(rowTimestamp(props.message, props.sort))
   min-width: 0;
 }
 
-.msg-list__star { color: #f5b700; }
+.msg-list__star {
+  color: var(--folder-icon-color);
+  fill: #facc15;
+}
 .msg-list__preview {
   margin: 4px 0 0;
   font-size: 12px;
@@ -561,6 +646,17 @@ const dateText = computed(() => fmtDate(rowTimestamp(props.message, props.sort))
 }
 .msg-list--card .msg-list__actions {
   top: 9px;
+}
+.msg-list--card .msg-list__action:focus-visible {
+  outline: none;
+}
+.msg-list--card .msg-list__action:focus-visible::after {
+  content: '';
+  position: absolute;
+  inset: 4px 0;
+  border: 2px solid var(--accent);
+  border-radius: 4px;
+  pointer-events: none;
 }
 .msg-list--card .msg-list__from,
 .msg-list--card .msg-list__subject {

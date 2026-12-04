@@ -1,3 +1,4 @@
+import { t } from '../i18n/messages';
 /**
  * Tag model over JMAP keywords (specs/011-message-keywords/spec.md §6).
  *
@@ -136,9 +137,9 @@ export const MAX_TAG_DEFINITIONS = 64;
 export const MAX_TAG_NAME_LENGTH = 100;
 
 export function tagNameError(name: string): string | null {
-  if (name.trim().length === 0) return 'Enter a tag name.';
-  if (/[\p{Cc}\p{Cs}\u2028\u2029]/u.test(name)) return 'Tag names cannot contain control characters or line breaks.';
-  if ([...name.trim()].length > MAX_TAG_NAME_LENGTH) return `Use ${MAX_TAG_NAME_LENGTH} characters or fewer.`;
+  if (name.trim().length === 0) return t('messageTags.enterATagName');
+  if (/[\p{Cc}\p{Cs}\u2028\u2029]/u.test(name)) return t('messageTags.tagNamesCannotContainControlCharactersOrLineBreaks');
+  if ([...name.trim()].length > MAX_TAG_NAME_LENGTH) return t('messageTags.useCharactersOrFewer', { value1: MAX_TAG_NAME_LENGTH });
   return null;
 }
 

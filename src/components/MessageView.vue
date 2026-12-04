@@ -1,15 +1,19 @@
 <script setup lang="ts">
+import { t } from '../i18n/messages';
 import {
   computed,
   nextTick,
   onMounted,
   onUnmounted,
   ref,
+  useId,
   watch,
 } from 'vue';
 import DOMPurify from 'dompurify';
+import { useElementSize, useMediaQuery } from '@vueuse/core';
 import {
   ArrowLeft,
+  ChevronDown,
   Clock,
   Moon,
   Sun,
@@ -39,6 +43,7 @@ import { adaptHtmlForDarkMode } from '../utils/dark-email';
 import { formatAddressList } from '../utils/address-parse';
 import { titleWithShortcut, type ShortcutAction } from '../constants/shortcuts';
 import { plaintextToHtml } from '../utils/plaintext-html';
+import { shortFrom } from '../utils/sender-avatar';
 import { isScheduledMessage } from '../utils/scheduled-message';
 import archiveIcon from '../assets/icons/tb-folder-archive.svg?raw';
 import junkIcon from '../assets/icons/tb-folder-spam.svg?raw';
@@ -46,6 +51,7 @@ import forwardIcon from '../assets/icons/tb-forward.svg?raw';
 import replyIcon from '../assets/icons/tb-reply.svg?raw';
 import replyAllIcon from '../assets/icons/tb-reply-all.svg?raw';
 import AppIconButton from './AppIconButton.vue';
+import MaximizeButton from './MaximizeButton.vue';
 import MessageAttachmentBar from './MessageAttachmentBar.vue';
 import MessageAttachmentPreviews from './MessageAttachmentPreviews.vue';
 import MessageTagChip from './MessageTagChip.vue';
@@ -60,13 +66,75 @@ import TagPickerPopover, { type PopoverAnchor } from './TagPickerPopover.vue';
 // even when scrollWidth would technically not overflow.
 const MIN_EMAIL_LAYOUT_WIDTH = 400;
 
+const props = withDefaults(defineProps<{ maximized?: boolean }>(), { maximized: false });
+const emit = defineEmits<{ toggleMaximized: [] }>();
+const messageViewEl = ref<HTMLElement | null>(null);
+const { height: messageViewHeight } = useElementSize(messageViewEl, undefined, { box: 'border-box' });
+const toolbarEl = ref<HTMLElement | null>(null);
+const scheduledBannerEl = ref<HTMLElement | null>(null);
+const attachmentBarEl = ref<HTMLElement | null>(null);
+const { height: toolbarHeight } = useElementSize(toolbarEl, undefined, { box: 'border-box' });
+const { height: scheduledBannerHeight } = useElementSize(scheduledBannerEl, undefined, { box: 'border-box' });
+const { height: attachmentBarHeight } = useElementSize(attachmentBarEl, undefined, { box: 'border-box' });
+const bodyScrollEl = ref<HTMLElement | null>(null);
+watch(() => props.maximized, async (maximized) => {
+  if (!maximized) return;
+  await nextTick();
+  if (!messageViewEl.value?.contains(document.activeElement)) {
+    messageViewEl.value?.focus({ preventScroll: true });
+  }
+});
+
+let sizeChange = 0;
+let fitIframe: (() => void) | null = null;
+async function toggleMaximized() {
+  const messageId = mailStore.selectedMessageId;
+  const bodyEl = bodyScrollEl.value;
+  const scrollRange = bodyEl ? bodyEl.scrollHeight - bodyEl.clientHeight : 0;
+  const progress = scrollRange > 0 && bodyEl ? bodyEl.scrollTop / scrollRange : 0;
+  const frame = iframeRef.value as HTMLIFrameElement | null;
+  const frameDoc = frame?.contentDocument;
+  const bodyTop = bodyEl?.getBoundingClientRect().top ?? 0;
+  const frameTop = frame?.getBoundingClientRect().top ?? 0;
+  const bodyBottom = bodyEl?.getBoundingClientRect().bottom ?? 0;
+  const anchor = [...(frameDoc?.body.querySelectorAll('*') ?? [])].find((element) => {
+    if (element.childElementCount) return false;
+    const rect = element.getBoundingClientRect();
+    return rect.height > 0 && rect.bottom + frameTop > bodyTop && rect.top + frameTop < bodyBottom;
+  });
+  const anchorOffset = anchor ? frameTop + anchor.getBoundingClientRect().top - bodyTop : 0;
+  const change = ++sizeChange;
+  emit('toggleMaximized');
+  await nextTick();
+  fitIframe?.();
+  await nextTick();
+  window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+    if (change === sizeChange && messageId === mailStore.selectedMessageId && bodyEl?.isConnected) {
+      if (anchor?.isConnected && frame?.isConnected) {
+        bodyEl.scrollTop += frame.getBoundingClientRect().top + anchor.getBoundingClientRect().top
+          - bodyEl.getBoundingClientRect().top - anchorOffset;
+      } else {
+        bodyEl.scrollTop = progress * (bodyEl.scrollHeight - bodyEl.clientHeight);
+      }
+    }
+  }));
+}
+
 const mailStore = useMailStore();
 const composeStore = useComposeStore();
 const settingsStore = useSettingsStore();
 const shortcutScheme = computed(() => settingsStore.get('shortcutScheme'));
 /** Toolbar title with the key the active scheme binds, e.g. `Reply (R)`. */
 function actionTitle(label: string, action: ShortcutAction): string {
-  return titleWithShortcut(label, action, shortcutScheme.value);
+  return props.maximized ? label : titleWithShortcut(label, action, shortcutScheme.value);
+}
+
+function onReadingKeyDown(event: KeyboardEvent) {
+  if (!props.maximized || event.key !== 'Escape' || event.defaultPrevented
+    || composeStore.isExpanded || tagMenuAnchor.value
+    || messageViewEl.value?.querySelector('[role="dialog"], details[open]')) return;
+  event.preventDefault();
+  void toggleMaximized();
 }
 
 const htmlShellRef = ref(null);
@@ -116,6 +184,30 @@ const textHtml = computed(() => {
 // opened in, so a message read from any list column shows here.
 const message = computed(() => mailStore.openMessage ?? null);
 const selectedMessageId = computed(() => mailStore.selectedMessageId);
+const compactHeader = useMediaQuery('(max-width: 639px)');
+const headerExpanded = ref(false);
+const metadataExpanded = computed(() => !compactHeader.value || headerExpanded.value);
+const metadataId = useId();
+const metadataEl = ref<HTMLDListElement | null>(null);
+watch(compactHeader, (compact) => {
+  if (compact) return;
+  const active = document.activeElement;
+  if (active === metadataEl.value || active === messageViewEl.value?.querySelector('.message-view__details-toggle')) {
+    bodyScrollEl.value?.focus({ preventScroll: true });
+  }
+});
+const senderText = computed(() => metadataExpanded.value
+  ? message.value?.from_text || t('messageView.noSender')
+  : shortFrom(message.value?.from_text));
+const headerDetailsLabel = computed(() => headerExpanded.value ? t('messageView.hideMessageDetails') : t('messageView.showMessageDetails'));
+watch(selectedMessageId, () => {
+  headerExpanded.value = false;
+  if (metadataEl.value) metadataEl.value.scrollTop = 0;
+});
+function toggleHeaderDetails() {
+  headerExpanded.value = !headerExpanded.value;
+  if (metadataEl.value) metadataEl.value.scrollTop = 0;
+}
 /** Folder the open message was opened from; folder-specific actions act on it. */
 const messageSource = computed(() => ({ sourceFolderId: mailStore.openMessageFolderId }));
 const messageAccountId = computed(() => message.value?.account_id ?? null);
@@ -135,7 +227,7 @@ const tagMenuButton = ref<InstanceType<typeof AppIconButton> | null>(null);
 const tagMenuTrigger = computed<HTMLElement | null>(() => (tagMenuButton.value?.$el as HTMLElement | undefined) ?? null);
 const tagMenuAnchor = ref<PopoverAnchor | null>(null);
 const tagStackLabel = computed(() => (
-  messageTags.value.length === 0 ? 'Tag' : `Tags: ${messageTags.value.map((tag) => tag.name).join(', ')}`
+  messageTags.value.length === 0 ? t('messageView.tag') : t('messageView.tags2', { value1: messageTags.value.map((tag) => tag.name).join(', ') })
 ));
 function toggleTagMenu() {
   if (tagMenuAnchor.value) {
@@ -188,6 +280,9 @@ const {
   resolvedCidPartIds,
   cidResolutionSettled,
 });
+watch([attachmentRows, messageViewEl], () => {
+  attachmentBarEl.value = messageViewEl.value?.querySelector<HTMLElement>('.message-attachment-bar') ?? null;
+}, { flush: 'post' });
 
 /**
  * The message's Cc and Bcc recipients, so the audience is visible before
@@ -360,6 +455,7 @@ function updateEffectiveColorScheme() {
 }
 
 function teardownResizeObserver() {
+  fitIframe = null;
   if (resizeObserver) {
     resizeObserver.disconnect();
     resizeObserver = null;
@@ -433,6 +529,7 @@ function onIframeLoad() {
   });
 
   const onIframeKeyDown = (event: KeyboardEvent) => {
+    onReadingKeyDown(event);
     invokeThunderbirdShortcut(event);
   };
   doc.addEventListener('keydown', onIframeKeyDown, true);
@@ -472,9 +569,17 @@ function onIframeLoad() {
       bodyEl.scrollWidth,
       1,
     );
+    const bodyStyle = doc.defaultView?.getComputedStyle(bodyEl);
+    const rootStyle = doc.defaultView?.getComputedStyle(docEl);
+    const bottomSpace = [
+      bodyStyle?.marginBottom,
+      rootStyle?.paddingBottom,
+      rootStyle?.borderBottomWidth,
+      rootStyle?.marginBottom,
+    ].reduce((total, value) => total + Math.max(0, Number.parseFloat(value ?? '') || 0), 0);
+    const bodyTop = Math.max(0, bodyEl.getBoundingClientRect().top + (doc.defaultView?.scrollY ?? 0));
     const contentHeight = Math.max(
-      docEl.scrollHeight,
-      bodyEl.scrollHeight,
+      bodyTop + Math.max(bodyEl.offsetHeight, bodyEl.scrollHeight) + bottomSpace,
       initialIframeHeight(),
     );
     // Clamp the effective content width: even if the document reflowed
@@ -489,6 +594,7 @@ function onIframeLoad() {
       iframeHeight.value = nextHeight;
     }
   };
+  fitIframe = applyFit;
 
   // MDN guidance for ResizeObserver feedback safety: defer the
   // callback to a rAF and skip re-entrant scheduling.
@@ -596,9 +702,6 @@ async function archive() {
 // is a no-op, so that button is gated the same way.
 const isInJunkFolder = computed(() => mailStore.openMessageFolder?.role === 'junk');
 const isInArchiveFolder = computed(() => mailStore.openMessageFolder?.role === 'archive');
-// Opened from a tag view (MK-3.4): the row lives in some folder this pane
-// does not know, so filing actions stand down; keyword actions stay.
-const openedFromTagView = computed(() => mailStore.isTagViewId(mailStore.openMessageFolderId));
 const canWhitelistInJunk = computed(() => {
   const current = mailStore.openMessageFolder;
   return current?.role === 'junk'
@@ -659,12 +762,14 @@ const scheduledBannerText = computed(() => {
   switch (scheduledStatus.value) {
     case 'pending': {
       const relative = describeTimeUntil(sendAt);
-      return `Scheduled to send ${fmtDate(sendAt)}${relative ? ` (${relative})` : ''}.`;
+      return relative
+        ? t('messageView.scheduledToSendWithRelativeTime', { date: fmtDate(sendAt), relative })
+        : t('messageView.scheduledToSend', { date: fmtDate(sendAt) });
     }
     case 'final':
-      return 'This message was sent and is moving to your Sent folder.';
+      return t('messageView.thisMessageWasSentAndIsMovingToYour');
     case 'canceled':
-      return 'Sending was canceled; this message is moving back to Drafts.';
+      return t('messageView.sendingWasCanceledThisMessageIsMovingBackTo');
     default:
       return '';
   }
@@ -703,49 +808,61 @@ function closeMessageView() {
 </script>
 
 <template>
-  <section class="message-view" aria-label="Message detail">
+  <section
+    ref="messageViewEl"
+    class="message-view"
+    :style="{
+      '--message-view-height': messageViewHeight > 0 ? `${messageViewHeight}px` : undefined,
+      '--message-toolbar-height': `${toolbarHeight}px`,
+      '--message-banner-height': `${scheduledBannerHeight}px`,
+      '--message-attachment-bar-height': `${attachmentBarHeight}px`,
+    }"
+    :aria-label="t('messageView.messageDetail')"
+    tabindex="-1"
+    @keydown="onReadingKeyDown"
+  >
     <div v-if="!message" class="message-view__empty">
-      <p>Select a message to read it.</p>
+      <p>{{ t('messageView.selectAMessageToReadIt') }}</p>
     </div>
     <article v-else class="message-view__article">
-      <header class="message-view__header">
-        <AppIconButton class="message-view__action message-view__action--back" @click="closeMessageView" title="Back" aria-label="Back">
+      <header ref="toolbarEl" class="message-view__header">
+        <AppIconButton class="message-view__action message-view__action--back" @click="closeMessageView" :title="t('messageView.back')" :aria-label="t('messageView.back')">
           <ArrowLeft class="message-view__toolbar-icon" :size="18" :stroke-width="1.65" />
         </AppIconButton>
         <!-- Contextual: only in the Junk folder. Labeled and set apart at
              the leading edge so it reads as a folder-specific action,
              not one of the always-present icon buttons. -->
         <button
-          v-if="canWhitelistInJunk && !openedFromTagView"
+          v-if="canWhitelistInJunk"
           class="message-view__action message-view__action--whitelist"
           type="button"
           :disabled="whitelisting"
           @click="whitelistSender"
-          title="Whitelist sender and move to Inbox"
-          aria-label="Not junk — whitelist sender and move to Inbox"
+          :title="t('messageView.whitelistSenderAndMoveToInbox')"
+          :aria-label="t('messageView.notJunkWhitelistSenderAndMoveToInbox')"
         >
-          <span class="message-view__whitelist-label">Not junk</span>
+          <span class="message-view__whitelist-label">{{ t('messageView.notJunk') }}</span>
         </button>
         <!-- A pending scheduled message is read-only: the toolbar keeps
              only Back and the view-mode toggle, and the banner below
              owns Cancel Send. -->
         <template v-if="!isPendingScheduled">
-          <AppIconButton v-if="!isInArchiveFolder && !openedFromTagView" class="message-view__action" @click="archive" :title="actionTitle('Archive', 'archive')" aria-label="Archive">
+          <AppIconButton v-if="!isInArchiveFolder" class="message-view__action" @click="archive" :title="actionTitle(t('messageView.archive'), 'archive')" :aria-label="t('messageView.archive')">
             <span class="message-view__toolbar-icon message-view__toolbar-icon--folder" aria-hidden="true" v-html="archiveIcon" />
           </AppIconButton>
-          <AppIconButton v-if="!isInJunkFolder && !openedFromTagView" class="message-view__action" @click="junk" title="Junk" aria-label="Mark as junk">
+          <AppIconButton v-if="!isInJunkFolder" class="message-view__action" @click="junk" :title="t('messageView.junk')" :aria-label="t('messageView.markAsJunk')">
             <span class="message-view__toolbar-icon message-view__toolbar-icon--folder" aria-hidden="true" v-html="junkIcon" />
           </AppIconButton>
-          <AppIconButton v-if="!openedFromTagView" class="message-view__action" danger @click="destroy" :title="actionTitle('Delete', 'delete')" aria-label="Delete">
+          <AppIconButton class="message-view__action" danger @click="destroy" :title="actionTitle(t('messageView.delete'), 'delete')" :aria-label="t('messageView.delete')">
             <Trash2 class="message-view__toolbar-icon" :size="18" :stroke-width="1.65" />
           </AppIconButton>
-          <AppIconButton class="message-view__action" @click="reply" :title="actionTitle('Reply', 'reply')" aria-label="Reply">
+          <AppIconButton class="message-view__action" @click="reply" :title="actionTitle(t('messageView.reply'), 'reply')" :aria-label="t('messageView.reply')">
             <span class="message-view__toolbar-icon message-view__toolbar-icon--shape" aria-hidden="true" v-html="replyIcon" />
           </AppIconButton>
-          <AppIconButton class="message-view__action" @click="replyAll" :title="actionTitle('Reply All', 'replyAll')" aria-label="Reply All">
+          <AppIconButton class="message-view__action" @click="replyAll" :title="actionTitle(t('messageView.replyAll'), 'replyAll')" :aria-label="t('messageView.replyAll')">
             <span class="message-view__toolbar-icon message-view__toolbar-icon--shape" aria-hidden="true" v-html="replyAllIcon" />
           </AppIconButton>
-          <AppIconButton class="message-view__action" @click="forward" :title="actionTitle('Forward', 'forward')" aria-label="Forward">
+          <AppIconButton class="message-view__action" @click="forward" :title="actionTitle(t('messageView.forward'), 'forward')" :aria-label="t('messageView.forward')">
             <span class="message-view__toolbar-icon message-view__toolbar-icon--shape" aria-hidden="true" v-html="forwardIcon" />
           </AppIconButton>
           <!-- The message's tag stack (MK-6.5); opens the tag menu. -->
@@ -768,25 +885,33 @@ function closeMessageView() {
           :targets="messageTagTargets"
           :definitions="tagDefinitions"
           :trigger="tagMenuTrigger"
-          label="Tags"
+          :label="t('messageView.tags')"
           @close="closeTagMenu"
           @toggle="setMessageTag"
           @clear="clearMessageTags"
           @manage="manageTags"
         />
+        <div class="message-view__view-actions">
         <AppIconButton
           v-if="canForceLightBody"
           class="message-view__action message-view__action--view-mode"
           :aria-pressed="forceLightBody"
-          :title="forceLightBody ? 'View this message in dark mode' : 'View this message in light mode'"
-          :aria-label="forceLightBody ? 'View this message in dark mode' : 'View this message in light mode'"
+          :title="forceLightBody ? t('messageView.viewThisMessageInDarkMode') : t('messageView.viewThisMessageInLightMode')"
+          :aria-label="forceLightBody ? t('messageView.viewThisMessageInDarkMode') : t('messageView.viewThisMessageInLightMode')"
           @click="toggleBodyLightMode"
         >
           <Moon v-if="forceLightBody" :size="16" :stroke-width="1.75" />
           <Sun v-else :size="16" :stroke-width="1.75" />
         </AppIconButton>
+        <MaximizeButton
+          class="message-view__action message-view__action--maximize"
+          :maximized="maximized"
+          surface="messageView"
+          @toggle="toggleMaximized"
+        />
+        </div>
       </header>
-      <div v-if="hasScheduledBanner" class="message-view__scheduled" role="status">
+      <div v-if="hasScheduledBanner" ref="scheduledBannerEl" class="message-view__scheduled" role="status">
         <Clock :size="16" :stroke-width="1.75" aria-hidden="true" />
         <span class="message-view__scheduled-text">{{ scheduledBannerText }}</span>
         <button
@@ -796,42 +921,60 @@ function closeMessageView() {
           :disabled="cancelingScheduled"
           @click="cancelScheduledSend"
         >
-          {{ cancelingScheduled ? 'Canceling…' : 'Cancel send' }}
+          {{ cancelingScheduled ? t('messageView.canceling') : t('messageView.cancelSend') }}
         </button>
       </div>
-      <section class="message-view__details" aria-label="Message header">
-        <dl class="message-view__metadata">
+      <section class="message-view__details" :class="{ 'message-view__details--expanded': headerExpanded }" :aria-label="t('messageView.messageHeader')">
+        <AppIconButton
+          v-show="compactHeader"
+          class="message-view__details-toggle"
+          :aria-expanded="headerExpanded"
+          :aria-controls="metadataId"
+          :aria-label="headerDetailsLabel"
+          :title="headerDetailsLabel"
+          @click="toggleHeaderDetails"
+        >
+          <ChevronDown :size="18" :stroke-width="1.75" aria-hidden="true" />
+        </AppIconButton>
+        <dl
+          :id="metadataId"
+          ref="metadataEl"
+          class="message-view__metadata"
+          :tabindex="compactHeader ? 0 : undefined"
+          :aria-label="compactHeader ? t('messageView.messageDetails') : undefined"
+        >
           <div class="message-view__metadata-row">
-            <dt>From</dt>
-            <dd>{{ message.from_text || '(no sender)' }}</dd>
+            <dt>{{ t('messageView.from') }}</dt>
+            <dd>{{ senderText }}</dd>
           </div>
-          <div v-if="message.to_text" class="message-view__metadata-row">
-            <dt>To</dt>
+          <div v-if="message.to_text" v-show="metadataExpanded" class="message-view__metadata-row">
+            <dt>{{ t('messageView.to') }}</dt>
             <dd>{{ message.to_text }}</dd>
           </div>
-          <div v-if="ccText" class="message-view__metadata-row">
-            <dt>Cc</dt>
+          <div v-if="ccText" v-show="metadataExpanded" class="message-view__metadata-row">
+            <dt>{{ t('messageView.cc') }}</dt>
             <dd>{{ ccText }}</dd>
           </div>
-          <div v-if="bccText" class="message-view__metadata-row">
-            <dt>Bcc</dt>
+          <div v-if="bccText" v-show="metadataExpanded" class="message-view__metadata-row">
+            <dt>{{ t('messageView.bcc') }}</dt>
             <dd>{{ bccText }}</dd>
           </div>
           <div class="message-view__metadata-row message-view__title">
-            <dt>Subject</dt>
-            <dd><h2>{{ message.subject || '(no subject)' }}</h2></dd>
+            <dt>{{ t('messageView.subject') }}</dt>
+            <dd><h2>{{ message.subject || t('messageView.noSubject') }}</h2></dd>
           </div>
-          <div class="message-view__metadata-row">
-            <dt>{{ hasScheduledBanner ? 'Send at' : 'Date' }}</dt>
+          <div v-show="metadataExpanded" class="message-view__metadata-row">
+            <dt>{{ hasScheduledBanner ? t('messageView.sendAt') : t('messageView.date') }}</dt>
             <dd class="message-view__date">
               {{ fmtDate(hasScheduledBanner ? (message.sent_at ?? message.received_at) : message.received_at) }}
             </dd>
           </div>
           <div
             v-if="messageTags.length > 0"
+            v-show="metadataExpanded"
             class="message-view__metadata-row message-view__tags-row"
           >
-            <dt>Tags</dt>
+            <dt>{{ t('messageView.tags') }}</dt>
             <dd class="message-view__tags" data-message-tags>
               <MessageTagChip
                 v-for="tag in messageTags"
@@ -844,7 +987,7 @@ function closeMessageView() {
           </div>
         </dl>
       </section>
-      <div class="message-view__body">
+      <div ref="bodyScrollEl" class="message-view__body" tabindex="0" :aria-label="t('messageView.messageBody')">
         <div
           v-if="iframeSrcDoc"
           ref="htmlShellRef"
@@ -859,18 +1002,19 @@ function closeMessageView() {
               height: `${iframeHeight}px`,
               backgroundColor: iframeBackground,
             }"
-            title="Message body"
+            :title="t('messageView.messageBody')"
             @load="onIframeLoad"
           />
         </div>
         <div v-else-if="textHtml" class="message-view__text" v-html="textHtml" />
-        <p v-else-if="!bodyLoaded" class="message-view__placeholder">Loading message…</p>
+        <p v-else-if="!bodyLoaded" class="message-view__placeholder">{{ t('messageView.loadingMessage') }}</p>
         <MessageAttachmentPreviews
           :rows="attachmentRows"
           @preview="previewAttachment"
         />
       </div>
       <MessageAttachmentBar
+        :context-key="selectedMessageId"
         :rows="attachmentRows"
         @preview="previewAttachment"
         @download="downloadAttachment"
@@ -915,6 +1059,7 @@ function closeMessageView() {
 }
 .message-view__header {
   display: flex;
+  flex-wrap: wrap;
   flex: 0 0 auto;
   gap: 6px;
   align-items: center;
@@ -931,7 +1076,7 @@ function closeMessageView() {
    (A container can only be queried from its descendants, hence the
    rule targets the buttons, not the header.) */
 @container (max-width: 279px) {
-  .message-view__header .message-view__action {
+  .message-view__header .message-view__action:where(:not(.message-view__action--whitelist)) {
     width: 28px;
     flex-basis: 28px;
     margin-left: -4px;
@@ -944,6 +1089,14 @@ function closeMessageView() {
   padding: 12px var(--message-content-trailing-inset) 12px var(--message-content-inset);
   border-bottom: 1px solid var(--border-soft);
   background: color-mix(in srgb, var(--panel) 92%, var(--panel2));
+}
+.message-view__details-toggle {
+  position: absolute;
+  top: 4px;
+  right: var(--message-content-trailing-inset);
+}
+.message-view__details-toggle[aria-expanded="true"] :deep(svg) {
+  transform: rotate(180deg);
 }
 /* Send Later status strip, rendered above the normal metadata header. */
 .message-view__scheduled {
@@ -1037,12 +1190,15 @@ function closeMessageView() {
   align-items: center;
   justify-content: center;
   width: auto;
+  height: 34px;
+  flex: 0 0 auto;
   padding: 0 12px;
   margin-inline-end: 10px;
   background: var(--accent);
   color: #fff;
   border: 1px solid color-mix(in srgb, var(--accent) 80%, #000);
   border-radius: 6px;
+  font-family: inherit;
   font-size: 14px;
   font-weight: 600;
   line-height: 1.25;
@@ -1065,10 +1221,15 @@ function closeMessageView() {
 }
 .message-view__action--back { margin-right: 12px; }
 /* View option, not a mail action — sits at the trailing edge. */
-.message-view__action--view-mode { margin-left: auto; }
+.message-view__view-actions {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
 .message-view__action--view-mode[aria-pressed="true"] {
-  background: var(--rowHover);
+  background: var(--control-hover-bg);
   color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--control-hover-border);
 }
 .message-view__toolbar-icon {
   width: 18px;
@@ -1119,7 +1280,7 @@ function closeMessageView() {
    * itself instead of rewriting the email's internal layout. The iframe
    * document owns the canvas color so simple HTML can follow the app
    * theme while styled emails keep their own design. */
-  padding: 0;
+  padding: 18px 0 0;
   flex: 0 1 auto;
   overflow-y: auto;
   overflow-x: hidden;
@@ -1146,7 +1307,7 @@ function closeMessageView() {
 }
 .message-view__text {
   margin: 0;
-  padding: 18px 22px 18px var(--message-content-inset);
+  padding: 0 22px 18px var(--message-content-inset);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 13px;
   line-height: 1.55;
@@ -1181,7 +1342,7 @@ function closeMessageView() {
 .message-view__text :deep(blockquote.pt-quote--l5) {
   border-inline-start-color: rgb(233, 185, 110); /* Chocolate 1 */
 }
-.message-view__placeholder { margin: 0; padding: 18px 22px; color: var(--muted); }
+.message-view__placeholder { margin: 0; padding: 0 22px 18px; color: var(--muted); }
 
 @media (max-width: 639px) {
   .message-view__article {
@@ -1189,6 +1350,39 @@ function closeMessageView() {
     --message-content-trailing-inset: 5px;
     --message-html-edge-inset: 5px;
     --message-toolbar-edge-inset: 5px;
+    --message-body-min-height: min(48px, calc(var(--message-view-height, var(--app-viewport-height, 100vh)) * 0.15));
+  }
+  .message-view__details {
+    --message-details-height: calc(
+      var(--message-view-height, var(--app-viewport-height, 100vh))
+      - var(--message-toolbar-height, 0px) - var(--message-banner-height, 0px)
+      - var(--message-attachment-bar-height, 0px) - var(--message-body-min-height)
+    );
+    position: relative;
+    display: flex;
+    flex: 0 0 auto;
+    min-height: 42px;
+    max-height: max(42px, var(--message-details-height));
+    padding-block: 6px;
+    padding-right: calc(var(--message-content-trailing-inset) + 38px);
+  }
+  .message-view__details--expanded {
+    max-height: max(42px, min(
+      calc(var(--message-view-height, var(--app-viewport-height, 100vh)) * 0.25),
+      var(--message-details-height)
+    ));
+  }
+  .message-view__metadata {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .message-view__metadata:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+  .message-view__body {
+    min-height: var(--message-body-min-height);
   }
 }
 </style>
