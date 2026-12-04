@@ -143,6 +143,7 @@ const htmlShellRef = ref(null);
 const iframeRef = ref<HTMLIFrameElement | null>(null);
 const iframeSrcDoc = ref('');
 const iframeHeight = ref(120);
+const iframeReady = ref(false);
 const resolvedCidPartIds = ref<ReadonlySet<string>>(new Set());
 const cidResolutionSettled = ref(false);
 const effectiveColorScheme = ref(getEffectiveColorScheme());
@@ -335,6 +336,7 @@ watch([body, bodyColorScheme, selectedMessageId], ([next, colorScheme, messageId
   renderToken.value += 1;
   teardownResizeObserver();
   iframeHeight.value = initialIframeHeight();
+  iframeReady.value = false;
   resolvedCidPartIds.value = new Set();
   fillInlineImages = undefined;
   cidResolutionSettled.value = true;
@@ -525,8 +527,8 @@ function onIframeReady(iframe: HTMLIFrameElement | null, loaded = false): boolea
   };
   doc.addEventListener('keydown', onIframeKeyDown, true);
 
-  let active = true;
-  let rafScheduled = false;
+  let fitFrame: number | null = null;
+  let fittedWidth = 0;
   const docEl = doc.documentElement;
   const bodyEl = doc.body;
 
@@ -550,9 +552,13 @@ function onIframeReady(iframe: HTMLIFrameElement | null, loaded = false): boolea
   // and a ResizeObserver scoped to the host shell does not feed back
   // on its own writes.
   const applyFit = () => {
-    if (!active) return;
+    if (fitFrame !== null) {
+      cancelAnimationFrame(fitFrame);
+      fitFrame = null;
+    }
     const shellEl = htmlShellRef.value;
     const shellWidth = shellEl?.clientWidth ?? 0;
+    fittedWidth = shellWidth;
     if (shellWidth <= 0) return;
     docEl.style.zoom = '';
     const contentWidth = Math.max(
@@ -584,62 +590,40 @@ function onIframeReady(iframe: HTMLIFrameElement | null, loaded = false): boolea
     if (nextHeight !== iframeHeight.value) {
       iframeHeight.value = nextHeight;
     }
+    iframeReady.value = true;
   };
   fitIframe = applyFit;
 
   // MDN guidance for ResizeObserver feedback safety: defer the
   // callback to a rAF and skip re-entrant scheduling.
   const scheduleApplyFit = () => {
-    if (rafScheduled) return;
-    rafScheduled = true;
-    requestAnimationFrame(() => {
-      rafScheduled = false;
+    if (fitFrame !== null) return;
+    fitFrame = requestAnimationFrame(() => {
+      fitFrame = null;
       applyFit();
     });
   };
 
-  applyFit();
-
-  const cleanups: Array<() => void> = [];
-  const scheduleApplyFitAfter = (delay: number | 'raf') => {
-    if (delay === 'raf') {
-      if (typeof requestAnimationFrame !== 'function') return;
-      const id = requestAnimationFrame(applyFit);
-      cleanups.push(() => cancelAnimationFrame(id));
-      return;
-    }
-    const id = window.setTimeout(applyFit, delay);
-    cleanups.push(() => clearTimeout(id));
-  };
-
-  // Late-arriving inline content (fonts, images, slow stylesheets) may
-  // grow the iframe document after the initial measurement. Re-apply a
-  // few times so the height and zoom settle correctly.
-  scheduleApplyFitAfter('raf');
-  scheduleApplyFitAfter(150);
-  scheduleApplyFitAfter(600);
-
   doc.addEventListener('load', scheduleApplyFit, true);
   doc.addEventListener('error', scheduleApplyFit, true);
-  cleanups.push(() => {
+  doc.fonts?.addEventListener('loadingdone', scheduleApplyFit);
+  doc.fonts?.addEventListener('loadingerror', scheduleApplyFit);
+  iframeMeasurementCleanup = () => {
+    if (fitFrame !== null) cancelAnimationFrame(fitFrame);
+    doc.removeEventListener('keydown', onIframeKeyDown, true);
     doc.removeEventListener('load', scheduleApplyFit, true);
     doc.removeEventListener('error', scheduleApplyFit, true);
-  });
-
-  if (doc.fonts?.ready) {
-    doc.fonts.ready.then(applyFit).catch(() => {});
-  }
-
-  iframeMeasurementCleanup = () => {
-    active = false;
-    doc.removeEventListener('keydown', onIframeKeyDown, true);
-    for (const cleanup of cleanups) cleanup();
+    doc.fonts?.removeEventListener('loadingdone', scheduleApplyFit);
+    doc.fonts?.removeEventListener('loadingerror', scheduleApplyFit);
   };
 
   if (typeof ResizeObserver === 'function' && htmlShellRef.value) {
-    resizeObserver = new ResizeObserver(scheduleApplyFit);
+    resizeObserver = new ResizeObserver(() => {
+      if (htmlShellRef.value?.clientWidth !== fittedWidth) scheduleApplyFit();
+    });
     resizeObserver.observe(htmlShellRef.value);
   }
+  applyFit();
   void fillInlineImages?.(doc);
   return true;
 }
@@ -894,8 +878,9 @@ function closeMessageView() {
         />
         <div class="message-view__view-actions">
         <AppIconButton
-          v-if="canForceLightBody"
+          v-if="effectiveColorScheme === 'dark'"
           class="message-view__action message-view__action--view-mode"
+          :disabled="!canForceLightBody"
           :aria-pressed="forceLightBody"
           :title="forceLightBody ? t('messageView.viewThisMessageInDarkMode') : t('messageView.viewThisMessageInLightMode')"
           :aria-label="forceLightBody ? t('messageView.viewThisMessageInDarkMode') : t('messageView.viewThisMessageInLightMode')"
@@ -1000,9 +985,11 @@ function closeMessageView() {
             class="message-view__html-frame"
             :srcdoc="iframeSrcDoc"
             :sandbox="IFRAME_SANDBOX"
+            :inert="!iframeReady"
             :style="{
               height: `${iframeHeight}px`,
               backgroundColor: iframeBackground,
+              opacity: iframeReady ? undefined : 0,
             }"
             :title="t('messageView.messageBody')"
             @load="onIframeReady($event.currentTarget as HTMLIFrameElement, true)"
@@ -1018,6 +1005,7 @@ function closeMessageView() {
       <MessageAttachmentBar
         :context-key="selectedMessageId"
         :rows="attachmentRows"
+        :class="{ 'message-view__attachment-bar--sizing': iframeSrcDoc && !iframeReady }"
         @preview="previewAttachment"
         @download="downloadAttachment"
         @retry="retryAttachment"
@@ -1228,6 +1216,9 @@ function closeMessageView() {
   gap: 6px;
   margin-left: auto;
 }
+.message-view__action--view-mode:disabled {
+  visibility: hidden;
+}
 .message-view__action--view-mode[aria-pressed="true"] {
   background: var(--control-hover-bg);
   color: var(--text);
@@ -1276,6 +1267,10 @@ function closeMessageView() {
   fill: currentColor;
 }
 
+.message-view__attachment-bar--sizing:not(:focus-within) {
+  visibility: hidden;
+}
+
 .message-view__body {
   /* The iframe is the sole rendering path for HTML message bodies.
    * It carries its own document, so alignment is applied to the frame
@@ -1286,6 +1281,7 @@ function closeMessageView() {
   flex: 0 1 auto;
   overflow-y: auto;
   overflow-x: hidden;
+  scrollbar-gutter: stable;
   min-width: 0;
   min-height: 0;
 }

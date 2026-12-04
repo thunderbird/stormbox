@@ -147,6 +147,7 @@ describe('MessageView with a sparse messages array', () => {
   });
 
   it('renders the single-message toolbar as icon-only actions in shortcut order', async () => {
+    setDocumentTheme('light');
     const authStore = useAuthStore();
     authStore.accountId = 1;
     __setRepositoryForTests(makeRepo());
@@ -952,10 +953,21 @@ describe('MessageView HTML body rendering', () => {
 
   it('hides the light escape hatch for plain-text bodies and in the light theme', async () => {
     setDocumentTheme('dark');
-    await makeSelectedMessage({ text: 'just text', html: '', attachments: [] });
+    const store = await makeSelectedMessage({ text: 'just text', html: '', attachments: [] });
     const textWrapper = mount(MessageView, { attachTo: document.body });
     await nextTick();
-    expect(textWrapper.find('.message-view__action--view-mode').exists()).toBe(false);
+    const toggle = textWrapper.get<HTMLButtonElement>('.message-view__action--view-mode').element;
+    const maximize = textWrapper.get<HTMLButtonElement>('.message-view__action--maximize').element;
+    expect(toggle.disabled).toBe(true);
+    maximize.focus();
+
+    store.messageBody = null;
+    await nextTick();
+    store.messageBody = { text: '', html: '<p>HTML body</p>', attachments: [] };
+    await nextTick();
+    expect(textWrapper.get('.message-view__action--view-mode').element).toBe(toggle);
+    expect(toggle.disabled).toBe(false);
+    expect(document.activeElement).toBe(maximize);
     textWrapper.unmount();
 
     setDocumentTheme('light');
@@ -1230,11 +1242,16 @@ describe('MessageView HTML body rendering', () => {
 
     const headerEl = article.find(':scope > header.message-view__header');
     const bodyEl = article.find(':scope > .message-view__body');
-    const barEl = article.find(':scope > .message-attachment-bar');
+    const barEl = article.get<HTMLElement>(':scope > .message-attachment-bar');
     expect(headerEl.exists()).toBe(true);
     expect(bodyEl.exists()).toBe(true);
-    expect(barEl.exists()).toBe(true);
     expect(bodyEl.find('.message-attachment-bar').exists()).toBe(false);
+    expect(barEl.classes()).toContain('message-view__attachment-bar--sizing');
+    const shell = bodyEl.get('.message-view__html-shell').element;
+    Object.defineProperty(shell, 'clientWidth', { value: 600 });
+    loadMessageFrame(bodyEl.get<HTMLIFrameElement>('iframe').element);
+    await nextTick();
+    expect(barEl.classes()).not.toContain('message-view__attachment-bar--sizing');
 
     const section = wrapper.find('.message-view');
     const directArticle = section.find(':scope > article.message-view__article');
@@ -1645,6 +1662,71 @@ describe('MessageView HTML body rendering', () => {
       frame.dispatchEvent(new Event('load'));
       await nextTick();
       expect(frame.style.height).toBe('600px');
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it('shows the fitted frame and refits on width changes and after becoming visible', async () => {
+    let resizeShell: ((width: number) => void) | undefined;
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(private callback: ResizeObserverCallback) {}
+
+      observe(element: Element) {
+        if (element.classList.contains('message-view__html-shell')) {
+          resizeShell = (width) => this.callback([{
+            target: element,
+            contentRect: new DOMRect(0, 0, width, 400),
+          } as ResizeObserverEntry], this as unknown as ResizeObserver);
+        }
+      }
+
+      unobserve() {}
+      disconnect() {}
+    });
+    await makeSelectedMessage({ text: '', html: '<p>Reader</p>', attachments: [] });
+    const wrapper = mount(MessageView, { attachTo: document.body });
+    try {
+      const frame = wrapper.get('iframe').element as HTMLIFrameElement;
+      const shell = wrapper.get('.message-view__html-shell').element;
+      let width = 600;
+      Object.defineProperty(shell, 'clientWidth', { get: () => width });
+      const measure = vi.fn(() => 400);
+      Object.defineProperty(frame.contentDocument!.body, 'scrollHeight', { get: measure });
+
+      expect(frame.style.opacity).toBe('0');
+      expect(frame.hasAttribute('inert')).toBe(true);
+      loadMessageFrame(frame);
+      await nextTick();
+      expect(frame.style.opacity).toBe('');
+      expect(frame.hasAttribute('inert')).toBe(false);
+      expect(frame.style.height).toBe('400px');
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      measure.mockClear();
+
+      resizeShell!(width - 1);
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      expect(measure).not.toHaveBeenCalled();
+
+      width = 300;
+      resizeShell!(width);
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      await nextTick();
+      expect(measure).toHaveBeenCalledTimes(1);
+      expect(frame.style.height).toBe('300px');
+
+      width = 0;
+      resizeShell!(width);
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      measure.mockReturnValue(500);
+      frame.contentDocument!.dispatchEvent(new Event('load'));
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+
+      width = 300;
+      resizeShell!(width);
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      await nextTick();
+      expect(frame.style.height).toBe('375px');
     } finally {
       wrapper.unmount();
     }
