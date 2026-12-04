@@ -27,6 +27,7 @@ describe('useBodyPrefetch', () => {
       getRepo: () => repo,
       getAccountId: () => accountId,
       isSelected: (id) => selected === id,
+      isOpenBodyCached: () => false,
     });
   });
 

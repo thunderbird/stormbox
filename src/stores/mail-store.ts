@@ -35,8 +35,9 @@ import {
   canDecodeRasterBlob,
   hasMatchingRasterSignature,
 } from '../utils/attachment-presentation';
-import { base64ToBytes } from '../utils/inline-images';
+import { bytesToBase64 } from '../utils/inline-images';
 import { buildInlineImageDataUrl, isInlineImageType } from '../utils/message-html';
+import { MAX_INLINE_RASTER_BYTES } from '../utils/raster-images';
 import { parseOneAddress } from '../utils/address-list';
 import type { MessageAddress } from '../utils/reply';
 import { folderCapabilities } from '../utils/folder-capabilities';
@@ -385,6 +386,8 @@ export const useMailStore = defineStore('mail', () => {
     getRepo: () => repo,
     getAccountId: () => authStore.accountId ?? null,
     isSelected: (messageId) => selectedMessageId.value === messageId,
+    isOpenBodyCached: (messageId) =>
+      openMessage.value?.id === messageId && openMessage.value.body_fetched_at != null,
   });
   const messageBody = bodyPrefetch.messageBody;
   /**
@@ -751,24 +754,15 @@ export const useMailStore = defineStore('mail', () => {
   }
 
   function onTablesTouched(tables: string[]) {
-    if (tables.includes(TABLE_FAMILIES.FOLDERS)) {
+    const foldersTouched = tables.includes(TABLE_FAMILIES.FOLDERS);
+    if (foldersTouched) {
       refreshFolders();
     }
     if (tables.includes(TABLE_FAMILIES.MESSAGES)) {
       if (activeFolderIds().some((folderId) => !manualRefreshFolderIds.has(folderId))) {
         refreshLoadedPages();
       }
-      refreshFolderProgress();
-      const openId = openMessageRef.value.id;
-      const openFolderId = openMessageFolderId.value;
-      const manualRefreshOwnsOpenMessage = openFolderId != null
-        && manualRefreshFolderIds.has(openFolderId);
-      if (openId != null && !manualRefreshOwnsOpenMessage) {
-        // Re-issue a display load using a fresh token so a stale
-        // in-flight Email/get for the same id cannot land after
-        // this broadcast did and clobber the new body.
-        void bodyPrefetch.loadBodyForDisplay(openId, bodyPrefetch.nextDisplayToken());
-      }
+      if (!foldersTouched) refreshFolderProgress();
     }
   }
 
@@ -831,6 +825,10 @@ export const useMailStore = defineStore('mail', () => {
       accounts.value = [];
       return;
     }
+    const reportFailure = (err: any) => {
+      error.value = err?.message ?? String(err);
+      console.error('[mail-store] refreshFolders failed', err);
+    };
     try {
       // Load the primary account's folders plus any shared accounts'
       // folders. Accounts are ordered primary-first by the handler, so
@@ -856,11 +854,10 @@ export const useMailStore = defineStore('mail', () => {
         }
       }
       folders.value = rows;
-      await refreshFolderProgress();
     } catch (err) {
-      error.value = err?.message ?? String(err);
-      console.error('[mail-store] refreshFolders failed', err);
+      reportFailure(err);
     }
+    await refreshFolderProgress().catch(reportFailure);
   }
 
   /**
@@ -1419,6 +1416,7 @@ export const useMailStore = defineStore('mail', () => {
       if (!state) continue;
       await _refreshLoadedPagesFor(state);
     }
+    if (selectedMessageId.value != null) bodyPrefetch.retryFailedDisplay(selectedMessageId.value);
   }
 
   /**
@@ -1753,13 +1751,13 @@ export const useMailStore = defineStore('mail', () => {
     bodyPrefetch.enqueueInitialPrefetch(state.rows);
   }
 
-  function nearbyMessageIds(messageId: number, folderId: number | null): number[] {
+  function uncachedNeighborIds(messageId: number, folderId: number | null): number[] {
     const rows = rowsForFolder(folderId);
     const idx = rows.findIndex((row) => row?.id === messageId);
-    if (idx < 0) return [messageId];
-    const order = [idx, idx + 1, idx + 2, idx - 1];
+    if (idx < 0) return [];
+    const order = [idx + 1, idx + 2, idx - 1];
     return order
-      .map((i) => rows[i]?.id)
+      .map((i) => rows[i]?.body_fetched_at == null ? rows[i]?.id : undefined)
       .filter((id): id is number => id != null);
   }
 
@@ -1812,10 +1810,7 @@ export const useMailStore = defineStore('mail', () => {
       });
     }
 
-    const neighbors = nearbyMessageIds(messageId, owner).filter((id) => id !== messageId);
-    if (neighbors.length > 0) {
-      bodyPrefetch.enqueueBodyPrefetch(neighbors);
-    }
+    bodyPrefetch.enqueueBodyPrefetch(uncachedNeighborIds(messageId, owner));
   }
 
   function _isSeenInList(messageId: number, folderId: number | null): boolean {
@@ -1836,31 +1831,29 @@ export const useMailStore = defineStore('mail', () => {
     mimeType: string | null = null,
     name: string | null = null,
     messageAccountId: number | null = null,
+    signal?: AbortSignal,
   ): Promise<string | null> {
     const ownerAccountId = messageAccountId ?? accountIdForFolder(openMessageFolderId.value);
     if (!repo || ownerAccountId == null || !blobId) return null;
-    if (!isInlineImageType(mimeType)) return null;
+    const type = mimeType?.trim().toLowerCase();
+    if (!type || !isInlineImageType(type)) return null;
     try {
-      const result = await repo.downloadBlob(ownerAccountId, {
+      const blob = await repo.downloadAttachment(ownerAccountId, {
         blobId,
-        type: mimeType,
+        type,
         name,
+        maxBytes: MAX_INLINE_RASTER_BYTES,
+        signal,
       });
-      if (!result?.base64) return null;
-      const dataUrl = buildInlineImageDataUrl(result.base64, mimeType);
-      if (!dataUrl) return null;
-      const bytes = base64ToBytes(result.base64);
-      const buffer = new ArrayBuffer(bytes.byteLength);
-      new Uint8Array(buffer).set(bytes);
-      const blob = new Blob(
-        [buffer],
-        { type: String(mimeType).trim().toLowerCase() },
-      );
-      if (!await hasMatchingRasterSignature(blob, mimeType)) return null;
-      if (!await canDecodeRasterBlob(blob)) return null;
-      return dataUrl;
+      if (signal?.aborted || !await hasMatchingRasterSignature(blob, type)) return null;
+      const raster = blob.slice(0, blob.size, type);
+      if (signal?.aborted || !await canDecodeRasterBlob(raster) || signal?.aborted) return null;
+      const bytes = new Uint8Array(await raster.arrayBuffer());
+      return signal?.aborted ? null : buildInlineImageDataUrl(bytesToBase64(bytes), type);
     } catch (err) {
-      console.warn('[mail-store] inline image download failed', err);
+      if (!signal?.aborted && err?.type !== 'tooLarge') {
+        console.warn('[mail-store] inline image download failed', err);
+      }
       return null;
     }
   }

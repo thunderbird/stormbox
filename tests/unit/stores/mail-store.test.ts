@@ -890,6 +890,197 @@ describe('_loadPage sparse-cache fallthrough', () => {
 // assertions previously made here could only prove "the store called
 // the outbox", which was the exact illusion behind the original bug.
 
+describe('reading pane cache work', () => {
+  const cached = { body_fetched_at: 1_700_000_000_000 };
+
+  it('keeps the displayed body when message metadata changes', async () => {
+    const { mailStore, repo } = await setupStore({
+      folders: [makeFolder(1)],
+      views: { 1: { rows: [makeRow(1, cached)], total: 1 } },
+    });
+    mailStore.selectFolder(1);
+    await flushWithTimers();
+    mailStore.selectMessage(1);
+    await flushWithTimers();
+    const body = mailStore.messageBody;
+    expect(body).not.toBeNull();
+    const read = vi.spyOn(repo, 'getMessageBodyForDisplay');
+    repo.setView(1, { rows: [makeRow(1, { ...cached, is_flagged: 1 })], total: 1 });
+    repo.triggerBroadcast([TABLE_FAMILIES.MESSAGES]);
+    await vi.waitFor(() => expect(mailStore.openMessage?.is_flagged).toBe(1));
+    expect(read).not.toHaveBeenCalled();
+    expect(mailStore.messageBody).toBe(body);
+  });
+
+  it('recovers an open body after a failed request when another tab caches it', async () => {
+    const { mailStore, repo } = await setupStore({
+      folders: [makeFolder(1)],
+      views: { 1: { rows: [makeRow(1)], total: 1 } },
+    });
+    await flushWithTimers();
+    const read = vi.spyOn(repo, 'getMessageBodyForDisplay')
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue({ text: 'now cached', html: '', attachments: [] });
+    mailStore.selectMessage(1);
+    await flushWithTimers();
+    expect(mailStore.messageBody).toBeNull();
+    repo.triggerBroadcast([TABLE_FAMILIES.FOLDERS]);
+    await flushWithTimers();
+    expect(read).toHaveBeenCalledTimes(1);
+
+    repo.setView(1, { rows: [makeRow(1, cached)], total: 1 });
+    repo.triggerBroadcast([TABLE_FAMILIES.MESSAGES]);
+    await flushWithTimers();
+    expect(mailStore.messageBody?.text).toBe('now cached');
+  });
+
+  it('retries a failed, uncached open when sync resumes', async () => {
+    const { mailStore, repo } = await setupStore({
+      folders: [makeFolder(1)],
+      views: { 1: { rows: [makeRow(1)], total: 1 } },
+    });
+    await flushWithTimers();
+    const read = vi.spyOn(repo, 'getMessageBodyForDisplay')
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue({ text: 'loaded after reconnect', html: '', attachments: [] });
+    mailStore.selectMessage(1);
+    await flushWithTimers();
+    expect(mailStore.messageBody).toBeNull();
+    expect(read).toHaveBeenCalledTimes(1);
+
+    repo.triggerBroadcast([TABLE_FAMILIES.MESSAGES]);
+    await flushWithTimers();
+    expect(mailStore.messageBody?.text).toBe('loaded after reconnect');
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it('lets later cache updates recover an open body after an immediate retry fails', async () => {
+    const { mailStore, repo } = await setupStore({
+      folders: [makeFolder(1)],
+      views: { 1: { rows: [makeRow(1, cached)], total: 1 } },
+    });
+    await flushWithTimers();
+    const read = vi.spyOn(repo, 'getMessageBodyForDisplay')
+      .mockRejectedValueOnce(new Error('unavailable'))
+      .mockRejectedValueOnce(new Error('still unavailable'))
+      .mockResolvedValue({ text: 'recovered', html: '', attachments: [] });
+    mailStore.selectMessage(1);
+    await flushWithTimers();
+    expect(mailStore.messageBody).toBeNull();
+    expect(read).toHaveBeenCalledTimes(2);
+
+    repo.triggerBroadcast([TABLE_FAMILIES.MESSAGES]);
+    await flushWithTimers();
+    expect(mailStore.messageBody?.text).toBe('recovered');
+    expect(read).toHaveBeenCalledTimes(3);
+  });
+
+  it('recovers when a cache update arrives before the original body request fails', async () => {
+    const { mailStore, repo } = await setupStore({
+      folders: [makeFolder(1)],
+      views: { 1: { rows: [makeRow(1)], total: 1 } },
+    });
+    await flushWithTimers();
+    let rejectFirst: (error: Error) => void = () => {};
+    const first = new Promise<never>((_resolve, reject) => { rejectFirst = reject; });
+    const read = vi.spyOn(repo, 'getMessageBodyForDisplay')
+      .mockReturnValueOnce(first)
+      .mockResolvedValue({ text: 'now cached', html: '', attachments: [] });
+    mailStore.selectMessage(1);
+    repo.setView(1, { rows: [makeRow(1, cached)], total: 1 });
+    repo.triggerBroadcast([TABLE_FAMILIES.MESSAGES]);
+    await flushWithTimers();
+    expect(mailStore.openMessage?.body_fetched_at).toBe(cached.body_fetched_at);
+    expect(read).toHaveBeenCalledTimes(1);
+
+    rejectFirst(new Error('offline'));
+    await flushWithTimers();
+    expect(mailStore.messageBody?.text).toBe('now cached');
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it('hands the inline decoder a canonical MIME type', async () => {
+    const { mailStore, repo } = await setupStore();
+    repo.downloadAttachment = async () => new Blob([
+      Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a),
+    ]);
+    const decode = vi.fn(async (blob: Blob) => ({
+      width: blob.type === 'image/png' ? 1 : 0,
+      height: 1,
+      close: vi.fn(),
+    }));
+    vi.stubGlobal('createImageBitmap', decode);
+    try {
+      expect(await mailStore.loadInlineImageUrl('blob', ' Image/PNG ', 'image.png', 1))
+        .toMatch(/^data:image\/png;base64,/);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('silently leaves an oversized inline image available as an attachment', async () => {
+    const { mailStore, repo } = await setupStore();
+    const failure = Object.assign(new Error('JMAP download exceeds the byte limit'), { type: 'tooLarge' });
+    repo.downloadAttachment = vi.fn().mockRejectedValue(failure);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      expect(await mailStore.loadInlineImageUrl('blob', 'image/png', 'image.png', 1)).toBeNull();
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('updates folder progress and tag counts once for a combined notification', async () => {
+    const { mailStore, repo } = await setupStore({
+      folders: [makeFolder(1, { total_emails: 2 })],
+      views: { 1: { rows: [makeRow(1)], total: 2 } },
+    });
+    await flushWithTimers();
+    const tags = vi.spyOn(repo, 'listMessageKeywords');
+    repo.setView(1, {
+      rows: [makeRow(1), makeRow(2, { keywords_json: '{"$label2":true}' })],
+      total: 2,
+    });
+    repo.triggerBroadcast([TABLE_FAMILIES.FOLDERS, TABLE_FAMILIES.MESSAGES]);
+    await flushWithTimers();
+    expect(mailStore.folders[0]?.index_covered).toBe(2);
+    expect(mailStore.tagCounts.get('$label2')).toBe(1);
+    expect(tags).toHaveBeenCalledTimes(1);
+  });
+
+  it('refreshes tag counts when the folder list read fails in a combined notification', async () => {
+    const { mailStore, repo } = await setupStore({
+      folders: [makeFolder(1)],
+      views: { 1: { rows: [makeRow(1)], total: 1 } },
+    });
+    await flushWithTimers();
+    vi.spyOn(repo, 'listFolders').mockRejectedValueOnce(new Error('folder read failed'));
+    repo.setView(1, {
+      rows: [makeRow(1, { keywords_json: '{"$label2":true}' })],
+      total: 1,
+    });
+    repo.triggerBroadcast([TABLE_FAMILIES.FOLDERS, TABLE_FAMILIES.MESSAGES]);
+    await flushWithTimers();
+    expect(mailStore.tagCounts.get('$label2')).toBe(1);
+  });
+
+  it('leaves known cached bodies out of initial and neighbor prefetch', async () => {
+    const { mailStore, repo } = await setupStore({
+      folders: [makeFolder(1), makeFolder(2)],
+      views: { 2: { rows: [makeRow(1, cached), makeRow(2, cached), makeRow(3)], total: 3 } },
+    });
+    const prefetch = vi.spyOn(repo, 'ensureMessageBodies');
+    mailStore.selectFolder(2);
+    await flushWithTimers();
+    expect(prefetch).toHaveBeenCalledExactlyOnceWith(1, [3]);
+    prefetch.mockClear();
+    mailStore.selectMessage(1);
+    await flushWithTimers();
+    expect(prefetch).toHaveBeenCalledExactlyOnceWith(1, [3]);
+  });
+});
+
 describe('enqueueVisibleBodyPrefetch (scroll-driven body prefetch)', () => {
   it('enqueues only rows that have metadata loaded AND no body yet', async () => {
     // The MessageList virtualizer calls this with the start/end of

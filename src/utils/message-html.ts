@@ -200,6 +200,8 @@ export function referencedInlineImageContentIds(
 // URI-bearing attributes a data: image can ride in on a media tag.
 const DATA_URI_ATTRS = ['src', 'poster', 'xlink:href'];
 
+export const INLINE_CID_ATTRIBUTE = 'data-stormbox-inline-cid';
+
 /**
  * Extract the lowercased media type from a `data:` URL, or '' when it
  * has none (e.g. `data:,...`, which defaults to text/plain).
@@ -210,14 +212,14 @@ function dataUrlMediaType(value: string): string {
 }
 
 /**
- * Sanitise message HTML for the reading-pane iframe. A single DOMPurify
- * `afterSanitizeAttributes` hook does two things:
+ * Sanitise message HTML. In whole-document mode the hook also makes
+ * links safe to open and leaves unresolved CID images inert until the
+ * reading pane has validated their bytes.
  *
  *  1. Resolves known inline `cid:` image references (from `cidUrls`) to
  *     their data: URLs, via `setAttribute` so the value is DOM-escaped
  *     and can never break out of the attribute — the "resolve during the
- *     wash" approach Roundcube uses. Unknown cids are left as-is (render
- *     broken, never fetched).
+ *     wash" approach Roundcube uses.
  *  2. Enforces the raster allowlist on author-embedded `data:` images.
  *     DOMPurify's built-in DATA_URI_TAGS branch otherwise lets *any*
  *     `data:image/*` (including svg) through on <img>/<source>/etc.
@@ -276,6 +278,20 @@ function sanitizeMessageMarkup(
       if (/^data:/i.test(trimmed) && !isInlineRasterType(dataUrlMediaType(trimmed))) {
         node.removeAttribute(attr);
       }
+    }
+    if (wholeDocument && node.nodeName === 'IMG') {
+      const cid = cidUrlContentId(node.getAttribute('src'));
+      if (cid) {
+        node.removeAttribute('src');
+        node.setAttribute(INLINE_CID_ATTRIBUTE, cid);
+      } else {
+        node.removeAttribute(INLINE_CID_ATTRIBUTE);
+      }
+    }
+    if (wholeDocument && (node.localName === 'a' || node.localName === 'area')
+      && node.hasAttribute('href')) {
+      node.setAttribute('target', '_blank');
+      node.setAttribute('rel', 'noopener noreferrer');
     }
   };
   DOMPurify.addHook('afterSanitizeAttributes', hook);
@@ -459,8 +475,7 @@ export function buildMessageSrcDoc(sanitizedHtml: string, opts: { colorScheme?: 
  * cannot execute any inline or external JavaScript, even if the
  * sanitizer somehow misses a <script> element. `allow-same-origin`
  * is required so the parent (Vue component) can read
- * `iframe.contentDocument` to wire up auto-resize and to retarget
- * `<a>` clicks to a new tab.
+ * `iframe.contentDocument` to fit the document and display inline images.
  */
 export const IFRAME_SANDBOX =
   'allow-same-origin allow-popups allow-popups-to-escape-sandbox';

@@ -32,6 +32,7 @@ import {
   BODY_THEME_COLORS,
   BOLT_BODY_BACKGROUND,
   IFRAME_SANDBOX,
+  INLINE_CID_ATTRIBUTE,
   buildMessageSrcDoc,
   isInlineImageType,
   normalizeContentId,
@@ -43,6 +44,7 @@ import { adaptHtmlForDarkMode } from '../utils/dark-email';
 import { formatAddressList } from '../utils/address-parse';
 import { titleWithShortcut, type ShortcutAction } from '../constants/shortcuts';
 import { plaintextToHtml } from '../utils/plaintext-html';
+import type { BodyAttachmentRow } from '../types';
 import { shortFrom } from '../utils/sender-avatar';
 import { isScheduledMessage } from '../utils/scheduled-message';
 import archiveIcon from '../assets/icons/tb-folder-archive.svg?raw';
@@ -138,7 +140,7 @@ function onReadingKeyDown(event: KeyboardEvent) {
 }
 
 const htmlShellRef = ref(null);
-const iframeRef = ref(null);
+const iframeRef = ref<HTMLIFrameElement | null>(null);
 const iframeSrcDoc = ref('');
 const iframeHeight = ref(120);
 const resolvedCidPartIds = ref<ReadonlySet<string>>(new Set());
@@ -307,104 +309,88 @@ let resizeObserver = null;
 let iframeMeasurementCleanup = null;
 let themeMediaQuery = null;
 let themeMutationObserver = null;
-// Monotonic guard so an async inline-image render can detect that a newer
-// body/scheme render has superseded it.
-let renderToken = 0;
+let initializedDocument: Document | null = null;
+const renderToken = ref(0);
+let fillInlineImages: ((doc: Document) => Promise<void>) | undefined;
 
-function applyHtmlSrcDoc(html, colorScheme) {
-  const nextSrcDoc = buildMessageSrcDoc(html, { colorScheme });
-  // Only reset the height when the srcdoc actually changes. The
-  // mail-store fires `refreshMessageBody` twice per `selectMessage`
-  // call (once immediately, once after the body-prefetch queue
-  // resolves) — both runs assign a fresh body object with the same
-  // content. Vue's reactive setter sees a new object reference and
-  // re-runs this watch, but the computed srcdoc string is identical.
-  // Setting `srcdoc` to the same string is a no-op in the DOM (the
-  // iframe doesn't reload, so `load` never refires), and an
-  // unconditional `iframeHeight = 120` reset would clobber the height
-  // measure() already set — leaving the iframe stuck at 120 px on
-  // every fresh open.
-  if (nextSrcDoc === iframeSrcDoc.value) return;
+type InlineImagePart = BodyAttachmentRow & { blob_id: string };
+
+function cidImageCandidates(parts: BodyAttachmentRow[]) {
+  const candidates = new Map<string, InlineImagePart[]>();
+  // Prefer the last valid part when multiple MIME parts share a Content-ID.
+  for (let index = parts.length - 1; index >= 0; index -= 1) {
+    const part = parts[index];
+    if (!part.blob_id || !isInlineImageType(part.mime_type)) continue;
+    const cid = normalizeContentId(part.cid);
+    if (!cid) continue;
+    const candidate = { ...part, blob_id: part.blob_id };
+    const alternatives = candidates.get(cid);
+    if (alternatives) alternatives.push(candidate);
+    else candidates.set(cid, [candidate]);
+  }
+  return candidates;
+}
+
+watch([body, bodyColorScheme, selectedMessageId], ([next, colorScheme, messageId], _, onCleanup) => {
+  renderToken.value += 1;
   teardownResizeObserver();
-  iframeSrcDoc.value = nextSrcDoc;
-  iframeHeight.value = 120;
-  nextTick(() => {
-    if (iframeSrcDoc.value === nextSrcDoc) {
-      iframeHeight.value = Math.max(iframeHeight.value, 120);
-    }
-  });
-}
-
-// Resolve inline `cid:` image references to data: URLs. We only fetch
-// parts that (a) belong to this message, (b) are an allowed raster image
-// type, and (c) are actually referenced by the body. Any other cid is
-// left untouched — it renders broken and never triggers a request.
-function resolveCidImageUrls(next) {
-  const urls = new Map<string, string>();
-  const partIds = new Set<string>();
-  const html = next?.html;
-  const parts = next?.attachments;
-  if (!html || !Array.isArray(parts)) return { urls, partIds };
-  const referenced = referencedInlineImageContentIds(html);
-  const candidates = parts.filter((part) => {
-    const cid = normalizeContentId(part?.cid);
-    const blobId = part?.blob_id;
-    return !!cid
-      && !!blobId
-      && isInlineImageType(part?.mime_type)
-      && referenced.has(cid);
-  });
-  if (candidates.length === 0) return { urls, partIds };
-
-  const accountId = message.value?.account_id ?? null;
-  return (async () => {
-    for (const part of candidates) {
-      const cid = normalizeContentId(part.cid);
-      const url = await mailStore.loadInlineImageUrl(
-        part.blob_id,
-        part.mime_type,
-        part.name,
-        accountId,
-      );
-      if (url) {
-        urls.set(cid, url);
-        partIds.add(part.part_id);
-      }
-    }
-    return { urls, partIds };
-  })();
-}
-
-async function renderHtmlBody(next, colorScheme) {
-  const myToken = (renderToken += 1);
+  iframeHeight.value = initialIframeHeight();
   resolvedCidPartIds.value = new Set();
-  cidResolutionSettled.value = false;
+  fillInlineImages = undefined;
+  cidResolutionSettled.value = true;
   if (!next?.html) {
-    teardownResizeObserver();
     iframeSrcDoc.value = '';
-    iframeHeight.value = 120;
-    cidResolutionSettled.value = true;
     return;
   }
-  // Guard against a newer body/scheme starting to render while we await
-  // inline-image blob downloads, so a fast selection change can't paint
-  // a stale message.
-  const resolution = resolveCidImageUrls(next);
-  const { urls: cidUrls, partIds } = resolution instanceof Promise
-    ? await resolution
-    : resolution;
-  if (myToken !== renderToken) return;
-  // Adapt for dark before building the srcdoc, so the first paint is already
-  // dark-correct and never flashes the un-themed email (see dark-email.ts).
-  const safeHtml = sanitizeMessageDocument(next.html, cidUrls);
-  const themedHtml = colorScheme === 'dark' ? adaptHtmlForDarkMode(safeHtml) : safeHtml;
-  resolvedCidPartIds.value = partIds;
-  cidResolutionSettled.value = true;
-  applyHtmlSrcDoc(themedHtml, colorScheme);
-}
 
-watch([body, bodyColorScheme], ([next, colorScheme]) => {
-  void renderHtmlBody(next, colorScheme);
+  const safeHtml = sanitizeMessageDocument(next.html);
+  const themedHtml = colorScheme === 'dark' ? adaptHtmlForDarkMode(safeHtml) : safeHtml;
+  iframeSrcDoc.value = buildMessageSrcDoc(themedHtml, { colorScheme });
+
+  const candidates = cidImageCandidates(attachmentParts.value);
+  if (candidates.size === 0) return;
+
+  const accountId = messageAccountId.value;
+  const controller = new AbortController();
+  const { signal } = controller;
+  onCleanup(() => controller.abort());
+  cidResolutionSettled.value = false;
+  fillInlineImages = async (doc) => {
+    const matches = new Map<InlineImagePart[], HTMLImageElement[]>();
+    for (const image of doc.querySelectorAll<HTMLImageElement>(`img[${INLINE_CID_ATTRIBUTE}]`)) {
+      const parts = candidates.get(image.getAttribute(INLINE_CID_ATTRIBUTE) ?? '');
+      if (!parts) continue;
+      const images = matches.get(parts);
+      if (images) images.push(image);
+      else matches.set(parts, [image]);
+    }
+
+    const current = () => !signal.aborted && selectedMessageId.value === messageId
+      && iframeRef.value?.contentDocument === doc;
+    const pending = matches.entries();
+    const resolved = new Set<string>();
+    const fill = async () => {
+      for (const [parts, images] of pending) {
+        for (const part of parts) {
+          if (!current()) return;
+          const url = await mailStore.loadInlineImageUrl(
+            part.blob_id, part.mime_type, part.name, accountId, signal,
+          );
+          if (!current()) return;
+          if (!url) continue;
+          for (const image of images) image.src = url;
+          resolved.add(part.part_id);
+          break;
+        }
+      }
+    };
+
+    await Promise.all([fill(), fill()]);
+    if (current()) {
+      resolvedCidPartIds.value = resolved;
+      cidResolutionSettled.value = true;
+    }
+  };
 }, { immediate: true });
 
 watch(() => mailStore.selectedMessageId, () => {
@@ -455,6 +441,7 @@ function updateEffectiveColorScheme() {
 }
 
 function teardownResizeObserver() {
+  initializedDocument = null;
   fitIframe = null;
   if (resizeObserver) {
     resizeObserver.disconnect();
@@ -506,27 +493,31 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
-  renderToken += 1;
   teardownResizeObserver();
   teardownThemeObservers();
   iframeSrcDoc.value = '';
 });
 
-function onIframeLoad() {
-  teardownResizeObserver();
-  const iframe = iframeRef.value;
-  if (!iframe) return;
-  const doc = iframe.contentDocument;
-  if (!doc?.body) return;
+watch(iframeRef, (frame, _, onCleanup) => {
+  if (!frame) return;
+  let tick: number;
+  const check = () => {
+    if (!onIframeReady(frame)) tick = requestAnimationFrame(check);
+  };
+  tick = requestAnimationFrame(check);
+  onCleanup(() => cancelAnimationFrame(tick));
+}, { flush: 'post' });
 
-  // Open links in a new tab. Without allow-scripts the iframe cannot
-  // do navigation on its own anyway, but anchor clicks still bubble
-  // up to the parent's default handling — which would replace the
-  // whole webmail tab. target=_blank + rel=noopener fixes that.
-  doc.querySelectorAll('a[href]').forEach((a) => {
-    a.setAttribute('target', '_blank');
-    a.setAttribute('rel', 'noopener noreferrer');
-  });
+function onIframeReady(iframe: HTMLIFrameElement | null, loaded = false): boolean {
+  if (!iframe || iframe !== iframeRef.value) return true;
+  const doc = iframe.contentDocument;
+  if (!doc?.body || doc.URL !== 'about:srcdoc' || doc.readyState === 'loading') return false;
+  if (doc === initializedDocument) {
+    if (loaded) fitIframe?.();
+    return true;
+  }
+  teardownResizeObserver();
+  initializedDocument = doc;
 
   const onIframeKeyDown = (event: KeyboardEvent) => {
     onReadingKeyDown(event);
@@ -628,15 +619,12 @@ function onIframeLoad() {
   scheduleApplyFitAfter(150);
   scheduleApplyFitAfter(600);
 
-  for (const img of Array.from(doc.images ?? []) as HTMLImageElement[]) {
-    if (img.complete) continue;
-    img.addEventListener('load', applyFit, { once: true });
-    img.addEventListener('error', applyFit, { once: true });
-    cleanups.push(() => {
-      img.removeEventListener('load', applyFit);
-      img.removeEventListener('error', applyFit);
-    });
-  }
+  doc.addEventListener('load', scheduleApplyFit, true);
+  doc.addEventListener('error', scheduleApplyFit, true);
+  cleanups.push(() => {
+    doc.removeEventListener('load', scheduleApplyFit, true);
+    doc.removeEventListener('error', scheduleApplyFit, true);
+  });
 
   if (doc.fonts?.ready) {
     doc.fonts.ready.then(applyFit).catch(() => {});
@@ -652,6 +640,8 @@ function onIframeLoad() {
     resizeObserver = new ResizeObserver(scheduleApplyFit);
     resizeObserver.observe(htmlShellRef.value);
   }
+  void fillInlineImages?.(doc);
+  return true;
 }
 
 function fmtDate(ms) {
@@ -668,7 +658,18 @@ function fmtDate(ms) {
 async function quoteBody() {
   const b = body.value;
   if (!b?.html) return b ?? {};
-  const { urls: cidUrls } = await resolveCidImageUrls(b);
+  const candidates = cidImageCandidates(attachmentParts.value);
+  if (candidates.size === 0) return b;
+  const accountId = messageAccountId.value;
+  const cidUrls = new Map<string, string>();
+  for (const cid of referencedInlineImageContentIds(b.html)) {
+    for (const part of candidates.get(cid) ?? []) {
+      const url = await mailStore.loadInlineImageUrl(part.blob_id, part.mime_type, part.name, accountId);
+      if (!url) continue;
+      cidUrls.set(cid, url);
+      break;
+    }
+  }
   if (cidUrls.size === 0) return b;
   return { ...b, html: sanitizeMessageHtml(b.html, cidUrls) };
 }
@@ -994,6 +995,7 @@ function closeMessageView() {
           class="message-view__html-shell"
         >
           <iframe
+            :key="renderToken"
             ref="iframeRef"
             class="message-view__html-frame"
             :srcdoc="iframeSrcDoc"
@@ -1003,7 +1005,7 @@ function closeMessageView() {
               backgroundColor: iframeBackground,
             }"
             :title="t('messageView.messageBody')"
-            @load="onIframeLoad"
+            @load="onIframeReady($event.currentTarget as HTMLIFrameElement, true)"
           />
         </div>
         <div v-else-if="textHtml" class="message-view__text" v-html="textHtml" />

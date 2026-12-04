@@ -41,12 +41,14 @@ export interface BodyPrefetchDeps {
   getRepo: () => Repository | null;
   getAccountId: () => number | null;
   isSelected: (messageId: number) => boolean;
+  isOpenBodyCached: (messageId: number) => boolean;
 }
 
 export function useBodyPrefetch(deps: BodyPrefetchDeps) {
   const messageBody: Ref<MessageBody | null> = ref(null);
 
   let bodyFetchToken = 0;
+  let failedDisplayToken: number | undefined;
   const bodyQueue: number[] = [];
   const bodyQueued = new Set<number>();
   let bodyPrefetchRunning = false;
@@ -109,14 +111,7 @@ export function useBodyPrefetch(deps: BodyPrefetchDeps) {
    * just enqueues.
    */
   function enqueueInitialPrefetch(rows: CachedRow[]) {
-    const ids: number[] = [];
-    const upper = Math.min(INITIAL_BODY_PREFETCH, rows.length);
-    for (let i = 0; i < upper; i += 1) {
-      const row = rows[i];
-      if (!row || row.id == null) continue;
-      ids.push(Number(row.id));
-    }
-    enqueueBodyPrefetch(ids);
+    enqueueVisibleBodyPrefetch(0, INITIAL_BODY_PREFETCH, rows);
   }
 
   async function drainBodyPrefetchQueue(): Promise<void> {
@@ -160,7 +155,7 @@ export function useBodyPrefetch(deps: BodyPrefetchDeps) {
    * comparing token against the current value AND requiring the
    * caller's selection still match.
    */
-  async function loadBodyForDisplay(messageId: number, token: number): Promise<void> {
+  async function loadBodyForDisplay(messageId: number, token: number, retry = false): Promise<void> {
     const repo = deps.getRepo();
     const accountId = deps.getAccountId();
     if (!repo || accountId == null) return;
@@ -176,6 +171,16 @@ export function useBodyPrefetch(deps: BodyPrefetchDeps) {
       }
     } catch (err) {
       console.warn('[body-prefetch] getMessageBodyForDisplay failed', err);
+      if (token === bodyFetchToken && deps.isSelected(messageId)) {
+        failedDisplayToken = token;
+        if (!retry && deps.isOpenBodyCached(messageId)) retryFailedDisplay(messageId);
+      }
+    }
+  }
+
+  function retryFailedDisplay(messageId: number) {
+    if (failedDisplayToken === bodyFetchToken) {
+      void loadBodyForDisplay(messageId, nextDisplayToken(), true);
     }
   }
 
@@ -192,6 +197,7 @@ export function useBodyPrefetch(deps: BodyPrefetchDeps) {
     enqueueVisibleBodyPrefetch,
     enqueueInitialPrefetch,
     loadBodyForDisplay,
+    retryFailedDisplay,
     nextDisplayToken,
     clear,
   };

@@ -31,6 +31,7 @@ import { nextTick } from 'vue';
 import '../_fixtures/happy-dom-node-name';
 
 import MessageView from '../../../src/components/MessageView.vue';
+import { base64ToBytes } from '../../../src/utils/inline-images';
 import { useMailStore } from '../../../src/stores/mail-store';
 import { useAuthStore } from '../../../src/stores/auth-store';
 import { useComposeStore } from '../../../src/stores/compose-store';
@@ -72,6 +73,17 @@ beforeEach(() => {
 function setDocumentTheme(theme: 'dark' | 'light') {
   document.documentElement.classList.remove('dark', 'light');
   document.documentElement.classList.add(theme);
+}
+
+function loadMessageFrame(frame: HTMLIFrameElement, readyState = 'complete') {
+  const doc = frame.contentDocument!;
+  const markup = new DOMParser().parseFromString(frame.srcdoc, 'text/html');
+  doc.body.innerHTML = markup.body.innerHTML;
+  Object.defineProperties(doc, {
+    URL: { configurable: true, value: 'about:srcdoc' },
+    readyState: { configurable: true, value: readyState },
+  });
+  if (readyState === 'complete') frame.dispatchEvent(new Event('load'));
 }
 
 afterEach(() => {
@@ -1590,6 +1602,81 @@ describe('MessageView HTML body rendering', () => {
     wrapper.unmount();
   });
 
+  it('prepares readable HTML and safe links while an inline transfer is pending', async () => {
+    const pending = () => new Promise<never>(() => {});
+    await makeSelectedMessage({
+      text: '',
+      html: '<p>Read this first <a href="https://example.org/">Link</a><img src="cid:logo"></p>',
+      attachments: [{
+        part_id: 'logo',
+        blob_id: 'blob-logo',
+        mime_type: 'image/png',
+        cid: 'logo',
+      }],
+    }, {
+      downloadBlob: pending,
+      downloadAttachment: pending,
+    });
+
+    const wrapper = mount(MessageView, { attachTo: document.body });
+    await flushPromises();
+    const srcdoc = wrapper.find('iframe').attributes('srcdoc');
+    expect(srcdoc).toContain('Read this first');
+    expect(srcdoc).toContain('target="_blank"');
+    expect(srcdoc).toContain('rel="noopener noreferrer"');
+    expect(srcdoc).not.toContain('src="cid:logo"');
+    wrapper.unmount();
+  });
+
+  it('refits the current frame when load follows early sizing', async () => {
+    const animationFrame = new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    await makeSelectedMessage({ text: '', html: '<p>Early sizing</p>', attachments: [] });
+    const wrapper = mount(MessageView, { attachTo: document.body });
+    try {
+      const frame = wrapper.get('iframe').element as HTMLIFrameElement;
+      const shell = wrapper.get('.message-view__html-shell').element;
+      Object.defineProperty(shell, 'clientWidth', { value: 600 });
+      loadMessageFrame(frame, 'interactive');
+      await nextTick();
+      await animationFrame;
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      Object.defineProperty(frame.contentDocument!.body, 'scrollHeight', { value: 600 });
+      Object.defineProperty(frame.contentDocument!, 'readyState', { value: 'complete' });
+      frame.dispatchEvent(new Event('load'));
+      await nextTick();
+      expect(frame.style.height).toBe('600px');
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it('disconnects the old sizing observer when the current frame reloads', async () => {
+    const disconnect = vi.fn();
+    vi.stubGlobal('ResizeObserver', class {
+      observedShell = false;
+      observe(element: Element) {
+        this.observedShell ||= element.classList.contains('message-view__html-shell');
+      }
+      unobserve() {}
+      disconnect() {
+        if (this.observedShell) disconnect();
+      }
+    });
+    await makeSelectedMessage({ text: '', html: '<p>Reader</p>', attachments: [] });
+    const wrapper = mount(MessageView, { attachTo: document.body });
+    try {
+      const frame = wrapper.get('iframe').element as HTMLIFrameElement;
+      loadMessageFrame(frame);
+      Object.defineProperty(frame, 'contentDocument', {
+        value: document.implementation.createHTMLDocument(),
+      });
+      loadMessageFrame(frame);
+      expect(disconnect).toHaveBeenCalledTimes(1);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
   it('keeps referenced CID parts listed when inline resolution fails', async () => {
     await makeSelectedMessage({
       text: '',
@@ -1679,14 +1766,15 @@ describe('MessageView HTML body rendering', () => {
         },
       ],
     }, {
-      async downloadBlob() {
-        return { base64: onePixelPng, type: 'image/png' };
+      async downloadAttachment() {
+        return new Blob([new Uint8Array(base64ToBytes(onePixelPng))], { type: 'image/png' });
       },
     });
 
     const wrapper = mount(MessageView, { attachTo: document.body });
+    const frame = wrapper.get('iframe').element as HTMLIFrameElement;
+    loadMessageFrame(frame);
     await flushPromises();
-    await nextTick();
 
     const rowText = wrapper.findAll('.message-attachment-row').map((item) => item.text());
     expect(rowText).toHaveLength(2);
@@ -1695,7 +1783,7 @@ describe('MessageView HTML body rendering', () => {
     expect(rowText.join(' ')).toContain('linked.png');
 
     const srcdoc = wrapper.find('iframe.message-view__html-frame').attributes('srcdoc') ?? '';
-    expect(srcdoc).toContain('data:image/png;base64,');
+    expect(frame.contentDocument?.querySelector('img')?.src).toContain('data:image/png;base64,');
     expect(srcdoc).toContain('href="cid:linked@example.com"');
 
     wrapper.unmount();
@@ -1726,12 +1814,14 @@ describe('MessageView HTML body rendering', () => {
         cid: '<logo@example.com>',
       }],
     }, {
-      async downloadBlob() {
-        return { base64, type: 'image/png' };
+      async downloadAttachment(_accountId, { onProgress }) {
+        if (onProgress) return new Blob([]);
+        return new Blob([new Uint8Array(base64ToBytes(base64))], { type: 'image/png' });
       },
     });
 
     const wrapper = mount(MessageView, { attachTo: document.body });
+    loadMessageFrame(wrapper.get('iframe').element as HTMLIFrameElement);
     await flushPromises();
     await nextTick();
 
@@ -1740,11 +1830,90 @@ describe('MessageView HTML body rendering', () => {
     expect(rows[0].text()).toContain('logo.png');
     expect(wrapper.find('[aria-label="Download logo.png"]').exists()).toBe(true);
     const srcdoc = wrapper.find('iframe.message-view__html-frame').attributes('srcdoc') ?? '';
-    expect(srcdoc).toContain('src="cid:logo@example.com"');
+    expect(srcdoc).toContain('data-stormbox-inline-cid="logo@example.com"');
+    expect(srcdoc).not.toContain('src="cid:logo@example.com"');
     expect(srcdoc).not.toContain('data:image/png;base64,');
     expect(decode).toHaveBeenCalledTimes(expectedDecodeCalls);
 
     wrapper.unmount();
+  });
+
+  it('renders a valid inline part when a later part with the same CID is corrupt', async () => {
+    const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ'
+      + 'AAAAC0lEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    vi.stubGlobal('createImageBitmap', vi.fn(async () => ({
+      width: 1, height: 1, close: vi.fn(),
+    })));
+    await makeSelectedMessage({
+      text: '',
+      html: '<img src="cid:logo">',
+      attachments: ['valid', 'corrupt'].map((partId) => ({
+        part_id: partId,
+        blob_id: partId,
+        name: `${partId}.png`,
+        mime_type: 'image/png',
+        disposition: 'inline',
+        cid: 'logo',
+      })),
+    }, {
+      async downloadAttachment(_accountId, { blobId }) {
+        return new Blob([new Uint8Array(base64ToBytes(blobId === 'valid' ? png : 'bm90IGEgcG5n'))]);
+      },
+    });
+
+    const wrapper = mount(MessageView, { attachTo: document.body });
+    try {
+      const frame = wrapper.get('iframe').element as HTMLIFrameElement;
+      loadMessageFrame(frame);
+      await flushPromises();
+      expect(frame.contentDocument?.querySelector('img')?.src).toContain('data:image/png;base64,');
+      expect(wrapper.findAll('.message-attachment-row').map((row) => row.text()).join(' '))
+        .toContain('corrupt.png');
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it('uses one valid part for a repeated CID and leaves the other available', async () => {
+    const mailStore = await makeSelectedMessage({
+      text: '',
+      html: '<img src="cid:logo"><img src="cid:logo">',
+      attachments: ['first', 'last'].map((partId) => ({
+        part_id: partId,
+        blob_id: partId,
+        name: `${partId}.png`,
+        mime_type: 'image/png',
+        disposition: 'inline',
+        cid: 'logo',
+      })),
+    });
+    const urls = new Map([
+      ['first', 'data:image/png;base64,Zml4dHVyZS0x'],
+      ['last', 'data:image/png;base64,Zml4dHVyZS0y'],
+    ]);
+    const download = vi.spyOn(mailStore, 'loadInlineImageUrl')
+      .mockImplementation(async (blobId: string) => urls.get(blobId));
+    const forward = vi.spyOn(useComposeStore(), 'prepareForward');
+    const wrapper = mount(MessageView, { attachTo: document.body });
+    try {
+      const frame = wrapper.get('iframe').element as HTMLIFrameElement;
+      loadMessageFrame(frame);
+      await flushPromises();
+      expect(Array.from(frame.contentDocument?.querySelectorAll('img') ?? [], (img) => img.src))
+        .toEqual([urls.get('last'), urls.get('last')]);
+      expect(wrapper.findAll('.message-attachment-row').map((row) => row.text()))
+        .toEqual([expect.stringContaining('first.png')]);
+      expect(download.mock.calls.map(([id]) => id)).toEqual(['last']);
+
+      download.mockClear();
+      await wrapper.get('[aria-label="Forward"]').trigger('click');
+      await flushPromises();
+      expect(download.mock.calls.map(([id]) => id)).toEqual(['last']);
+      expect(forward).toHaveBeenCalledWith(expect.anything(),
+        expect.objectContaining({ html: expect.stringContaining(urls.get('last')) }));
+    } finally {
+      wrapper.unmount();
+    }
   });
 
   it('clears the iframe srcdoc on unmount so a stale email cannot bleed into the next view', async () => {
