@@ -28,6 +28,8 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { nextTick } from 'vue';
 
+import '../_fixtures/happy-dom-node-name';
+
 import MessageView from '../../../src/components/MessageView.vue';
 import { useMailStore } from '../../../src/stores/mail-store';
 import { useAuthStore } from '../../../src/stores/auth-store';

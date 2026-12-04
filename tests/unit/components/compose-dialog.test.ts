@@ -13,6 +13,8 @@ vi.mock('../../../src/services/auth', () => ({
   getOidc: () => null,
 }));
 
+import '../_fixtures/happy-dom-node-name';
+
 import ComposeDialog from '../../../src/components/ComposeDialog.vue';
 import ComposeManager from '../../../src/components/ComposeManager.vue';
 import RichTextEditor from '../../../src/components/RichTextEditor.vue';

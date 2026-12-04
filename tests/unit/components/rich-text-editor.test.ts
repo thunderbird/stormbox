@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { nextTick } from 'vue';
 
+import '../_fixtures/happy-dom-node-name';
+
 import RichTextEditor from '../../../src/components/RichTextEditor.vue';
 import { dispatchScriptedPaste } from '../../../src/utils/scripted-paste';
 
