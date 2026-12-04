@@ -1,13 +1,14 @@
 name: e2e-mobile-nightly-android-galaxy
 
 concurrency:
-  group: e2e-mobile-nightly-android-galaxy
-  cancel-in-progress: true
+  # Contacts cleanup uses the production account shared by every BrowserStack lane.
+  group: e2e-browserstack-production-account
+  cancel-in-progress: false
 
 on:
   schedule:
-    # run every day at 6am UTC
-    - cron:  '0 6 * * *'
+    # run every day at 8am UTC, after the 7:15am Android phone lane
+    - cron:  '0 8 * * *'
   # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
 
