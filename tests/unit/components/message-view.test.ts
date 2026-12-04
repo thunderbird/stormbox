@@ -1,4 +1,4 @@
-// @vitest-environment happy-dom
+// @vitest-environment jsdom
 /**
  * Component-level regression test for the "Select a message to read
  * it" bug. The store's `messages` array is positional and may carry
