@@ -2647,22 +2647,32 @@ export function makeHandlers(engine: any, broadcaster: any = noopBroadcaster(), 
      * Delete on) is dropped instead of failing the mutation FK check.
      * `excludeScheduled` also drops rows whose submission is pending;
      * settled rows are ordinary mail.
+     * `excludeOnlyInFolderId` drops rows with exactly that one membership.
      */
     [DB_RPC.MESSAGE_FILTER_EXISTING_IDS]: async ({
-      accountId, ids, excludeScheduled = false,
+      accountId, ids, excludeScheduled = false, excludeOnlyInFolderId,
     }) => {
       const numeric = (Array.isArray(ids) ? ids : [])
         .map(Number)
         .filter((id) => Number.isFinite(id));
       if (numeric.length === 0) return [];
       const placeholders = numeric.map(() => '?').join(',');
+      const folderExclusion = excludeOnlyInFolderId == null ? '' : `AND id NOT IN (
+        SELECT message_id FROM folder_messages
+         WHERE account_id = ? AND message_id IN (${placeholders})
+         GROUP BY message_id
+        HAVING COUNT(*) = 1 AND MIN(folder_id) = ?
+      )`;
+      const params = [accountId, ...numeric];
+      if (excludeOnlyInFolderId != null) params.push(accountId, ...numeric, excludeOnlyInFolderId);
       const rows = await engine.all(
         `SELECT id FROM messages
           WHERE account_id = ? AND id IN (${placeholders})
             ${excludeScheduled
               ? "AND (scheduled_undo_status IS NULL OR scheduled_undo_status <> 'pending')"
-              : ''}`,
-        [accountId, ...numeric],
+              : ''}
+            ${folderExclusion}`,
+        params,
       );
       return rows.map((r) => Number(r.id));
     },

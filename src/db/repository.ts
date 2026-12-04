@@ -440,12 +440,16 @@ export class Repository {
   filterExistingMessageIds(
     accountId,
     ids,
-    { excludeScheduled = false }: { excludeScheduled?: boolean } = {},
+    { excludeScheduled = false, excludeOnlyInFolderId }: {
+      excludeScheduled?: boolean;
+      excludeOnlyInFolderId?: number;
+    } = {},
   ) {
     return this.call(DB_RPC.MESSAGE_FILTER_EXISTING_IDS, {
       accountId,
       ids,
       excludeScheduled,
+      excludeOnlyInFolderId,
     });
   }
 

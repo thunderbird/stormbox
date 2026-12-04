@@ -1799,6 +1799,48 @@ describe('tag views (MK-3.4)', () => {
     expect(mailStore.notice).toBe('Archived');
   });
 
+  it('skips Archive-only messages when archiving a tag selection', async () => {
+    const archiveOnly = makeRow(1, { keywords_json: '{"$label2":true}' });
+    const alsoInInbox = makeRow(2, { keywords_json: '{"$label2":true}' });
+    const { mailStore, repo } = await setupStore({
+      folders: [makeFolder(1, { role: 'archive' }), makeFolder(2, { role: 'inbox' })],
+      views: { 1: { rows: [archiveOnly, alsoInInbox], total: 2 }, 2: { rows: [alsoInInbox], total: 1 } },
+    });
+    const engine = await bootTestEngine();
+    try {
+      await engine.exec(`
+        INSERT INTO accounts (id, server_origin, remote_account_id, created_at, updated_at)
+        VALUES (1, 'https://mail.example.com', 'a1', 0, 0);
+        INSERT INTO folders (id, account_id, remote_id, name, role, updated_at)
+        VALUES (1, 1, 'archive', 'Archive', 'archive', 0), (2, 1, 'inbox', 'Inbox', 'inbox', 0);
+        INSERT INTO messages (id, account_id, remote_id, metadata_fetched_at, updated_at)
+        VALUES (1, 1, 'e-1', 0, 0), (2, 1, 'e-2', 0, 0);
+        INSERT INTO folder_messages (account_id, folder_id, message_id)
+        VALUES (1, 1, 1), (1, 1, 2), (1, 2, 2);
+      `);
+      const handlers = makeHandlers(engine);
+      repo.filterExistingMessageIds = (accountId, ids, options) =>
+        handlers[DB_RPC.MESSAGE_FILTER_EXISTING_IDS]({ accountId, ids, ...options });
+      const insert = vi.fn(async (_input: { requestJson: string }) => ({ id: 1 }));
+      repo.insertPendingMutation = insert;
+      const source = { sourceFolderId: mailStore.tagViewIdFor('$label2') };
+      mailStore.selectFolder(source.sourceFolderId);
+
+      expect(await mailStore.archiveMessages([1], source)).toEqual({ succeeded: 0, failed: 0, skipped: 1 });
+      expect(insert).not.toHaveBeenCalled();
+      expect(mailStore.notice).toBeNull();
+
+      expect(await mailStore.archiveMessages([1, 2], source)).toEqual({ succeeded: 1, failed: 0, skipped: 1 });
+      expect(insert).toHaveBeenCalledTimes(1);
+      expect(JSON.parse(insert.mock.calls[0][0].requestJson)).toEqual({
+        messageIds: [2], addFolderIds: [1], replaceExisting: true,
+      });
+      expect(mailStore.notice).toBe('Archived');
+    } finally {
+      await engine.close();
+    }
+  });
+
   it('refuses a tag filing action without a destination or for scheduled messages', async () => {
     const { mailStore, repo } = await seed();
     const tagId = mailStore.tagViewIdFor('$label2');

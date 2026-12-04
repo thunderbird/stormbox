@@ -2185,11 +2185,17 @@ export const useMailStore = defineStore('mail', () => {
       error.value = t('mailStore.scheduledMessagesCanTBeFiledCancelTheSend');
       return { succeeded: 0, failed: messageIds.length, skipped: 0 };
     }
-    if (authStore.accountId !== accountId || repo !== actionRepo) {
+    if (mutable.ids.length === 0 || authStore.accountId !== accountId || repo !== actionRepo) {
       return { succeeded: 0, failed: 0, skipped: messageIds.length };
     }
-    const liveIds = mutable.ids;
-    if (liveIds.length === 0) return { succeeded: 0, failed: 0, skipped: messageIds.length };
+    const liveIds = role === 'archive'
+      ? await actionRepo.filterExistingMessageIds(accountId, mutable.ids, {
+        excludeOnlyInFolderId: destination.id,
+      })
+      : mutable.ids;
+    if (liveIds.length === 0 || authStore.accountId !== accountId || repo !== actionRepo) {
+      return { succeeded: 0, failed: 0, skipped: messageIds.length };
+    }
     const beforeRows = [...(sourceState?.rows ?? [])];
     // Archive stays in a tag view; Trash and Junk leave it (MK-3.4).
     const removesFromTagView = role !== 'archive';
