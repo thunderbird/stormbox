@@ -11,7 +11,9 @@
 
 import { DB_RPC } from '../../../db/protocol';
 import { wlog } from '../../../db/worker-log';
-import { JMAP_CAPS } from './transport';
+import { normalizeContentId, referencedInlineImageContentIds } from '../../../utils/message-content-ids';
+import { isInlineRasterType } from '../../../utils/raster-images';
+import { JMAP_CAPS, type JmapTransport } from './transport';
 import { callJmap, pickResponse } from './invoke';
 
 const BODY_PROPERTIES = [
@@ -29,16 +31,22 @@ const BODY_PART_PROPERTIES = [
 ];
 
 const MAX_BODY_VALUE_BYTES = 256 * 1024;
+const MAX_IMAGE_PRELOAD_BODIES = 10;
+const MAX_IMAGE_PRELOAD_REQUESTS = 8;
+const MAX_IMAGE_PRELOAD_BYTES = 4 * 1024 * 1024;
+let imagePreloadRunning = false;
 
 /**
  * Fetch and persist the body for a list of messages. Caller passes the
  * remote ids; we resolve to local message rows and write body_parts +
  * body_values + (re)write the inline attachment metadata.
+ * The image preload option accepts a boolean or a set of remote message IDs.
  */
 export async function fetchEmailBodies({
   transport, account, handlers, remoteIds,
   maxBodyValueBytes = MAX_BODY_VALUE_BYTES,
   useWebSocket = false,
+  preloadImages = true as boolean | ReadonlySet<string>,
 }) {
   if (!remoteIds?.length) {
     return { fetched: 0 };
@@ -73,7 +81,17 @@ export async function fetchEmailBodies({
       `email=${email.id} bodyStructure.type=${email.bodyStructure?.type} subParts=${email.bodyStructure?.subParts?.length ?? 0} textBody.parts=${(email.textBody ?? []).length} htmlBody.parts=${(email.htmlBody ?? []).length} bodyValues.keys=${bvKeys.join(',') || '(none)'}`,
     );
   }
-  await persistBodies({ account, emails: list, handlers });
+  const bodies = await persistBodies({ account, emails: list, handlers });
+  if (preloadImages && bodies.length <= MAX_IMAGE_PRELOAD_BODIES) {
+    const eligible = preloadImages === true
+      ? bodies
+      : bodies.filter((body) => preloadImages.has(body.remoteId));
+    if (eligible.length > 0 && !imagePreloadRunning) {
+      void preloadInlineImages(transport, account.remote_account_id, eligible).catch((err) => {
+        wlog.warn('jmap-bodies', 'inline image preload failed', err);
+      });
+    }
+  }
   return { fetched: list.length, emails: list };
 }
 
@@ -157,6 +175,54 @@ async function persistBodies({ account, emails, handlers }) {
     accountId: account.id,
     bodies,
   });
+  return bodies;
+}
+
+async function preloadInlineImages(
+  transport: Pick<JmapTransport, 'downloadBlob'>,
+  accountId: string,
+  bodies: Awaited<ReturnType<typeof persistBodies>>,
+) {
+  imagePreloadRunning = true;
+  try {
+    // Let the body RPC reply before scanning HTML or starting network work.
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    let remainingBytes = MAX_IMAGE_PRELOAD_BYTES;
+    let remainingRequests = MAX_IMAGE_PRELOAD_REQUESTS;
+    const requested = new Set<string>();
+    for (const { parts, values } of bodies) {
+      const candidates = new Map<string, (typeof parts)[number]>();
+      for (const part of parts) {
+        if (!part.isAttachment || !part.cid || !part.blobId || !isInlineRasterType(part.mediaType)) continue;
+        if (!Number.isSafeInteger(part.size) || part.size <= 0 || part.size > remainingBytes) continue;
+        candidates.set(normalizeContentId(part.cid), part);
+      }
+      if (candidates.size === 0) continue;
+      const htmlByPartId = new Map(values
+        .filter((value) => value.kind === 'html')
+        .map((value) => [value.partId, value.value]));
+      const firstHtmlPart = parts.find((part) => htmlByPartId.has(part.partId));
+      const html = htmlByPartId.get(firstHtmlPart?.partId);
+      if (typeof html !== 'string') continue;
+      for (const cid of referencedInlineImageContentIds(html)) {
+        const part = candidates.get(cid);
+        if (!part || part.size > remainingBytes) continue;
+        const type = part.mediaType.trim().toLowerCase();
+        const name = part.name || 'blob';
+        const key = JSON.stringify([part.blobId, type, name]);
+        if (requested.has(key)) continue;
+        requested.add(key);
+        remainingBytes -= part.size;
+        remainingRequests -= 1;
+        // Consume the response so the browser can cache the complete blob.
+        await transport.downloadBlob({ accountId, blobId: part.blobId, type, name, maxBytes: part.size })
+          .catch(() => {});
+        if (remainingRequests === 0 || remainingBytes === 0) return;
+      }
+    }
+  } finally {
+    imagePreloadRunning = false;
+  }
 }
 
 function walkParts(part, parentPartId, visit) {

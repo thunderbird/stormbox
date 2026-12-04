@@ -6,8 +6,7 @@
  *
  * Owned state:
  *   - bodyQueue:    pending message ids to prefetch in batches
- *   - bodyQueued:   dedupe set so multiple enqueue calls for the
- *                   same id do not stack
+ *   - bodyQueued:   pending ids and whether to preload their images
  *   - bodyFetchToken: monotonically incrementing token used by the
  *                   display path so a fast selection change drops
  *                   the stale Email/get response
@@ -41,14 +40,16 @@ export interface BodyPrefetchDeps {
   getRepo: () => Repository | null;
   getAccountId: () => number | null;
   isSelected: (messageId: number) => boolean;
+  isOpenBodyCached: (messageId: number) => boolean;
 }
 
 export function useBodyPrefetch(deps: BodyPrefetchDeps) {
   const messageBody: Ref<MessageBody | null> = ref(null);
 
   let bodyFetchToken = 0;
+  let failedDisplayToken: number | undefined;
   const bodyQueue: number[] = [];
-  const bodyQueued = new Set<number>();
+  const bodyQueued = new Map<number, boolean>();
   let bodyPrefetchRunning = false;
 
   function nextDisplayToken(): number {
@@ -58,7 +59,7 @@ export function useBodyPrefetch(deps: BodyPrefetchDeps) {
 
   function enqueueBodyPrefetch(
     messageIds: Array<number | undefined | null>,
-    { priority = false }: { priority?: boolean } = {},
+    { priority = false, preloadImages = true } = {},
   ) {
     if (!Array.isArray(messageIds) || messageIds.length === 0) return;
     const deduped: number[] = [];
@@ -66,8 +67,11 @@ export function useBodyPrefetch(deps: BodyPrefetchDeps) {
       if (id == null) continue;
       const numeric = Number(id);
       if (!Number.isFinite(numeric)) continue;
-      if (bodyQueued.has(numeric)) continue;
-      bodyQueued.add(numeric);
+      if (bodyQueued.has(numeric)) {
+        if (preloadImages) bodyQueued.set(numeric, true);
+        continue;
+      }
+      bodyQueued.set(numeric, preloadImages);
       deduped.push(numeric);
     }
     if (deduped.length === 0) return;
@@ -82,7 +86,9 @@ export function useBodyPrefetch(deps: BodyPrefetchDeps) {
    * (undefined slots) silently — the next ensureLoaded round trip
    * will fill them and the next scroll-pause will pick them up.
    */
-  function enqueueVisibleBodyPrefetch(start: number, end: number, rows: readonly CachedRow[]) {
+  function enqueueVisibleBodyPrefetch(
+    start: number, end: number, rows: readonly CachedRow[], preloadImages = false,
+  ) {
     const repo = deps.getRepo();
     const accountId = deps.getAccountId();
     if (!repo || accountId == null) return;
@@ -99,7 +105,7 @@ export function useBodyPrefetch(deps: BodyPrefetchDeps) {
       ids.push(Number(row.id));
     }
     if (ids.length === 0) return;
-    enqueueBodyPrefetch(ids);
+    enqueueBodyPrefetch(ids, { preloadImages });
   }
 
   /**
@@ -109,14 +115,7 @@ export function useBodyPrefetch(deps: BodyPrefetchDeps) {
    * just enqueues.
    */
   function enqueueInitialPrefetch(rows: CachedRow[]) {
-    const ids: number[] = [];
-    const upper = Math.min(INITIAL_BODY_PREFETCH, rows.length);
-    for (let i = 0; i < upper; i += 1) {
-      const row = rows[i];
-      if (!row || row.id == null) continue;
-      ids.push(Number(row.id));
-    }
-    enqueueBodyPrefetch(ids);
+    enqueueVisibleBodyPrefetch(0, INITIAL_BODY_PREFETCH, rows, true);
   }
 
   async function drainBodyPrefetchQueue(): Promise<void> {
@@ -131,8 +130,9 @@ export function useBodyPrefetch(deps: BodyPrefetchDeps) {
         const currentAccountId = deps.getAccountId();
         if (!currentRepo || currentAccountId == null) break;
         const batch = bodyQueue.splice(0, BODY_PREFETCH_BATCH);
+        const imagePreloadMessageIds = batch.filter((id) => bodyQueued.get(id));
         for (const id of batch) bodyQueued.delete(id);
-        await currentRepo.ensureMessageBodies(currentAccountId, batch);
+        await currentRepo.ensureMessageBodies(currentAccountId, batch, imagePreloadMessageIds);
         // Yield so display-path RPCs can interleave between
         // prefetch batches.
         await Promise.resolve();
@@ -160,7 +160,7 @@ export function useBodyPrefetch(deps: BodyPrefetchDeps) {
    * comparing token against the current value AND requiring the
    * caller's selection still match.
    */
-  async function loadBodyForDisplay(messageId: number, token: number): Promise<void> {
+  async function loadBodyForDisplay(messageId: number, token: number, retry = false): Promise<void> {
     const repo = deps.getRepo();
     const accountId = deps.getAccountId();
     if (!repo || accountId == null) return;
@@ -176,6 +176,16 @@ export function useBodyPrefetch(deps: BodyPrefetchDeps) {
       }
     } catch (err) {
       console.warn('[body-prefetch] getMessageBodyForDisplay failed', err);
+      if (token === bodyFetchToken && deps.isSelected(messageId)) {
+        failedDisplayToken = token;
+        if (!retry && deps.isOpenBodyCached(messageId)) retryFailedDisplay(messageId);
+      }
+    }
+  }
+
+  function retryFailedDisplay(messageId: number) {
+    if (failedDisplayToken === bodyFetchToken) {
+      void loadBodyForDisplay(messageId, nextDisplayToken(), true);
     }
   }
 
@@ -192,6 +202,7 @@ export function useBodyPrefetch(deps: BodyPrefetchDeps) {
     enqueueVisibleBodyPrefetch,
     enqueueInitialPrefetch,
     loadBodyForDisplay,
+    retryFailedDisplay,
     nextDisplayToken,
     clear,
   };

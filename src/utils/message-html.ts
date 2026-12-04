@@ -35,6 +35,14 @@
 import DOMPurify from 'dompurify';
 
 import { isInlineRasterType } from './raster-images';
+import { cidUrlContentId } from './message-content-ids';
+
+export {
+  cidUrlContentId,
+  normalizeContentId,
+  referencedContentIds,
+  referencedInlineImageContentIds,
+} from './message-content-ids';
 
 /**
  * URI scheme allowlist for DOMPurify: standard web schemes plus `cid:`
@@ -62,7 +70,6 @@ export const ALLOWED_URI_REGEXP =
 //    feature targets is affected.
 const LEGACY_BODY_COLOR_ATTRIBUTES = new Set(['text', 'link', 'vlink', 'alink']);
 const BASE64_ONLY = /^[A-Za-z0-9+/]*={0,2}$/;
-const CID_URL_RE = /cid:\s*(?:<([^>]+)>|([^"'\s)>]+))/gi;
 
 /**
  * Whether a MIME type is an image we will inline. Non-image parts (e.g.
@@ -95,110 +102,10 @@ export function buildInlineImageDataUrl(
   return `data:${mime};base64,${clean}`;
 }
 
-function stripCidBrackets(value: string): string {
-  return value.trim().replace(/^<\s*/, '').replace(/\s*>$/, '').trim();
-}
-
-function decodeCidComponent(value: string): string {
-  try {
-    return decodeURIComponent(value);
-  } catch {
-    return value;
-  }
-}
-
-/**
- * Normalize a MIME Content-ID or cid: URL payload for comparison. Mirrors
- * the practical cases Roundcube handles: Content-ID headers commonly arrive
- * wrapped in angle brackets, while HTML may reference the same id as
- * `cid:foo`, `cid:<foo>`, or a percent-encoded URL component.
- */
-export function normalizeContentId(value: string | null | undefined): string {
-  if (value == null) return '';
-  const trimmed = String(value).trim().replace(/^cid:/i, '');
-  return stripCidBrackets(decodeCidComponent(stripCidBrackets(trimmed))).toLowerCase();
-}
-
-export function cidUrlContentId(value: string | null | undefined): string {
-  const raw = String(value ?? '').trim();
-  if (!/^cid:/i.test(raw)) return '';
-  return normalizeContentId(raw.slice(4));
-}
-
-function addCidReference(out: Set<string>, value: string | null | undefined) {
-  const id = cidUrlContentId(value);
-  if (id) out.add(id);
-}
-
-function addCidReferencesInText(out: Set<string>, value: string | null | undefined) {
-  if (!value) return;
-  for (const match of String(value).matchAll(CID_URL_RE)) {
-    const id = normalizeContentId(match[1] ?? match[2] ?? '');
-    if (id) out.add(id);
-  }
-}
-
-/**
- * Return Content-IDs referenced by cid: URLs in an HTML body. This is used
- * both to decide which JMAP blobs to fetch for inline rendering and which
- * referenced image parts should not be duplicated in the attachment list.
- */
-export function referencedContentIds(html: string | null | undefined): Set<string> {
-  const out = new Set<string>();
-  if (!html) return out;
-
-  if (typeof DOMParser === 'function') {
-    const doc = new DOMParser().parseFromString(String(html), 'text/html');
-    doc.querySelectorAll('*').forEach((node) => {
-      if (!(node instanceof Element)) return;
-      addCidReference(out, node.getAttribute('src'));
-      addCidReference(out, node.getAttribute('poster'));
-      addCidReference(out, node.getAttribute('href'));
-      addCidReference(out, node.getAttribute('xlink:href'));
-      const srcset = node.getAttribute('srcset');
-      if (srcset) {
-        for (const candidate of srcset.split(',')) {
-          addCidReference(out, candidate.trim().split(/\s+/)[0]);
-        }
-      }
-      addCidReferencesInText(out, node.getAttribute('style'));
-    });
-  } else {
-    addCidReferencesInText(out, html);
-  }
-
-  return out;
-}
-
-/**
- * Return only cid references that the renderer can author in place.
- * sanitizeMessageMarkup rewrites IMG src attributes; references in links,
- * CSS, poster, or srcset remain inert and do not justify hiding a part from
- * the attachment bar.
- */
-export function referencedInlineImageContentIds(
-  html: string | null | undefined,
-): Set<string> {
-  const out = new Set<string>();
-  if (!html) return out;
-
-  if (typeof DOMParser === 'function') {
-    const doc = new DOMParser().parseFromString(String(html), 'text/html');
-    doc.querySelectorAll('img[src]').forEach((node) => {
-      addCidReference(out, node.getAttribute('src'));
-    });
-    return out;
-  }
-
-  const imageSource = /<img\b[^>]*\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi;
-  for (const match of String(html).matchAll(imageSource)) {
-    addCidReference(out, match[1] ?? match[2] ?? match[3]);
-  }
-  return out;
-}
-
 // URI-bearing attributes a data: image can ride in on a media tag.
 const DATA_URI_ATTRS = ['src', 'poster', 'xlink:href'];
+
+export const INLINE_CID_ATTRIBUTE = 'data-stormbox-inline-cid';
 
 /**
  * Extract the lowercased media type from a `data:` URL, or '' when it
@@ -210,14 +117,14 @@ function dataUrlMediaType(value: string): string {
 }
 
 /**
- * Sanitise message HTML for the reading-pane iframe. A single DOMPurify
- * `afterSanitizeAttributes` hook does two things:
+ * Sanitise message HTML. In whole-document mode the hook also makes
+ * links safe to open and leaves unresolved CID images inert until the
+ * reading pane has validated their bytes.
  *
  *  1. Resolves known inline `cid:` image references (from `cidUrls`) to
  *     their data: URLs, via `setAttribute` so the value is DOM-escaped
  *     and can never break out of the attribute — the "resolve during the
- *     wash" approach Roundcube uses. Unknown cids are left as-is (render
- *     broken, never fetched).
+ *     wash" approach Roundcube uses.
  *  2. Enforces the raster allowlist on author-embedded `data:` images.
  *     DOMPurify's built-in DATA_URI_TAGS branch otherwise lets *any*
  *     `data:image/*` (including svg) through on <img>/<source>/etc.
@@ -276,6 +183,20 @@ function sanitizeMessageMarkup(
       if (/^data:/i.test(trimmed) && !isInlineRasterType(dataUrlMediaType(trimmed))) {
         node.removeAttribute(attr);
       }
+    }
+    if (wholeDocument && node.nodeName === 'IMG') {
+      const cid = cidUrlContentId(node.getAttribute('src'));
+      if (cid) {
+        node.removeAttribute('src');
+        node.setAttribute(INLINE_CID_ATTRIBUTE, cid);
+      } else {
+        node.removeAttribute(INLINE_CID_ATTRIBUTE);
+      }
+    }
+    if (wholeDocument && (node.localName === 'a' || node.localName === 'area')
+      && node.hasAttribute('href')) {
+      node.setAttribute('target', '_blank');
+      node.setAttribute('rel', 'noopener noreferrer');
     }
   };
   DOMPurify.addHook('afterSanitizeAttributes', hook);
@@ -459,8 +380,7 @@ export function buildMessageSrcDoc(sanitizedHtml: string, opts: { colorScheme?: 
  * cannot execute any inline or external JavaScript, even if the
  * sanitizer somehow misses a <script> element. `allow-same-origin`
  * is required so the parent (Vue component) can read
- * `iframe.contentDocument` to wire up auto-resize and to retarget
- * `<a>` clicks to a new tab.
+ * `iframe.contentDocument` to fit the document and display inline images.
  */
 export const IFRAME_SANDBOX =
   'allow-same-origin allow-popups allow-popups-to-escape-sandbox';

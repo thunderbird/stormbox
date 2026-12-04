@@ -465,4 +465,25 @@ describe('sanitizeMessageDocument', () => {
 
     expect(parseSrcDoc(out).querySelector('img')?.getAttribute('src')).toBe(dataUrl);
   });
+
+  it('leaves CID images inert and strips author-supplied inline lookup attributes', () => {
+    const doc = parseSrcDoc(sanitizeMessageDocument(
+      '<img src="cid:%3CLogo%40Example.Org%3E" data-stormbox-inline-cid="ignored">'
+      + '<img src="https://example.org/image.png" data-stormbox-inline-cid="spoofed">',
+    ));
+    const [inline, remote] = [...doc.querySelectorAll('img')];
+    expect(inline.getAttribute('src')).toBeNull();
+    expect(inline.getAttribute('data-stormbox-inline-cid')).toBe('logo@example.org');
+    expect(remote.getAttribute('src')).toBe('https://example.org/image.png');
+    expect(remote.hasAttribute('data-stormbox-inline-cid')).toBe(false);
+  });
+
+  it('opens links in SVG artwork in a separate tab', () => {
+    const doc = parseSrcDoc(sanitizeMessageDocument(
+      '<svg><a href="https://example.org"><text>Visit</text></a></svg>',
+    ));
+    const link = doc.querySelector('svg a[href]');
+    expect(link?.getAttribute('target')).toBe('_blank');
+    expect(link?.getAttribute('rel')).toBe('noopener noreferrer');
+  });
 });

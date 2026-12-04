@@ -27,7 +27,7 @@ import { SERVICE_KIND } from '../constants/states';
  * @property {(folderId: number, range: { offset?: number, limit?: number }) => Promise<void>} ensureFolderWindow
  * @property {(messageId: number) => Promise<void>} ensureMessageBody
  * @property {(messageId: number) => Promise<{ fetched: number, cached?: boolean }>} ensureMessageBodyForDisplay
- * @property {(messageIds: number[]) => Promise<void>} ensureMessageBodies
+ * @property {(messageIds: number[], imagePreloadMessageIds?: number[]) => Promise<void>} ensureMessageBodies
  * @property {(folderId: number, options: object) => Promise<void>} ensureFolderIndex
  * @property {() => Promise<void>} ensureIdentities
  * @property {() => Promise<void>} ensureAddressbooks
@@ -84,8 +84,9 @@ export class SyncClient {
     return this.getBackend(accountId, SERVICE_KIND.JMAP_MAIL).ensureMessageBody(messageId);
   }
 
-  ensureMessageBodies(accountId, messageIds) {
-    return this.getBackend(accountId, SERVICE_KIND.JMAP_MAIL).ensureMessageBodies(messageIds);
+  ensureMessageBodies(accountId: number, messageIds: number[], imagePreloadMessageIds?: number[]) {
+    return this.getBackend(accountId, SERVICE_KIND.JMAP_MAIL)
+      .ensureMessageBodies(messageIds, imagePreloadMessageIds);
   }
 
   ensureMessageBodyForDisplay(accountId, messageId) {

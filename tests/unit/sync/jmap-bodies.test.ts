@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 import { bootTestEngine } from '../../../src/db/bootstrap-memory';
 import { makeHandlers } from '../../../src/db/handlers';
@@ -37,6 +37,28 @@ function emailListFixture(id) {
     subject: `s-${id}`,
     preview: `p-${id}`,
     hasAttachment: false,
+  };
+}
+
+function inlineImageBody(id) {
+  const htmlPart = { partId: '10', type: 'text/html' };
+  const alternative = { partId: '1', type: 'text/html' };
+  const attachments = [
+    { partId: '2', cid: '<photo>', blobId: `photo-${id}`, name: 'photo.png', type: 'image/png', size: 128 },
+    { partId: '3', cid: '<unreferenced>', blobId: `other-${id}`, type: 'image/png', size: 128 },
+    { partId: '4', cid: '<svg>', blobId: `svg-${id}`, type: 'image/svg+xml', size: 128 },
+    { partId: '5', cid: '<big>', blobId: `big-${id}`, type: 'image/png', size: 8 * 1024 * 1024 },
+    { partId: '6', cid: '<lazy>', blobId: `lazy-${id}`, type: 'image/png', size: 128 },
+  ];
+  return {
+    id,
+    bodyStructure: { type: 'multipart/related', subParts: [htmlPart, alternative, ...attachments] },
+    htmlBody: [htmlPart, alternative],
+    attachments,
+    bodyValues: {
+      1: { value: '<img src="cid:unreferenced">' },
+      10: { value: '<img src="cid:photo"><img src="cid:svg"><img src="cid:big"><img data-src="cid:lazy"><img src="https://external.test/photo">' },
+    },
   };
 }
 
@@ -82,6 +104,39 @@ afterEach(async () => {
 });
 
 describe('fetchEmailBodies', () => {
+  it('releases the cached body before preloading only referenced eligible CID blobs', async () => {
+    const downloadBlob = vi.fn(async () => {
+      throw new Error('network unavailable');
+    });
+    const transport = Object.assign(new MockTransport(), { downloadBlob });
+    transport.handle('Email/get', ({ ids }) => ({ list: ids.map(inlineImageBody) }));
+
+    const result = await fetchEmailBodies({ transport, account, handlers, remoteIds: ['e-1'] });
+    expect(result.fetched).toBe(1);
+    expect(downloadBlob).not.toHaveBeenCalled();
+    const row = await engine.get('SELECT body_fetched_at FROM messages WHERE remote_id = ?', ['e-1']);
+    expect(row.body_fetched_at).not.toBeNull();
+
+    await vi.waitFor(() => expect(downloadBlob).toHaveBeenCalledTimes(1));
+    expect(downloadBlob).toHaveBeenCalledWith({
+      accountId: 'acct-1', blobId: 'photo-e-1', name: 'photo.png', type: 'image/png', maxBytes: 128,
+    });
+  });
+
+  it('skips opt-out and large batches while persisting bodies', async () => {
+    const downloadBlob = vi.fn(async () => new Blob());
+    const transport = Object.assign(new MockTransport(), { downloadBlob });
+    transport.handle('Email/get', ({ ids }) => ({ list: ids.map(inlineImageBody) }));
+
+    expect((await fetchEmailBodies({
+      transport, account, handlers, remoteIds: ['e-1'], preloadImages: false,
+    })).fetched).toBe(1);
+    const remoteIds = Array.from({ length: 11 }, (_, index) => `e-${index + 1}`);
+    expect((await fetchEmailBodies({ transport, account, handlers, remoteIds })).fetched).toBe(11);
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    expect(downloadBlob).not.toHaveBeenCalled();
+  });
+
   it('persists multipart/alternative tree as body_parts and body_values', async () => {
     const transport = new MockTransport();
     transport.handle('Email/get', () => ({

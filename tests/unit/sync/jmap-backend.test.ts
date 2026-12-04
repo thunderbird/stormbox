@@ -1436,7 +1436,7 @@ describe('JmapBackend StateChange dispatch', () => {
     expect(FakeWebSocket.instances).toHaveLength(1);
   });
 
-  it('eagerly fetches the body of a newly-delivered message so click-to-read is a local read', async () => {
+  it('caches the body and warms the CID image of a newly delivered message', async () => {
     // After my push refresh lands the new metadata row, the backend
     // must also fetch the body and persist it into body_values.
     // Doing it now means the user's first click on the new message
@@ -1460,14 +1460,17 @@ describe('JmapBackend StateChange dispatch', () => {
       preview: `preview ${id}`,
       hasAttachment: false,
     });
-    const emailBody = (id) => ({
-      ...emailMeta(id),
-      bodyStructure: { partId: `body-${id}`, type: 'text/plain', size: 12 },
-      textBody: [{ partId: `body-${id}` }],
-      htmlBody: [],
-      attachments: [],
-      bodyValues: { [`body-${id}`]: { value: `hello ${id}`, isTruncated: false } },
-    });
+    const emailBody = (id) => {
+      const html = { partId: `body-${id}`, type: 'text/html' };
+      const image = { partId: 'image', blobId: `image-${id}`, cid: 'photo', type: 'image/png', size: 64 };
+      return {
+        ...emailMeta(id),
+        bodyStructure: { type: 'multipart/related', subParts: [html, image] },
+        htmlBody: [html],
+        attachments: [image],
+        bodyValues: { [html.partId]: { value: `hello ${id}<img src="cid:photo">` } },
+      };
+    };
 
     let metadataGetCalls = 0;
     let bodyGetCalls = 0;
@@ -1528,6 +1531,7 @@ describe('JmapBackend StateChange dispatch', () => {
     const backend = new JmapBackend({
       transport, serverOrigin: 'https://mail.example.com', handlers,
     });
+    const download = vi.spyOn(transport, 'downloadBlob').mockResolvedValue(new Blob());
 
     const startPromise = backend.start();
     queueMicrotask(async () => {
@@ -1582,7 +1586,10 @@ describe('JmapBackend StateChange dispatch', () => {
       'SELECT value FROM body_values WHERE message_id = ?',
       [newMsg.id],
     );
-    expect(bodyValues.map((r) => r.value)).toContain('hello e-new');
+    expect(bodyValues.map((r) => r.value)).toContain('hello e-new<img src="cid:photo">');
+    await vi.waitFor(() => expect(download).toHaveBeenCalledExactlyOnceWith({
+      accountId: 'acct-1', blobId: 'image-e-new', name: 'blob', type: 'image/png', maxBytes: 64,
+    }));
 
     await backend.stop();
   });

@@ -27,6 +27,7 @@ describe('useBodyPrefetch', () => {
       getRepo: () => repo,
       getAccountId: () => accountId,
       isSelected: (id) => selected === id,
+      isOpenBodyCached: () => false,
     });
   });
 
@@ -65,6 +66,18 @@ describe('useBodyPrefetch', () => {
     for (let i = 0; i < 10; i += 1) await Promise.resolve();
     const ids = repo.ensureMessageBodies.mock.calls[0]?.[1] ?? [];
     expect([...ids].sort()).toEqual([2, 3]);
+    expect(repo.ensureMessageBodies).toHaveBeenCalledWith(1, [2, 3], []);
+  });
+
+  it('keeps initial and neighbor image preloads in a batch shared with scroll rows', async () => {
+    const rows = [1, 2, 3, 4].map((id) => ({ id, body_fetched_at: null }) as any);
+    prefetch.enqueueInitialPrefetch(rows.slice(0, 1));
+    prefetch.enqueueVisibleBodyPrefetch(1, 3, rows);
+    prefetch.enqueueBodyPrefetch([3, 4]);
+
+    await vi.waitFor(() => expect(repo.ensureMessageBodies).toHaveBeenCalledTimes(2));
+    expect(repo.ensureMessageBodies).toHaveBeenNthCalledWith(1, 1, [1], [1]);
+    expect(repo.ensureMessageBodies).toHaveBeenNthCalledWith(2, 1, [2, 3, 4], [3, 4]);
   });
 
   it('writes messageBody only when the load token still matches selection', async () => {

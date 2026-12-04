@@ -232,8 +232,8 @@ export function makeSyncRpcHandlers({
     [DB_RPC.SYNC_ENSURE_MESSAGE_BODY]: async ({ accountId, messageId }) =>
       syncClient.ensureMessageBody(accountId, messageId),
 
-    [DB_RPC.SYNC_ENSURE_MESSAGE_BODIES]: async ({ accountId, messageIds }) =>
-      syncClient.ensureMessageBodies(accountId, messageIds ?? []),
+    [DB_RPC.SYNC_ENSURE_MESSAGE_BODIES]: async ({ accountId, messageIds, imagePreloadMessageIds }) =>
+      syncClient.ensureMessageBodies(accountId, messageIds ?? [], imagePreloadMessageIds),
 
     [DB_RPC.SYNC_MESSAGE_BODY_FOR_DISPLAY]: async ({ accountId, messageId }) => {
       let body = await handlers[DB_RPC.MESSAGE_BODY_READ]({ messageId });

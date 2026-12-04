@@ -694,8 +694,8 @@ export class Repository {
     return this.call(DB_RPC.SYNC_ENSURE_MESSAGE_BODY, { accountId, messageId });
   }
 
-  ensureMessageBodies(accountId, messageIds) {
-    return this.call(DB_RPC.SYNC_ENSURE_MESSAGE_BODIES, { accountId, messageIds });
+  ensureMessageBodies(accountId: number, messageIds: number[], imagePreloadMessageIds?: number[]) {
+    return this.call(DB_RPC.SYNC_ENSURE_MESSAGE_BODIES, { accountId, messageIds, imagePreloadMessageIds });
   }
 
   /**
