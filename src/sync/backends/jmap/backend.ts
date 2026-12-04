@@ -881,7 +881,7 @@ export class JmapBackend {
    * `body_fetched_at IS NULL` filter inside `_fetchBodiesForLocalIds`
    * handles the orthogonal "already in the DB" case.
    */
-  async ensureMessageBodies(messageIds = []) {
+  async ensureMessageBodies(messageIds: number[] = [], imagePreloadMessageIds?: number[]) {
     const ids = [...new Set((messageIds ?? []).filter((id) => id != null))];
     if (ids.length === 0) return { fetched: 0 };
 
@@ -895,7 +895,7 @@ export class JmapBackend {
 
     let freshPromise = null;
     if (fresh.length > 0) {
-      freshPromise = this._fetchBodiesForLocalIds(fresh);
+      freshPromise = this._fetchBodiesForLocalIds(fresh, imagePreloadMessageIds);
       for (const id of fresh) this._bodyFetchInflight.set(id, freshPromise);
       freshPromise
         .catch(() => {
@@ -922,10 +922,10 @@ export class JmapBackend {
     return { fetched };
   }
 
-  async _fetchBodiesForLocalIds(ids) {
+  async _fetchBodiesForLocalIds(ids: number[], imagePreloadMessageIds?: number[]) {
     const placeholders = ids.map(() => '?').join(',');
     const rows = await this.handlers[DB_RPC.QUERY]({
-      sql: `SELECT remote_id, account_id
+      sql: `SELECT id, remote_id, account_id
               FROM messages
              WHERE id IN (${placeholders})
                AND body_fetched_at IS NULL`,
@@ -934,16 +934,17 @@ export class JmapBackend {
     // Group by owning account so bodies in shared-account folders are
     // fetched with the right JMAP accountId and persisted under the
     // right local account row.
-    const byAccount = new Map();
+    const byAccount = new Map<number, typeof rows>();
     for (const row of rows) {
       if (!row.remote_id) continue;
       const accountId = Number(row.account_id);
       if (!byAccount.has(accountId)) byAccount.set(accountId, []);
-      byAccount.get(accountId).push(row.remote_id);
+      byAccount.get(accountId).push(row);
     }
     if (byAccount.size === 0) return { fetched: 0 };
     let fetched = 0;
-    for (const [accountId, remoteIds] of byAccount) {
+    const preloadLocalIds = imagePreloadMessageIds && new Set(imagePreloadMessageIds);
+    for (const [accountId, accountRows] of byAccount) {
       const account = this._accountsByLocalId.get(accountId)
         ?? (Number(this.account?.id) === accountId ? this.account : null);
       if (!account) {
@@ -954,7 +955,10 @@ export class JmapBackend {
         transport: this.transport,
         account,
         handlers: this.handlers,
-        remoteIds,
+        remoteIds: accountRows.map((row) => row.remote_id),
+        preloadImages: preloadLocalIds && new Set<string>(accountRows
+          .filter((row) => preloadLocalIds.has(Number(row.id)))
+          .map((row) => row.remote_id)),
         useWebSocket: this._wsReady(),
       });
       fetched += Number(result?.fetched ?? 0);

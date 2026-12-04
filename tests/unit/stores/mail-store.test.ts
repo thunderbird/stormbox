@@ -1073,11 +1073,11 @@ describe('reading pane cache work', () => {
     const prefetch = vi.spyOn(repo, 'ensureMessageBodies');
     mailStore.selectFolder(2);
     await flushWithTimers();
-    expect(prefetch).toHaveBeenCalledExactlyOnceWith(1, [3]);
+    expect(prefetch).toHaveBeenCalledExactlyOnceWith(1, [3], [3]);
     prefetch.mockClear();
     mailStore.selectMessage(1);
     await flushWithTimers();
-    expect(prefetch).toHaveBeenCalledExactlyOnceWith(1, [3]);
+    expect(prefetch).toHaveBeenCalledExactlyOnceWith(1, [3], [3]);
   });
 });
 
