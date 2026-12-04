@@ -1819,23 +1819,31 @@ describe('tag views (MK-3.4)', () => {
         VALUES (1, 1, 1), (1, 1, 2), (1, 2, 2);
       `);
       const handlers = makeHandlers(engine);
-      repo.filterExistingMessageIds = (accountId, ids, options) =>
-        handlers[DB_RPC.MESSAGE_FILTER_EXISTING_IDS]({ accountId, ids, ...options });
+      const lookup = vi.fn((accountId, ids, options) =>
+        handlers[DB_RPC.MESSAGE_FILTER_EXISTING_IDS]({ accountId, ids, ...options }));
+      repo.filterExistingMessageIds = lookup;
       const insert = vi.fn(async (_input: { requestJson: string }) => ({ id: 1 }));
       repo.insertPendingMutation = insert;
       const source = { sourceFolderId: mailStore.tagViewIdFor('$label2') };
       mailStore.selectFolder(source.sourceFolderId);
 
       expect(await mailStore.archiveMessages([1], source)).toEqual({ succeeded: 0, failed: 0, skipped: 1 });
+      expect(lookup).toHaveBeenCalledTimes(1);
       expect(insert).not.toHaveBeenCalled();
       expect(mailStore.notice).toBeNull();
 
+      lookup.mockClear();
       expect(await mailStore.archiveMessages([1, 2], source)).toEqual({ succeeded: 1, failed: 0, skipped: 1 });
+      expect(lookup).toHaveBeenCalledTimes(2);
       expect(insert).toHaveBeenCalledTimes(1);
       expect(JSON.parse(insert.mock.calls[0][0].requestJson)).toEqual({
         messageIds: [2], addFolderIds: [1], replaceExisting: true,
       });
       expect(mailStore.notice).toBe('Archived');
+
+      await engine.run("UPDATE messages SET scheduled_undo_status = 'pending' WHERE id = 1");
+      expect(await mailStore.archiveMessages([1], source)).toEqual({ succeeded: 0, failed: 1, skipped: 0 });
+      expect(insert).toHaveBeenCalledTimes(1);
     } finally {
       await engine.close();
     }
