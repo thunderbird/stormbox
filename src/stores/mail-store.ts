@@ -2173,16 +2173,17 @@ export const useMailStore = defineStore('mail', () => {
       error.value = t('mailStore.youDoNotHavePermissionToMoveMessagesTo', { value1: destination.name });
       return { succeeded: 0, failed: messageIds.length, skipped: 0 };
     }
-    const mutable = await filterMutableMessageIds(messageIds, destination.account_id);
+    const mutable = await filterMutableMessageIds(
+      messageIds, accountId, role === 'archive' ? destination.id : undefined,
+    );
     if (mutable.blockedScheduled) {
       error.value = t('mailStore.scheduledMessagesCanTBeFiledCancelTheSend');
       return { succeeded: 0, failed: messageIds.length, skipped: 0 };
     }
-    if (authStore.accountId !== accountId || repo !== actionRepo) {
+    const liveIds = mutable.ids;
+    if (liveIds.length === 0 || authStore.accountId !== accountId || repo !== actionRepo) {
       return { succeeded: 0, failed: 0, skipped: messageIds.length };
     }
-    const liveIds = mutable.ids;
-    if (liveIds.length === 0) return { succeeded: 0, failed: 0, skipped: messageIds.length };
     const beforeRows = [...(sourceState?.rows ?? [])];
     // Archive stays in a tag view; Trash and Junk leave it (MK-3.4).
     const removesFromTagView = role !== 'archive';
@@ -2975,16 +2976,16 @@ export const useMailStore = defineStore('mail', () => {
   async function filterMutableMessageIds(
     ids: number[],
     accountId: number = authStore.accountId!,
+    excludeOnlyInFolderId?: number,
   ): Promise<{ ids: number[]; blockedScheduled: boolean }> {
     if (!repo || !Array.isArray(ids) || ids.length === 0) {
       return { ids: [], blockedScheduled: false };
     }
     const numeric = normalizeMessageIds(ids);
     if (numeric.length === 0) return { ids: [], blockedScheduled: false };
-    const existing = await repo.filterExistingMessageIds(accountId, numeric);
-    const mutable = await repo.filterExistingMessageIds(accountId, numeric, {
-      excludeScheduled: true,
-    });
+    const existing = await repo.filterExistingMessageIds(accountId, numeric, { excludeOnlyInFolderId });
+    const mutable = existing.length === 0 ? []
+      : await repo.filterExistingMessageIds(accountId, existing, { excludeScheduled: true });
     const mutableSet = new Set(mutable.map(Number));
     const loadedScheduled = numeric.some((id) => isScheduledMessage(findLoadedRow(id)));
     return {

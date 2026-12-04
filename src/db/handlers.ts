@@ -2647,22 +2647,39 @@ export function makeHandlers(engine: any, broadcaster: any = noopBroadcaster(), 
      * Delete on) is dropped instead of failing the mutation FK check.
      * `excludeScheduled` also drops rows whose submission is pending;
      * settled rows are ordinary mail.
+     * `excludeOnlyInFolderId` skips messages already filed there. Keep
+     * pending submissions visible to the scheduled-message gate (SL-5.6).
      */
     [DB_RPC.MESSAGE_FILTER_EXISTING_IDS]: async ({
-      accountId, ids, excludeScheduled = false,
+      accountId, ids, excludeScheduled = false, excludeOnlyInFolderId,
     }) => {
       const numeric = (Array.isArray(ids) ? ids : [])
         .map(Number)
         .filter((id) => Number.isFinite(id));
       if (numeric.length === 0) return [];
       const placeholders = numeric.map(() => '?').join(',');
+      const folderExclusion = excludeOnlyInFolderId == null ? '' : `AND (
+        scheduled_undo_status = 'pending' OR NOT EXISTS (
+          SELECT 1 FROM folder_messages AS destination
+           WHERE destination.folder_id = ? AND destination.message_id = messages.id
+             AND NOT EXISTS (
+               SELECT 1 FROM folders AS folder
+               JOIN folder_messages AS other
+                 ON other.folder_id = folder.id AND other.message_id = messages.id
+               WHERE folder.account_id = messages.account_id AND folder.id <> destination.folder_id
+             )
+        )
+      )`;
+      const params = [accountId, ...numeric];
+      if (excludeOnlyInFolderId != null) params.push(excludeOnlyInFolderId);
       const rows = await engine.all(
         `SELECT id FROM messages
           WHERE account_id = ? AND id IN (${placeholders})
             ${excludeScheduled
               ? "AND (scheduled_undo_status IS NULL OR scheduled_undo_status <> 'pending')"
-              : ''}`,
-        [accountId, ...numeric],
+              : ''}
+            ${folderExclusion}`,
+        params,
       );
       return rows.map((r) => Number(r.id));
     },
