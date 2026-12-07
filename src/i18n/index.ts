@@ -15,9 +15,42 @@ export const i18n = createI18n({
   fallbackWarn: false,
 });
 
-export function setLocaleMessages(locale: string, catalog: Parameters<typeof i18n.global.setLocaleMessage>[1]): void {
+type LocaleCatalog = Parameters<typeof i18n.global.setLocaleMessage>[1];
+
+export function setLocaleMessages(locale: string, catalog: LocaleCatalog): void {
   pluralRules[locale] = pluralRule(locale);
   i18n.global.setLocaleMessage(locale, catalog);
+}
+
+const packagedCatalogs = Object.fromEntries(
+  Object.entries(import.meta.glob<LocaleCatalog>('../locales/generated/*.json', { import: 'default' }))
+    .map(([file, load]) => [file.split('/').pop().slice(0, -5), load]),
+);
+
+export async function loadPreferredLocale(preferences: readonly string[], catalogs = packagedCatalogs): Promise<string> {
+  for (const language of preferences) {
+    let locale: string;
+    try {
+      locale = new Intl.Locale(language).baseName;
+    } catch {
+      continue;
+    }
+    while (locale) {
+      if (locale === 'en') return 'en';
+      if (Object.hasOwn(catalogs, locale)) {
+        try {
+          setLocaleMessages(locale, await catalogs[locale]());
+          return locale;
+        } catch (error) {
+          console.warn('Could not load locale', locale, error);
+          return 'en';
+        }
+      }
+      const separator = locale.lastIndexOf('-');
+      locale = separator === -1 ? '' : locale.slice(0, separator);
+    }
+  }
+  return 'en';
 }
 
 installTranslator((key, params, count) => count === undefined

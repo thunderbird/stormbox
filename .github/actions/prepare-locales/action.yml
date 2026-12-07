@@ -1,0 +1,28 @@
+name: Prepare Stormbox translations
+description: Import catalogs from a pinned thundermail-l10n commit
+inputs:
+  commit:
+    description: Full thundermail-l10n commit SHA
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Check translation commit
+      shell: bash
+      env:
+        L10N_COMMIT: ${{ inputs.commit }}
+      run: |
+        if [[ ! "$L10N_COMMIT" =~ ^[0-9a-f]{40}$ ]]; then
+          echo 'STORMBOX_L10N_COMMIT must be a full thundermail-l10n commit SHA.' >&2
+          exit 1
+        fi
+    - name: Check out thundermail-l10n
+      uses: actions/checkout@v6.0.2
+      with:
+        repository: thunderbird/thundermail-l10n
+        ref: ${{ inputs.commit }}
+        path: .cache/thundermail-l10n
+        persist-credentials: false
+    - name: Validate and stage catalogs
+      shell: bash
+      run: npm run l10n:prepare -- --from .cache/thundermail-l10n

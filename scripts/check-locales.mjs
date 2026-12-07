@@ -192,9 +192,9 @@ export function validateReferences(directory = path.resolve('src'), catalog = pa
   return Object.keys(messages).filter((key) => !used.has(key));
 }
 
-export function validateCatalogs(directory = path.resolve('src/locales')) {
+export function validateCatalogs(directory = path.resolve('src/locales'), sourceCatalog = path.join(directory, 'en.json')) {
   const files = fs.readdirSync(directory).filter((name) => name.endsWith('.json'));
-  const source = flattenMessages(JSON.parse(fs.readFileSync(path.join(directory, 'en.json'), 'utf8')));
+  const source = flattenMessages(JSON.parse(fs.readFileSync(sourceCatalog, 'utf8')));
   const sourceFormats = new Map(Object.entries(source).map(([key, value]) => [key, messageFormat(value, `en.json:${key}`)]));
   let count = 0;
   for (const file of files) {

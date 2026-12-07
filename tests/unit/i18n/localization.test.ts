@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { computed, defineComponent, h, nextTick } from 'vue';
 import { mount } from '@vue/test-utils';
-import { i18n, setLocaleMessages } from '../../../src/i18n';
+import { i18n, loadPreferredLocale, setLocaleMessages } from '../../../src/i18n';
 import { errorDescription, errorMessage, LocalizedError, sourceText, t } from '../../../src/i18n/messages';
 import { pluralRule } from '../../../src/i18n/plurals';
 import { serializeRpcError } from '../../../src/db/rpc-dispatch';
@@ -27,6 +27,33 @@ function useTestCatalog() {
 afterEach(() => { i18n.global.locale.value = 'en'; });
 
 describe('localization', () => {
+  it('loads the best packaged language and uses English for missing messages', async () => {
+    const loadFrench = vi.fn(async () => ({ common: { language: 'Langue' } }));
+    const catalogs = { fr: loadFrench };
+
+    expect(await loadPreferredLocale(['en-US', 'fr'], catalogs)).toBe('en');
+    expect(loadFrench).not.toHaveBeenCalled();
+
+    const locale = await loadPreferredLocale(['es', 'fr-CA'], catalogs);
+    expect(locale).toBe('fr');
+    expect(loadFrench).toHaveBeenCalledOnce();
+    i18n.global.locale.value = locale;
+    expect(t('common.language')).toBe('Langue');
+    expect(t('common.fromHeader', { value: 'Ada' })).toBe('From: Ada');
+  });
+
+  it('falls back to bundled English if the packaged catalog cannot load', async () => {
+    const error = new Error('Chunk unavailable');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const loadFrench = vi.fn().mockRejectedValue(error);
+      expect(await loadPreferredLocale(['fr'], { fr: loadFrench })).toBe('en');
+      expect(warn).toHaveBeenCalledWith('Could not load locale', 'fr', error);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   it('preserves the original English wording and numeric interpolation', () => {
     expect(t('scheduleTime.chooseATimeWithinSeconds', { value1: 2592000 }))
       .toBe('Choose a time within 2592000 seconds.');

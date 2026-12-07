@@ -8,6 +8,8 @@ pnpm-debug.log*
 # Build output
 dist/
 dist-ssr/
+src/locales/generated/
+src/locales/.generated-*/
 *.local
 *.vite
 

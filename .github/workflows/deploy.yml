@@ -271,6 +271,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Prepare translations
+        if: vars.STORMBOX_L10N_COMMIT != ''
+        uses: ./.github/actions/prepare-locales
+        with:
+          commit: ${{ vars.STORMBOX_L10N_COMMIT }}
+
       - name: Build
         run: npm run build
 
@@ -321,6 +327,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Prepare translations
+        if: vars.STORMBOX_L10N_COMMIT != ''
+        uses: ./.github/actions/prepare-locales
+        with:
+          commit: ${{ vars.STORMBOX_L10N_COMMIT }}
+
       - name: Build
         run: npm run build
 
@@ -365,6 +377,12 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Prepare translations
+        if: vars.STORMBOX_L10N_COMMIT != ''
+        uses: ./.github/actions/prepare-locales
+        with:
+          commit: ${{ vars.STORMBOX_L10N_COMMIT }}
 
       - name: Build
         run: npm run build

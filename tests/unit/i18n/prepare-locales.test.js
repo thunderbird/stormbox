@@ -1,0 +1,56 @@
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { expect, it } from 'vitest';
+
+it('validates external catalogs before replacing the generated assets', () => {
+  const script = resolve('scripts/prepare-locales.mjs');
+  const project = mkdtempSync(join(tmpdir(), 'stormbox-locales-'));
+  const locales = join(project, 'src/locales');
+  const output = join(locales, 'generated');
+  const source = join(project, 'thundermail-l10n');
+  const french = join(source, 'fr/stormbox/messages.json');
+  const german = join(source, 'de/stormbox/messages.json');
+  const frenchMessages = JSON.stringify({ compose: { label: 'Pour {name}' } });
+  const prepare = (...args) => spawnSync(process.execPath, [script, ...args], { cwd: project, encoding: 'utf8' });
+
+  try {
+    mkdirSync(locales, { recursive: true });
+    mkdirSync(dirname(french), { recursive: true });
+    mkdirSync(dirname(german), { recursive: true });
+    writeFileSync(join(locales, 'en.json'), JSON.stringify({
+      compose: { label: 'To {name}', cancel: 'Cancel' },
+    }));
+    writeFileSync(french, frenchMessages);
+    writeFileSync(german, JSON.stringify({ compose: { label: 'Für {name}' } }));
+
+    const first = prepare('--from', source);
+    expect(first.stderr).toBe('');
+    expect(first.status).toBe(0);
+    expect(readFileSync(join(output, 'fr.json'), 'utf8')).toBe(frenchMessages);
+    expect(existsSync(join(output, 'de.json'))).toBe(true);
+    expect(existsSync(join(output, 'en.json'))).toBe(false);
+
+    writeFileSync(french, JSON.stringify({ compose: { label: 'Pour {recipient}' } }));
+    const invalid = prepare('--from', source);
+    expect(invalid.status).toBe(1);
+    expect(invalid.stderr).toContain('named parameters must match English');
+    expect(readFileSync(join(output, 'fr.json'), 'utf8')).toBe(frenchMessages);
+
+    const missing = prepare('--from', source, '--locale', 'es');
+    expect(missing.status).toBe(1);
+    expect(missing.stderr).toContain(join('es', 'stormbox', 'messages.json'));
+
+    const selected = prepare('--from', source, '--locale', 'de');
+    expect(selected.stderr).toBe('');
+    expect(selected.status).toBe(0);
+    expect(existsSync(join(output, 'fr.json'))).toBe(false);
+    expect(existsSync(join(output, 'de.json'))).toBe(true);
+
+    expect(prepare('--clear').status).toBe(0);
+    expect(existsSync(output)).toBe(false);
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});

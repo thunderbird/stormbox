@@ -24,7 +24,8 @@
     "stack:seed": "npm run stack:configure && node tests/fixtures/seed-mail.mjs",
     "stack:seed-dev": "node tests/fixtures/seed-dev-mail.mjs",
     "stack:ws-proxy": "node tests/fixtures/ws-proxy/server.mjs",
-    "check:locales": "node scripts/check-locales.mjs"
+    "check:locales": "node scripts/check-locales.mjs",
+    "l10n:prepare": "node scripts/prepare-locales.mjs"
   },
   "dependencies": {
     "@floating-ui/dom": "1.8.0",
