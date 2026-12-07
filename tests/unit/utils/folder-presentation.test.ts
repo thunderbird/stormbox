@@ -1,13 +1,32 @@
 import { describe, it, expect } from 'vitest';
 
+import { i18n, setLocaleMessages } from '../../../src/i18n';
 import {
   DEFAULT_FOLDER_COLOR,
   folderBadgeCount,
   folderCompare,
+  folderDisplayName,
   folderPresentation,
   folderSortKey,
   isMainFolder,
 } from '../../../src/utils/folder-presentation';
+
+describe('folderDisplayName', () => {
+  it('localizes only default names that match the folder role', () => {
+    setLocaleMessages('de', { folderNames: { trash: 'Papierkorb', spam: 'Spam', sent: 'Gesendet' } });
+    i18n.global.locale.value = 'de';
+    try {
+      expect(folderDisplayName({ role: 'trash', name: 'Deleted Items' })).toBe('Papierkorb');
+      expect(folderDisplayName({ role: 'junk', name: 'JUNK MAIL' })).toBe('Spam');
+      expect(folderDisplayName({ role: 'sent', name: 'Sent Items' })).toBe('Gesendet');
+      expect(folderDisplayName({ role: null, name: 'Trash' })).toBe('Trash');
+      expect(folderDisplayName({ role: 'trash', name: 'Archive' })).toBe('Archive');
+      expect(folderDisplayName({ role: 'trash', name: 'Project Trash' })).toBe('Project Trash');
+    } finally {
+      i18n.global.locale.value = 'en';
+    }
+  });
+});
 
 describe('folderBadgeCount', () => {
   it('badges unread mail for ordinary folders', () => {

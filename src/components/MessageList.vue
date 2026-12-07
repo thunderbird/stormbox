@@ -24,6 +24,7 @@ import {
   registerMessageListCommands,
   type MessageListNavigationCommand,
 } from '../composables/useThunderbirdShortcuts';
+import { folderDisplayName } from '../utils/folder-presentation';
 import { folderShowsRecipients } from '../utils/message-row-presentation';
 import { isScheduledMessage } from '../utils/scheduled-message';
 import type { CachedRow } from '../stores/mail-store-types';
@@ -92,10 +93,10 @@ const folderId = computed<number | null>(() => (
   props.folderId === undefined ? mailStore.currentFolderId : props.folderId
 ));
 const folder = computed<FolderRow | null>(() => mailStore.folderById(folderId.value));
-const folderName = computed(() => folder.value?.name ?? t('messageList.mail'));
+const folderName = computed(() => folder.value ? folderDisplayName(folder.value) : t('messageList.mail'));
 const regionLabel = computed(() => (
   folder.value
-    ? t('messageList.messagesColumn', { value1: folder.value.name, value2: props.columnIndex })
+    ? t('messageList.messagesColumn', { value1: folderName.value, value2: props.columnIndex })
     : t('messageList.columnNoFolderChosen', { value1: props.columnIndex })
 ));
 const rowDomIdPrefix = computed(() => (props.listId ? `msg-row-${props.listId}-` : 'msg-row-'));

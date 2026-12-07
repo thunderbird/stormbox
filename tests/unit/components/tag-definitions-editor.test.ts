@@ -22,10 +22,11 @@ import TagDefinitionsEditor from '../../../src/components/tags/TagDefinitionsEdi
 import { AUTH_STATE } from '../../../src/constants/states';
 import { __setRepositoryForTests } from '../../../src/composables/useRepository';
 import { useMessageTags } from '../../../src/composables/useMessageTags';
+import { i18n, setLocaleMessages } from '../../../src/i18n';
 import { useAuthStore } from '../../../src/stores/auth-store';
 import { useMailStore } from '../../../src/stores/mail-store';
 import { useSettingsStore } from '../../../src/stores/settings-store';
-import { DEFAULT_MESSAGE_TAGS, MAX_TAG_DEFINITIONS } from '../../../src/utils/message-tags';
+import { DEFAULT_MESSAGE_TAGS, MAX_TAG_DEFINITIONS, tagDisplayName } from '../../../src/utils/message-tags';
 
 let keywordsOnMessages: Array<{ keyword: string; count: number }> = [];
 let settingsWrites: Array<Record<string, unknown>> = [];
@@ -81,6 +82,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   while (mounted.length) mounted.pop()!.unmount();
+  i18n.global.locale.value = 'en';
   vi.restoreAllMocks();
 });
 
@@ -182,6 +184,46 @@ describe('TagDefinitionsEditor', () => {
     expect(tagKeywords(wrapper).at(-1)).toBe('tax=20receipts=20=282026=29');
     expect((name.element as HTMLInputElement).value).toBe('');
     expect(settingsWrites.at(-1)?.messageTags).toEqual(tags);
+  });
+
+  it('localizes exact default names without saving the translation', async () => {
+    setLocaleMessages('de', { defaultTags: { work: 'Dienstlich', important: 'Wichtig' } });
+    setLocaleMessages('ja', { defaultTags: { work: '仕事', important: '重要' } });
+    i18n.global.locale.value = 'de';
+    const wrapper = await mountSection();
+    const workRow = wrapper.get('[data-tag-setting="$label2"]');
+    const work = workRow.get<HTMLInputElement>('.tag-editor__name');
+    const important = wrapper.get<HTMLInputElement>('[data-tag-setting="$label1"] .tag-editor__name');
+
+    expect(work.element.value).toBe('Dienstlich');
+    await work.trigger('focus');
+    await work.trigger('blur');
+    expect(settingsWrites).toHaveLength(0);
+    expect(useSettingsStore().get('messageTags')[1].name).toBe('Work');
+    expect(tagDisplayName('work')).toBe('work');
+
+    const color = workRow.get('.tag-editor__color');
+    await color.setValue('#123456');
+    await color.trigger('change');
+    await flushPromises();
+    expect(settingsWrites.at(-1)?.messageTags).toContainEqual({ keyword: '$label2', name: 'Work', color: '#123456', order: 1 });
+
+    await workRow.get('[data-action="up"]').trigger('click');
+    await flushPromises();
+    expect(settingsWrites.at(-1)?.messageTags).toContainEqual({ keyword: '$label2', name: 'Work', color: '#123456', order: 0 });
+
+    const writesBeforeRename = settingsWrites.length;
+    await work.setValue('Client follow-up');
+    await work.trigger('blur');
+    await flushPromises();
+    expect(settingsWrites).toHaveLength(writesBeforeRename + 1);
+    expect(useSettingsStore().get('messageTags')[0]).toMatchObject({ keyword: '$label2', name: 'Client follow-up' });
+
+    i18n.global.locale.value = 'ja';
+    await flushPromises();
+    expect(work.element.value).toBe('Client follow-up');
+    expect(important.element.value).toBe('重要');
+    expect(settingsWrites).toHaveLength(writesBeforeRename + 1);
   });
 
   it('renames and recolors without touching the keyword, reorders, and deletes the definition only', async () => {

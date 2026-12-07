@@ -198,7 +198,7 @@ test.describe('Compose send: method-level JMAP error', () => {
       // Warm Sent so a mailbox-window query_view exists. Without one,
       // "nothing was added to Sent" would be true for the uninteresting
       // reason that there was no view to add to.
-      await clickFolder(page, sent.name);
+      await clickFolder(page, 'Sent');
       const sentBefore = await readSettledSentSubjects(page);
       expect(sentBefore, 'Sent view should be readable before the send').not.toBeNull();
       await clickFolder(page, 'Inbox');

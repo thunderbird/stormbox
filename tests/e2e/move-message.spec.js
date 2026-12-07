@@ -69,7 +69,7 @@ test.describe('Move message e2e', () => {
       await expect(sourceRow).toBeVisible({ timeout: 30_000 });
 
       const archiveFolder = page.locator('.folder-node')
-        .filter({ hasText: new RegExp(`^\\s*${archive.name}`, 'i') })
+        .filter({ has: page.getByText('Archive', { exact: true }) })
         .first();
       await expect(archiveFolder).toBeVisible({ timeout: 30_000 });
 
@@ -90,7 +90,7 @@ test.describe('Move message e2e', () => {
       // view stale, but does not eagerly fetch). Click Archive
       // so ensureFolderWindow runs and the moved row lands in the
       // cache the way the user would see it.
-      await clickFolder(page, archive.name);
+      await clickFolder(page, 'Archive');
       await expect.poll(
         async () => page.locator('.msg-list__item').filter({ hasText: subject }).count(),
         { timeout: 30_000, message: 'moved row should appear in Archive after navigation' },

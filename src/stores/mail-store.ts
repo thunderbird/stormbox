@@ -41,6 +41,7 @@ import { MAX_INLINE_RASTER_BYTES } from '../utils/raster-images';
 import { parseOneAddress } from '../utils/address-list';
 import type { MessageAddress } from '../utils/reply';
 import { folderCapabilities } from '../utils/folder-capabilities';
+import { folderDisplayName } from '../utils/folder-presentation';
 import { isScheduledMessage } from '../utils/scheduled-message';
 import {
   isTagKeyword,
@@ -2170,7 +2171,7 @@ export const useMailStore = defineStore('mail', () => {
       return { succeeded: 0, failed: messageIds.length, skipped: 0 };
     }
     if (!folderCapabilities(destination, authStore.accountId).mayAddItems) {
-      error.value = t('mailStore.youDoNotHavePermissionToMoveMessagesTo', { value1: destination.name });
+      error.value = t('mailStore.youDoNotHavePermissionToMoveMessagesTo', { value1: folderDisplayName(destination) });
       return { succeeded: 0, failed: messageIds.length, skipped: 0 };
     }
     const mutable = await filterMutableMessageIds(
@@ -2220,7 +2221,7 @@ export const useMailStore = defineStore('mail', () => {
       succeeded = await runBulkMutation({
         liveIds,
         kind: 'move',
-        get label() { return t('mailStore.movingMessagesTo', { value1: destination.name }); },
+        get label() { return t('mailStore.movingMessagesTo', { value1: folderDisplayName(destination) }); },
         buildMutation: (chunkIds) => ({
           accountId: destination.account_id,
           mutationType: MUTATION_TYPE.MOVE_TO_FOLDERS,
@@ -2551,7 +2552,7 @@ export const useMailStore = defineStore('mail', () => {
     }
     const overlayLabel = permanent
       ? t('mailStore.deletingMessagesPermanently')
-      : (trashTarget?.name ? t('mailStore.movingMessagesTo', { value1: trashTarget.name }) : t('mailStore.deletingMessages'));
+      : (trashTarget?.name ? t('mailStore.movingMessagesTo', { value1: folderDisplayName(trashTarget) }) : t('mailStore.deletingMessages'));
     const finalize = (succeeded: number[]) => (
       finalizeMovedMessages(succeeded, source.id, trashTarget?.id ?? null));
     let succeededIds: number[];
@@ -2898,7 +2899,7 @@ export const useMailStore = defineStore('mail', () => {
         liveIds,
         kind: mode,
         label: target.name
-          ? t(mode === 'copy' ? 'mailStore.copyingTo' : 'mailStore.movingTo', { name: target.name })
+          ? t(mode === 'copy' ? 'mailStore.copyingTo' : 'mailStore.movingTo', { name: folderDisplayName(target) })
           : t(mode === 'copy' ? 'mailStore.copyingMessages' : 'mailStore.movingMessages'),
         buildMutation: (chunkIds) => buildMoveMutation(chunkIds, target.id, source.id),
         failureAction: mode,

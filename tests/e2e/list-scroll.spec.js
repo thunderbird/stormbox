@@ -74,7 +74,7 @@ test.describe('Large folder scroll renders rows, no orphan placeholders', () => 
         .filter((f) => Number(f.total_emails ?? 0) > 1000 && !f.is_deleted)
         .sort((a, b) => Number(b.total_emails) - Number(a.total_emails));
       const folder = big[0];
-      return folder ? { name: folder.name, total: Number(folder.total_emails) } : null;
+      return folder ? { name: folder.name, role: folder.role, total: Number(folder.total_emails) } : null;
     });
     // The describe-level beforeAll guarantees a >1000-msg Archive
     // exists, but the client may not have synced its folder
@@ -93,7 +93,8 @@ test.describe('Large folder scroll renders rows, no orphan placeholders', () => 
       // — both >1000 messages after a re-seed). Use the accessible
       // name with a regex anchored to the row's count suffix to
       // pick the exact folder we sized off.
-      const exactName = new RegExp(`^${escapeRegExp(target.name)}\\s*\\d`);
+      const name = target.role === 'archive' && /^archives?$/i.test(target.name) ? 'Archive' : target.name;
+      const exactName = new RegExp(`^${escapeRegExp(name)}\\s*\\d`);
       await page.getByRole('button', { name: exactName }).first().click();
       const scroller = page.locator('.msg-list__scroller');
       await scroller.waitFor({ state: 'visible' });

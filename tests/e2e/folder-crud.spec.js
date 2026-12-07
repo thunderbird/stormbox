@@ -347,7 +347,7 @@ test.describe('Folder create/rename/delete e2e', () => {
         .locator('xpath=ancestor::*[contains(@class, "folder-subs__item")]')
         .evaluate((el) => Number(el.dataset.index));
       const rootIdx = await itemIndex(dialog.locator('[data-folder-root]'));
-      for (const name of ['Inbox', 'Drafts', 'Scheduled', 'Sent', 'Junk', 'Deleted']) {
+      for (const name of ['Inbox', 'Drafts', 'Scheduled', 'Sent', 'Spam', 'Trash']) {
         const row = dialog.locator('.folder-subs__row').filter({ hasText: name }).first();
         await expect(row, `${name} is a default folder row`).toContainText('always shown', { timeout: 10_000 });
         expect(await itemIndex(row), `${name} sits above Top Level`).toBeLessThan(rootIdx);

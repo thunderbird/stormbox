@@ -22,6 +22,7 @@ import sentIcon from '../assets/icons/tb-folder-sent.svg?raw';
 import spamIcon from '../assets/icons/tb-folder-spam.svg?raw';
 import trashIcon from '../assets/icons/tb-folder-trash.svg?raw';
 
+import { t } from '../i18n/messages';
 import type { MailboxRole } from '../constants/states';
 
 export const ROLE_ICON: Partial<Record<MailboxRole, string>> = {
@@ -64,6 +65,23 @@ export interface FolderPresentationInput {
   name?: string | null;
   role?: MailboxRole | null;
   is_starred?: 0 | 1 | null;
+}
+
+const ROLE_NAMES: Partial<Record<MailboxRole, { aliases: string[]; label: () => string }>> = {
+  inbox: { aliases: ['inbox'], label: () => t('folderNames.inbox') },
+  drafts: { aliases: ['drafts', 'draft'], label: () => t('folderNames.drafts') },
+  scheduled: { aliases: ['scheduled'], label: () => t('folderNames.scheduled') },
+  sent: { aliases: ['sent', 'sent mail', 'sent items', 'outbox'], label: () => t('folderNames.sent') },
+  archive: { aliases: ['archive', 'archives'], label: () => t('folderNames.archive') },
+  junk: { aliases: ['spam', 'junk', 'junk mail', 'junk email', 'bulk'], label: () => t('folderNames.spam') },
+  trash: { aliases: ['trash', 'bin', 'deleted', 'deleted items'], label: () => t('folderNames.trash') },
+};
+
+/** Localize recognized default names for the folder's role. */
+export function folderDisplayName({ name, role }: FolderPresentationInput): string {
+  const match = role && ROLE_NAMES[role];
+  if (name && match && match.aliases.includes(name.toLowerCase())) return match.label();
+  return name || t('common.unnamedFolder');
 }
 
 export function defaultFolderKey(name: string | null | undefined): string {
@@ -121,7 +139,7 @@ export function folderSortKey(folder: FolderPresentationInput): number {
 
 /**
  * True for folders that should appear in the role-anchored main
- * group (Inbox/Drafts/Scheduled/Sent/Archive/Trash/Junk) of the
+ * group (Inbox/Drafts/Scheduled/Sent/Archive/Spam/Trash) of the
  * folder tree.
  */
 export function isMainFolder(folder: FolderPresentationInput): boolean {

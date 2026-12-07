@@ -119,7 +119,7 @@ test.describe('Compose + send e2e', () => {
       // below would have nothing positional to find. Realistic user
       // behaviour: most users have visited Sent at least once before
       // their next compose.
-      await clickFolder(page, sent.name);
+      await clickFolder(page, 'Sent');
       await clickFolder(page, 'Inbox');
 
       await page.keyboard.press('c');
@@ -178,7 +178,7 @@ test.describe('Compose + send e2e', () => {
       ).toContain(subject);
 
       // UI: the new message lands in Sent.
-      await clickFolder(page, sent.name);
+      await clickFolder(page, 'Sent');
       await expect.poll(
         async () => page.locator('.msg-list__item').filter({ hasText: subject }).count(),
         { timeout: 30_000, message: `expected "${subject}" to appear in Sent` },

@@ -200,12 +200,12 @@ test.describe('Contacts + Junk whitelist e2e', () => {
         keywords: { $junk: true },
       });
 
-      await clickFolder(page, 'Junk');
+      await clickFolder(page, 'Spam');
       await expectRowSoon(page, subject);
       await openMessageBySubject(page, subject);
 
       // The "Not junk" button is only present in the Junk folder.
-      const notJunk = page.getByRole('button', { name: /Not junk/i });
+      const notJunk = page.getByRole('button', { name: /Not spam/i });
       await expect(notJunk).toBeVisible({ timeout: 30_000 });
       await notJunk.click();
 
@@ -303,7 +303,7 @@ test.describe('Contacts + Junk whitelist e2e', () => {
         createdIds.push(id);
       }
 
-      await clickFolder(page, 'Junk');
+      await clickFolder(page, 'Spam');
       for (const { subject } of cases) {
         await expectRowSoon(page, subject);
       }

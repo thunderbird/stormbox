@@ -136,7 +136,7 @@ test.describe('Compose paste image e2e', () => {
     try {
       // Warm up Sent so a mailbox-window query_view exists for the SEND
       // apply step to prepend into.
-      await clickFolder(page, sent.name);
+      await clickFolder(page, 'Sent');
       await clickFolder(page, 'Inbox');
 
       await page.keyboard.press('c');
@@ -161,7 +161,7 @@ test.describe('Compose paste image e2e', () => {
       await waitForPendingMutations(page);
 
       // UI: the new message lands in Sent.
-      await clickFolder(page, sent.name);
+      await clickFolder(page, 'Sent');
       await expect.poll(
         async () => page.locator('.msg-list__item').filter({ hasText: subject }).count(),
         { timeout: 30_000, message: `expected "${subject}" to appear in Sent` },

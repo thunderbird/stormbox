@@ -7,6 +7,7 @@ import { useMailStore } from '../stores/mail-store';
 import { useMessageDragDrop } from '../composables/useMessageDragDrop';
 import { useMessageTags } from '../composables/useMessageTags';
 import { requestTagManager } from '../composables/useTagManagerRequest';
+import { tagDisplayName } from '../utils/message-tags';
 import FolderNode from './FolderNode.vue';
 import FolderManagerDialog from './FolderManagerDialog.vue';
 import TagViewNode from './TagViewNode.vue';
@@ -196,7 +197,7 @@ const tagRows = computed(() => [
   },
   ...tagDefinitions.value.map((definition) => ({
     keyword: definition.keyword.toLowerCase(),
-    name: definition.name,
+    name: tagDisplayName(definition.name),
     color: definition.color as string | null,
   })),
 ].map((row) => ({

@@ -9,6 +9,7 @@ import { useMenuKeyboard } from '../composables/useMenuKeyboard';
 import type { MessageRowLike } from '../utils/message-row-presentation';
 import {
   normalizeKeyword,
+  tagDisplayName,
   tagPresenceIndex,
   type MessageTagDefinition,
   type TagPresence,
@@ -68,7 +69,7 @@ const definedRows = computed<PickerRow[]>(() => props.definitions.map((definitio
   const keyword = normalizeKeyword(definition.keyword);
   return {
     keyword,
-    name: definition.name,
+    name: tagDisplayName(definition.name),
     color: definition.color,
     presence: presenceIndex.value.presence(keyword),
     digit: index < 9 ? index + 1 : null,

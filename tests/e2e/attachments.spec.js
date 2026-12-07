@@ -501,7 +501,7 @@ test.describe('Attachment browser coverage', () => {
     const createdIds = new Set();
 
     try {
-      await clickFolder(page, sent.name);
+      await clickFolder(page, 'Sent');
       await clickFolder(page, 'Inbox');
       await page.keyboard.press('c');
       const composer = page.locator('.compose-dialog--expanded');
