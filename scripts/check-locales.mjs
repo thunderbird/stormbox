@@ -10,7 +10,7 @@ const { NodeTypes } = compilerDom;
 const cssFunctions = /^(?:translate[XYZ]?|translate3d|scale[XYZ]?|scale3d|rotate[XYZ]?|rotate3d|skew[XY]?|matrix(?:3d)?|perspective|var|calc|url|rgba?|hsla?|linear-gradient)\(/i;
 
 export function flattenMessages(value, prefix = '', result = Object.create(null)) {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error(`Invalid catalog object: ${prefix}`);
+  if (!isCatalogObject(value)) throw new Error(`Invalid catalog object: ${prefix}`);
   for (const [key, message] of Object.entries(value)) {
     const fullKey = prefix ? `${prefix}.${key}` : key;
     if (typeof message === 'string') result[fullKey] = message;
@@ -192,46 +192,98 @@ export function validateReferences(directory = path.resolve('src'), catalog = pa
   return Object.keys(messages).filter((key) => !used.has(key));
 }
 
+function validateMessage(message, label, expected, locale, pluralCategories) {
+  if (!expected) throw new Error(`${label}: unknown message`);
+  if (typeof message !== 'string') throw new Error(`${label}: expected a string`);
+  if (!message.trim()) throw new Error(`${label}: empty message`);
+  if (/<\/?[a-z][^>]*>/i.test(message)) throw new Error(`${label}: use named slots for markup`);
+  if (cssFunctions.test(message)) throw new Error(`${label}: keep CSS in the application code`);
+  const actual = messageFormat(message, label);
+  const plural = expected.forms > 1;
+  if (actual.forms !== (plural ? pluralCategories.length : 1) && !(locale === 'en' && plural && actual.forms === 3)) {
+    throw new Error(`${label}: expected ${plural ? pluralCategories.length : 1} message forms`);
+  }
+  const optional = plural ? new Set(['count', 'n']) : new Set();
+  if ([...actual.names].some((name) => !expected.names.has(name) && !optional.has(name))
+      || [...expected.names].some((name) => !actual.names.has(name) && !optional.has(name))) {
+    throw new Error(`${label}: named parameters must match English (${[...expected.names].join(', ')})`);
+  }
+  for (const name of optional) {
+    if (expected.formNames.at(-1).has(name) && !actual.formNames.at(-1).has(name)) {
+      throw new Error(`${label}: the other form needs parameter ${name}`);
+    }
+  }
+  for (const name of expected.names) {
+    if (optional.has(name) || !expected.formNames.every((form) => form.has(name))) continue;
+    if (!actual.formNames.every((form) => form.has(name))) {
+      throw new Error(`${label}: every form needs parameter ${name}`);
+    }
+  }
+}
+
+function isCatalogObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+export function createCatalogValidator(sourceCatalog) {
+  const source = JSON.parse(fs.readFileSync(sourceCatalog, 'utf8'));
+  const formats = new Map(Object.entries(flattenMessages(source))
+    .map(([key, value]) => [key, messageFormat(value, `en.json:${key}`)]));
+
+  return function validateCatalog(file, locale, warn) {
+    const label = warn ? file : path.basename(file);
+    function report(error) {
+      if (!warn) throw error;
+      warn(error.message);
+    }
+
+    let catalog;
+    let pluralCategories;
+    try {
+      if (Intl.getCanonicalLocales(locale)[0] !== locale) throw new Error(`use a canonical BCP 47 locale: ${locale}`);
+      ({ pluralCategories } = new Intl.PluralRules(locale).resolvedOptions());
+      catalog = JSON.parse(fs.readFileSync(file, 'utf8'));
+      if (!isCatalogObject(catalog)) throw new Error('expected a catalog object');
+    } catch (error) {
+      report(new Error(`${label}: ${error.message}`));
+      return { messages: {}, count: 0 };
+    }
+
+    let count = 0;
+    function validateEntries(entries, sourceEntries, prefix) {
+      const messages = Object.create(null);
+      for (const [name, message] of Object.entries(entries)) {
+        const key = prefix ? `${prefix}.${name}` : name;
+        const sourceValue = Object.hasOwn(sourceEntries, name) ? sourceEntries[name] : undefined;
+        if (isCatalogObject(sourceValue) && isCatalogObject(message)) {
+          const group = validateEntries(message, sourceValue, key);
+          if (Object.keys(group).length) messages[name] = group;
+          continue;
+        }
+        try {
+          if (isCatalogObject(sourceValue)) throw new Error(`${label}:${key}: expected a message group`);
+          const expected = typeof sourceValue === 'string' ? formats.get(key) : undefined;
+          validateMessage(message, `${label}:${key}`, expected, locale, pluralCategories);
+          messages[name] = message;
+          count += 1;
+        } catch (error) {
+          report(error);
+        }
+      }
+      return messages;
+    }
+
+    const messages = validateEntries(catalog, source, '');
+    return { messages, count };
+  };
+}
+
 export function validateCatalogs(directory = path.resolve('src/locales'), sourceCatalog = path.join(directory, 'en.json')) {
   const files = fs.readdirSync(directory).filter((name) => name.endsWith('.json'));
-  const source = flattenMessages(JSON.parse(fs.readFileSync(sourceCatalog, 'utf8')));
-  const sourceFormats = new Map(Object.entries(source).map(([key, value]) => [key, messageFormat(value, `en.json:${key}`)]));
+  const validateCatalog = createCatalogValidator(sourceCatalog);
   let count = 0;
   for (const file of files) {
-    const locale = file.slice(0, -5);
-    if (Intl.getCanonicalLocales(locale)[0] !== locale) throw new Error(`Use a canonical BCP 47 filename: ${file}`);
-    const { pluralCategories } = new Intl.PluralRules(locale).resolvedOptions();
-    const messages = flattenMessages(JSON.parse(fs.readFileSync(path.join(directory, file), 'utf8')));
-    for (const [key, message] of Object.entries(messages)) {
-      const label = `${file}:${key}`;
-      const expected = sourceFormats.get(key);
-      if (!expected) throw new Error(`${label}: unknown message`);
-      if (!message.trim()) throw new Error(`${label}: empty message`);
-      if (/<\/?[a-z][^>]*>/i.test(message)) throw new Error(`${label}: use named slots for markup`);
-      if (cssFunctions.test(message)) throw new Error(`${label}: keep CSS in the application code`);
-      const actual = messageFormat(message, label);
-      const plural = expected.forms > 1;
-      if (actual.forms !== (plural ? pluralCategories.length : 1) && !(locale === 'en' && plural && actual.forms === 3)) {
-        throw new Error(`${label}: expected ${plural ? pluralCategories.length : 1} message forms`);
-      }
-      const optional = plural ? new Set(['count', 'n']) : new Set();
-      if ([...actual.names].some((name) => !expected.names.has(name) && !optional.has(name))
-          || [...expected.names].some((name) => !actual.names.has(name) && !optional.has(name))) {
-        throw new Error(`${label}: named parameters must match English (${[...expected.names].join(', ')})`);
-      }
-      for (const name of optional) {
-        if (expected.formNames.at(-1).has(name) && !actual.formNames.at(-1).has(name)) {
-          throw new Error(`${label}: the other form needs parameter ${name}`);
-        }
-      }
-      for (const name of expected.names) {
-        if (optional.has(name) || !expected.formNames.every((form) => form.has(name))) continue;
-        if (!actual.formNames.every((form) => form.has(name))) {
-          throw new Error(`${label}: every form needs parameter ${name}`);
-        }
-      }
-      count += 1;
-    }
+    count += validateCatalog(path.join(directory, file), file.slice(0, -5)).count;
   }
   return { locales: files.length, messages: count };
 }

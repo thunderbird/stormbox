@@ -28,8 +28,8 @@ docker compose -f .devcontainer/docker-compose.yml run --rm --no-deps \
   app npm run l10n:prepare -- --from /l10n --locale fr
 ```
 
-Start or restart the dev server with `VITE_LOCALE=fr npm run dev` inside the dev container. To test a production build, use `VITE_LOCALE=fr npm run build` and `npm run preview`. By default, Stormbox follows the browser's language preferences among English and the languages included in the build. Missing messages use English.
+Start or restart the dev server with `VITE_LOCALE=fr npm run dev` inside the dev container. To test a production build, use `VITE_LOCALE=fr npm run build` and `npm run preview`. By default, Stormbox follows the browser's language preferences among English and the languages included in the build. Missing and skipped messages use English. The importer warns and skips invalid messages and catalogs it cannot read or parse.
 
-Omit `--locale` to import every available Stormbox catalog. Each successful import replaces the staged catalogs. Use `npm run l10n:prepare -- --clear` to remove them.
+Omit `--locale` to import every available Stormbox catalog. Each successful import replaces the staged catalogs, including when it finds no usable translations. Use `npm run l10n:prepare -- --clear` to remove them.
 
 GitHub deployments check out `thundermail-l10n` from `main` and run the same importer before building. If the checkout contains no Stormbox catalogs, the deployment uses bundled English. A regular local build can run with only the Stormbox checkout.
