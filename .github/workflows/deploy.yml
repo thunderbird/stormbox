@@ -271,6 +271,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Prepare translations
+        uses: ./.github/actions/prepare-locales
+
       - name: Build
         run: npm run build
 
@@ -321,6 +324,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Prepare translations
+        uses: ./.github/actions/prepare-locales
+
       - name: Build
         run: npm run build
 
@@ -365,6 +371,9 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Prepare translations
+        uses: ./.github/actions/prepare-locales
 
       - name: Build
         run: npm run build

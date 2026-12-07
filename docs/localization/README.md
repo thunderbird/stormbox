@@ -12,6 +12,24 @@ Write complete messages with punctuation. Give each new placeholder a name that 
 
 Use `LocalizedText` with named slots for inline links or other markup. Render translations as text and keep HTML in the template. Escape literal braces, pipes, and at signs with [Vue I18n literal interpolation](https://vue-i18n.intlify.dev/guide/essentials/syntax#literal-interpolation), for example `{'@'}`.
 
-For plurals, write complete forms separated by ` | ` and pass the numeric count as the third argument, as in `t('counts.messages', { count }, count)`. Keep `{count}` in the final form when the English final form displays it. If a message contains two independent counts, pluralize each separately. Use the locale's CLDR categories in order: zero, one, two, few, many, other. English uses one and other, with an optional explicit zero form. Register catalogs with `setLocaleMessages` in [src/i18n/index.ts](../../src/i18n/index.ts).
+For plurals, write complete forms separated by ` | ` and pass the numeric count as the third argument, as in `t('counts.messages', { count }, count)`. Keep `{count}` in the final form when the English final form displays it. If a message contains two independent counts, pluralize each separately. Use the locale's CLDR categories in order: zero, one, two, few, many, other. English uses one and other, with an optional explicit zero form.
 
 Preserve existing English wording, number and date formats, and behavior when extracting text. English is the initial and fallback locale. Run `npm run check:locales` in the dev container to check syntax, placeholders, plurals, and missing or unused keys.
+
+## Import translations
+
+Submit translated catalogs to [thundermail-l10n](https://github.com/thunderbird/thundermail-l10n) at `<locale>/stormbox/messages.json`, for example `fr/stormbox/messages.json`. Use canonical BCP 47 tags and the same JSON structure and message keys as the English catalog. Translate only the messages you have finished. Omit the others so Stormbox can use the English text. Keep the English source catalog in Stormbox.
+
+To test a translation, run the importer from your dev container with `--from` set to the path to your `thundermail-l10n` checkout. To make a host checkout available to the importer, run this from the Stormbox directory.
+
+```sh
+docker compose -f .devcontainer/docker-compose.yml run --rm --no-deps \
+  -v "/absolute/path/to/thundermail-l10n:/l10n:ro" \
+  app npm run l10n:prepare -- --from /l10n --locale fr
+```
+
+Start or restart the dev server with `VITE_LOCALE=fr npm run dev` inside the dev container. To test a production build, use `VITE_LOCALE=fr npm run build` and `npm run preview`. By default, Stormbox follows the browser's language preferences among English and the languages included in the build. The app loads all imported catalogs at startup. Missing and skipped messages use English. The importer warns and skips invalid messages and catalogs it cannot read or parse.
+
+Omit `--locale` to import every available Stormbox catalog. Each successful import replaces the staged catalogs, including when it finds no usable translations. Use `npm run l10n:prepare -- --clear` to remove them.
+
+GitHub deployments check out `thundermail-l10n` from `main` and run the same importer before building. If the checkout contains no Stormbox catalogs, the deployment uses bundled English. A regular local build can run with only the Stormbox checkout.

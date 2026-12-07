@@ -1,0 +1,15 @@
+name: Prepare Stormbox translations
+description: Import catalogs from thundermail-l10n main
+runs:
+  using: composite
+  steps:
+    - name: Check out thundermail-l10n
+      uses: actions/checkout@v6.0.2
+      with:
+        repository: thunderbird/thundermail-l10n
+        ref: refs/heads/main
+        path: .cache/thundermail-l10n
+        persist-credentials: false
+    - name: Validate and stage catalogs
+      shell: bash
+      run: npm run l10n:prepare -- --from .cache/thundermail-l10n

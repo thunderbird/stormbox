@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { computed, defineComponent, h, nextTick } from 'vue';
 import { mount } from '@vue/test-utils';
-import { i18n, setLocaleMessages } from '../../../src/i18n';
+import { i18n, resolvePreferredLocale, setLocaleMessages } from '../../../src/i18n';
 import { errorDescription, errorMessage, LocalizedError, sourceText, t } from '../../../src/i18n/messages';
 import { pluralRule } from '../../../src/i18n/plurals';
 import { serializeRpcError } from '../../../src/db/rpc-dispatch';
@@ -27,6 +27,14 @@ function useTestCatalog() {
 afterEach(() => { i18n.global.locale.value = 'en'; });
 
 describe('localization', () => {
+  it('selects the best available language from the browser preferences', () => {
+    const locales = ['en', 'fr'];
+
+    expect(resolvePreferredLocale(['en-US', 'fr'], locales)).toBe('en');
+    expect(resolvePreferredLocale(['es', 'fr-CA'], locales)).toBe('fr');
+    expect(resolvePreferredLocale(['es'], locales)).toBe('en');
+  });
+
   it('preserves the original English wording and numeric interpolation', () => {
     expect(t('scheduleTime.chooseATimeWithinSeconds', { value1: 2592000 }))
       .toBe('Choose a time within 2592000 seconds.');
