@@ -624,7 +624,6 @@ function identityInitials(id: IdentityRow): string {
           </AppIconButton>
           <MaximizeButton
             :maximized="isMaximized"
-            surface="composer"
             @toggle="isMaximized = !isMaximized"
           />
           <AppDropdown

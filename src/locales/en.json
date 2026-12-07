@@ -262,8 +262,7 @@
   },
   "maximizeButton": {
     "maximize": "Maximize",
-    "restoreComposer": "Restore composer",
-    "restoreMessageView": "Restore message view"
+    "restore": "Restore"
   },
   "messageAttachmentBar": {
     "unknownType": "Unknown type",

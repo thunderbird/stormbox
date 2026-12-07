@@ -132,7 +132,7 @@ describe('ComposeDialog rich text integration', () => {
     const before = JSON.stringify(composeStore.draft);
     const touchSession = vi.spyOn(composeStore, 'touchSession');
 
-    for (const label of ['Maximize', 'Restore composer']) {
+    for (const label of ['Maximize', 'Restore']) {
       const button = wrapper.get(`[aria-label="${label}"]`);
       expect(button.attributes('title')).toBe(label);
       const pointerDown = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
@@ -162,7 +162,7 @@ describe('ComposeDialog rich text integration', () => {
     composeStore.restore(firstId);
     await nextTick();
     expect(wrapper.get('.compose-dialog').isVisible()).toBe(true);
-    expect(wrapper.get('[aria-label="Restore composer"]').attributes('title')).toBe('Restore composer');
+    expect(wrapper.get('[aria-label="Restore"]').attributes('title')).toBe('Restore');
     expect(wrapper.get('.editor').element).toBe(editor);
   });
 

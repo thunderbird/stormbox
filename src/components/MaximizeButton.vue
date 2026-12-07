@@ -6,18 +6,12 @@ import AppIconButton from './AppIconButton.vue';
 
 const props = defineProps<{
   maximized: boolean;
-  surface: 'composer' | 'messageView';
 }>();
 
 defineEmits<{
   toggle: [];
 }>();
-const label = computed(() => {
-  if (!props.maximized) return t('maximizeButton.maximize');
-  return props.surface === 'composer'
-    ? t('maximizeButton.restoreComposer')
-    : t('maximizeButton.restoreMessageView');
-});
+const label = computed(() => t(props.maximized ? 'maximizeButton.restore' : 'maximizeButton.maximize'));
 </script>
 
 <template>
