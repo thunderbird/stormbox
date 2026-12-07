@@ -1,7 +1,7 @@
 import { createApp } from 'vue';
 import { createPinia } from 'pinia';
 
-import { i18n, loadPreferredLocale } from './i18n';
+import { i18n, resolvePreferredLocale } from './i18n';
 import App from './App.vue';
 // services-ui tokens/components first; our own styles win collisions
 // because they live on :root (higher specificity than services-ui's html).
@@ -12,7 +12,7 @@ import './assets/bolt-theme.css';
 
 const app = createApp(App);
 const requestedLocale = import.meta.env.VITE_LOCALE;
-const locale = await loadPreferredLocale(requestedLocale ? [requestedLocale] : navigator.languages);
+const locale = resolvePreferredLocale(requestedLocale ? [requestedLocale] : navigator.languages);
 if (requestedLocale && locale === 'en' && !/^en(?:-|$)/i.test(requestedLocale)) {
   console.warn('Requested Stormbox locale is unavailable:', requestedLocale);
 }

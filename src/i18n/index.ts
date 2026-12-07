@@ -3,13 +3,18 @@ import english from '../locales/en.json' with { type: 'json' };
 import { installTranslator } from './messages';
 import { pluralRule } from './plurals';
 
-const pluralRules: Record<string, ReturnType<typeof pluralRule>> = { en: pluralRule('en') };
+const packagedCatalogs = Object.fromEntries(
+  Object.entries(import.meta.glob('../locales/generated/*.json', { eager: true, import: 'default' }))
+    .map(([file, catalog]) => [file.slice(file.lastIndexOf('/') + 1, -'.json'.length), catalog]),
+);
+const messages = { ...packagedCatalogs, en: english };
+const pluralRules = Object.fromEntries(Object.keys(messages).map((locale) => [locale, pluralRule(locale)]));
 
 export const i18n = createI18n({
   legacy: false,
   locale: 'en',
   fallbackLocale: 'en',
-  messages: { en: english } as Record<string, any>,
+  messages: messages as Record<string, any>,
   pluralRules,
   missingWarn: false,
   fallbackWarn: false,
@@ -22,12 +27,10 @@ export function setLocaleMessages(locale: string, catalog: LocaleCatalog): void 
   i18n.global.setLocaleMessage(locale, catalog);
 }
 
-const packagedCatalogs = Object.fromEntries(
-  Object.entries(import.meta.glob<LocaleCatalog>('../locales/generated/*.json', { import: 'default' }))
-    .map(([file, load]) => [file.slice(file.lastIndexOf('/') + 1, -'.json'.length), load]),
-);
-
-export async function loadPreferredLocale(preferences: readonly string[], catalogs = packagedCatalogs): Promise<string> {
+export function resolvePreferredLocale(
+  preferences: readonly string[],
+  availableLocales: readonly string[] = i18n.global.availableLocales,
+): string {
   for (const language of preferences) {
     let locale: string;
     try {
@@ -36,16 +39,7 @@ export async function loadPreferredLocale(preferences: readonly string[], catalo
       continue;
     }
     while (locale) {
-      if (locale === 'en') return 'en';
-      if (Object.hasOwn(catalogs, locale)) {
-        try {
-          setLocaleMessages(locale, await catalogs[locale]());
-          return locale;
-        } catch (error) {
-          console.warn('Could not load locale', locale, error);
-          return 'en';
-        }
-      }
+      if (availableLocales.includes(locale)) return locale;
       const separator = locale.lastIndexOf('-');
       locale = separator === -1 ? '' : locale.slice(0, separator);
     }
