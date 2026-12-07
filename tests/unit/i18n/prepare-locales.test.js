@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { expect, it } from 'vitest';
@@ -22,7 +22,7 @@ it('validates external catalogs before replacing the generated assets', () => {
     writeFileSync(join(locales, 'en.json'), JSON.stringify({
       compose: { label: 'To {name}', cancel: 'Cancel' },
     }));
-    writeFileSync(french, frenchMessages);
+    writeFileSync(french, frenchMessages, { mode: 0o600 });
     writeFileSync(german, JSON.stringify({ compose: { label: 'Für {name}' } }));
 
     const first = prepare('--from', source);
@@ -31,6 +31,10 @@ it('validates external catalogs before replacing the generated assets', () => {
     expect(readFileSync(join(output, 'fr.json'), 'utf8')).toBe(frenchMessages);
     expect(existsSync(join(output, 'de.json'))).toBe(true);
     expect(existsSync(join(output, 'en.json'))).toBe(false);
+    if (process.platform !== 'win32') {
+      expect(statSync(output).mode & 0o777).toBe(0o755);
+      expect(statSync(join(output, 'fr.json')).mode & 0o777).toBe(0o644);
+    }
 
     writeFileSync(french, JSON.stringify({ compose: { label: 'Pour {recipient}' } }));
     const invalid = prepare('--from', source);

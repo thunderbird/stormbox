@@ -13,6 +13,9 @@ import './assets/bolt-theme.css';
 const app = createApp(App);
 const requestedLocale = import.meta.env.VITE_LOCALE;
 const locale = await loadPreferredLocale(requestedLocale ? [requestedLocale] : navigator.languages);
+if (requestedLocale && locale === 'en' && !/^en(?:-|$)/i.test(requestedLocale)) {
+  console.warn('Requested Stormbox locale is unavailable:', requestedLocale);
+}
 i18n.global.locale.value = locale;
 document.documentElement.lang = locale;
 app.use(createPinia());

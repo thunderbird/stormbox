@@ -40,9 +40,12 @@ function prepareLocales() {
   try {
     for (const { locale, file } of catalogs) {
       if (locale === 'en') throw new Error(`Keep the English source catalog in Stormbox: ${file}`);
-      fs.copyFileSync(file, path.join(stagingDirectory, `${locale}.json`));
+      const stagedFile = path.join(stagingDirectory, `${locale}.json`);
+      fs.copyFileSync(file, stagedFile);
+      fs.chmodSync(stagedFile, 0o644);
     }
     validateCatalogs(stagingDirectory, path.join(localesDirectory, 'en.json'));
+    fs.chmodSync(stagingDirectory, 0o755);
 
     fs.rmSync(outputDirectory, { recursive: true, force: true });
     fs.renameSync(stagingDirectory, outputDirectory);

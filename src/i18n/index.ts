@@ -24,7 +24,7 @@ export function setLocaleMessages(locale: string, catalog: LocaleCatalog): void 
 
 const packagedCatalogs = Object.fromEntries(
   Object.entries(import.meta.glob<LocaleCatalog>('../locales/generated/*.json', { import: 'default' }))
-    .map(([file, load]) => [file.split('/').pop().slice(0, -5), load]),
+    .map(([file, load]) => [file.slice(file.lastIndexOf('/') + 1, -'.json'.length), load]),
 );
 
 export async function loadPreferredLocale(preferences: readonly string[], catalogs = packagedCatalogs): Promise<string> {
