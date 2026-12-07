@@ -19,7 +19,14 @@ test('preserves the English interface and renders an injected test catalog', asy
   // Injected messages exercise Vue I18n without shipping another language or preference UI.
   await page.evaluate(async () => {
     const { i18n, setLocaleMessages } = await import('/src/i18n/index.ts');
-    setLocaleMessages('de', { settingsDialog: { settings: 'Einstellungen' } });
+    setLocaleMessages('de', {
+      settingsDialog: { settings: 'Einstellungen' },
+      welcomeModal: {
+        welcomeToThundermail: 'Willkommen bei Thundermail',
+        composeWithConfidenceKeepYourContactsCloseAndOrganize:
+          'Verfassen Sie unbesorgt Nachrichten, behalten Sie Ihre Kontakte im Blick und organisieren Sie Ihre E-Mails wie in Thunderbird.',
+      },
+    });
     i18n.global.locale.value = 'de';
   });
   await expect(dialog.getByRole('heading', { name: 'Einstellungen' })).toBeVisible();
@@ -29,4 +36,44 @@ test('preserves the English interface and renders an injected test catalog', asy
     i18n.global.locale.value = 'en';
   });
   await expect(dialog.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
+
+  await page.setViewportSize({ width: 640, height: 720 });
+  await dialog.getByRole('button', { name: 'Show welcome', exact: true }).click();
+  await page.evaluate(async () => {
+    const { i18n } = await import('/src/i18n/index.ts');
+    i18n.global.locale.value = 'de';
+  });
+  const welcome = page.getByRole('dialog', { name: 'Willkommen bei Thundermail' });
+  const title = welcome.getByRole('heading', { level: 1 });
+  const closeWelcome = welcome.getByRole('button', { name: 'Close welcome' });
+  await expect(title).toBeVisible();
+  await expect(closeWelcome).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const closeLeft = await closeWelcome.evaluate((button) => button.getBoundingClientRect().left);
+  const titleRight = await title.evaluate((heading) => heading.getBoundingClientRect().right);
+  expect(titleRight).toBeLessThan(closeLeft);
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const desktopTitle = await title.evaluate((heading) => {
+    const lineHeight = parseFloat(getComputedStyle(heading).lineHeight);
+    const { height, right } = heading.getBoundingClientRect();
+    return { lines: Math.round(height / lineHeight), right, overflows: heading.scrollWidth > heading.clientWidth };
+  });
+  const desktopCloseLeft = await closeWelcome.evaluate((button) => button.getBoundingClientRect().left);
+  expect(desktopTitle.lines).toBe(1);
+  expect(desktopTitle.overflows).toBe(false);
+  expect(desktopTitle.right).toBeLessThan(desktopCloseLeft);
+
+  await page.setViewportSize({ width: 320, height: 256 });
+  expect(await welcome.evaluate((panel) =>
+    getComputedStyle(panel).overflowY === 'auto' && panel.scrollHeight > panel.clientHeight)).toBe(true);
+  const getStarted = welcome.getByRole('button', { name: 'Get Started', exact: true });
+  await getStarted.scrollIntoViewIfNeeded();
+  await expect(getStarted).toBeInViewport({ ratio: 1 });
+  await getStarted.click();
+  await expect(welcome).toBeHidden();
+  await page.evaluate(async () => {
+    const { i18n } = await import('/src/i18n/index.ts');
+    i18n.global.locale.value = 'en';
+  });
 });

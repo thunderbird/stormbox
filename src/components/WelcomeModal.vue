@@ -162,17 +162,15 @@ onBeforeUnmount(() => {
       </button>
 
       <header class="welcome__hero">
-        <div class="welcome__hero-main">
-          <div class="welcome__hero-lockup">
-            <div class="welcome__logo-wrap">
-              <ThundermailLogo :size="90" class="welcome__logo" />
-            </div>
-            <div class="welcome__hero-text">
-              <h1 id="welcome-title">{{ t('welcomeModal.welcomeToThundermail') }}</h1>
-              <p id="welcome-summary" class="welcome__summary">
-                {{ t('welcomeModal.composeWithConfidenceKeepYourContactsCloseAndOrganize') }}
-              </p>
-            </div>
+        <div class="welcome__hero-lockup">
+          <div class="welcome__logo-wrap">
+            <ThundermailLogo :size="90" class="welcome__logo" />
+          </div>
+          <div class="welcome__hero-text">
+            <h1 id="welcome-title">{{ t('welcomeModal.welcomeToThundermail') }}</h1>
+            <p id="welcome-summary" class="welcome__summary">
+              {{ t('welcomeModal.composeWithConfidenceKeepYourContactsCloseAndOrganize') }}
+            </p>
           </div>
         </div>
       </header>
@@ -309,11 +307,6 @@ onBeforeUnmount(() => {
   padding: 32px 52px 14px;
 }
 
-.welcome__hero-main {
-  max-width: 760px;
-  margin: 0 auto;
-}
-
 /* Logo and text are centred together as one unit; the lockup shrinks to its
    content so the unit, not the available width, is what gets centred. */
 .welcome__hero-lockup {
@@ -329,6 +322,7 @@ onBeforeUnmount(() => {
 .welcome__hero-text {
   min-width: 0;
   text-align: center;
+  overflow-wrap: anywhere;
 }
 
 .welcome__hero-text h1 {
@@ -352,7 +346,7 @@ onBeforeUnmount(() => {
 
 .welcome__summary {
   max-width: 660px;
-  margin: 6px 0 0;
+  margin: 6px auto 0;
   color: var(--muted);
   font-size: 14px;
   font-weight: 400;
@@ -528,7 +522,7 @@ kbd {
   }
 
   .welcome__hero {
-    padding: 24px 22px 18px;
+    padding: 24px 56px 18px;
   }
 
   .welcome__logo-wrap {
@@ -595,6 +589,19 @@ kbd {
 }
 
 @media (max-width: 560px) {
+  .welcome__hero {
+    padding-inline: 22px;
+  }
+
+  .welcome__hero-lockup {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .welcome__hero h1 {
+    font-size: clamp(1.75rem, 7vw, 2.25rem);
+  }
+
   .welcome__shortcut-group dl {
     grid-template-columns: 1fr;
     gap: 4px;
@@ -605,11 +612,14 @@ kbd {
   }
 }
 
-@media (max-width: 460px) {
-  .welcome__hero-lockup {
-    flex-direction: column;
-    gap: 10px;
-    text-align: center;
+@media (max-height: 420px) {
+  .welcome__panel {
+    grid-template-rows: max-content max-content max-content;
+    overflow-y: auto;
+  }
+
+  .welcome__body {
+    overflow: visible;
   }
 }
 
