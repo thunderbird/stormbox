@@ -182,11 +182,11 @@ describe('MessageView with a sparse messages array', () => {
       'Reply All (Shift+R)',
       'Forward (F)',
       'Tag (T)',
-      'Maximize message view',
+      'Maximize',
     ]);
     expect(
       actions.map((button) => button.attributes('aria-label')),
-    ).toEqual(['Back', 'Archive', 'Mark as junk', 'Delete', 'Reply', 'Reply All', 'Forward', 'Tag', 'Maximize message view']);
+    ).toEqual(['Back', 'Archive', 'Mark as junk', 'Delete', 'Reply', 'Reply All', 'Forward', 'Tag', 'Maximize']);
 
     useSettingsStore().settings = { shortcutScheme: 'thunderbird' };
     await nextTick();
@@ -196,7 +196,7 @@ describe('MessageView with a sparse messages array', () => {
       'Forward (Ctrl+L)',
       // The Thunderbird scheme leaves T alone (MK-4.2).
       'Tag',
-      'Maximize message view',
+      'Maximize',
     ]);
     expect(actions.every((button) => button.text() === '')).toBe(true);
     // The tag stack draws its own icons (MessageTagStack); the rest are icon buttons.

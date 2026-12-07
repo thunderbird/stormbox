@@ -36,7 +36,7 @@ test('composer fills the viewport and restores without replacing the editor', as
       selection.addRange(range);
     });
     const normal = await card.boundingBox();
-    await dialog.getByRole('button', { name: 'Maximize composer', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Maximize', exact: true }).click();
     await expect.poll(() => card.boundingBox()).toEqual({ x: 0, y: 0, width: 1440, height: 900 });
     expect(await editor.evaluate((element) => ({
       same: element === window.__maximizeEditor,
@@ -54,11 +54,11 @@ test('composer fills the viewport and restores without replacing the editor', as
     await restore.focus();
     await page.keyboard.press('Enter');
     await expect.poll(() => card.boundingBox()).toEqual(normal);
-    await expect(dialog.getByRole('button', { name: 'Maximize composer', exact: true })).toBeFocused();
+    await expect(dialog.getByRole('button', { name: 'Maximize', exact: true })).toBeFocused();
 
     for (const viewport of [{ width: 800, height: 650 }, { width: 390, height: 700 }]) {
       await page.setViewportSize(viewport);
-      await dialog.getByRole('button', { name: 'Maximize composer', exact: true }).click();
+      await dialog.getByRole('button', { name: 'Maximize', exact: true }).click();
       await expect.poll(() => card.boundingBox()).toEqual({ x: 0, y: 0, ...viewport });
       await dialog.getByRole('button', { name: 'Restore composer', exact: true }).click();
     }
@@ -129,7 +129,7 @@ for (const html of [false, true]) {
     });
     const beforeParagraph = html ? await firstParagraph() : null;
 
-    await view.getByRole('button', { name: 'Maximize message view' }).click();
+    await view.getByRole('button', { name: 'Maximize', exact: true }).click();
     await expect(page.locator('.shell')).toHaveClass(/shell--message-view-maximized/);
     await expect.poll(() => view.boundingBox()).toEqual({ x: 0, y: 0, width: 1440, height: 900 });
     expect(await body.evaluate((element) => element === window.__maximizeBody)).toBe(true);
@@ -157,7 +157,7 @@ for (const html of [false, true]) {
       await expect.poll(progress).toBeLessThan(beforeProgress + 0.15);
     }
     if (html) {
-      await view.getByRole('button', { name: 'Maximize message view' }).click();
+      await view.getByRole('button', { name: 'Maximize', exact: true }).click();
       await view.getByRole('button', { name: 'Restore message view' }).focus();
       await page.keyboard.press('Tab');
       await expect(body).toBeFocused();
@@ -168,7 +168,7 @@ for (const html of [false, true]) {
       }
       await expect(readingLink).toBeFocused();
       await page.keyboard.press('Escape');
-      await expect(view.getByRole('button', { name: 'Maximize message view' })).toBeVisible();
+      await expect(view.getByRole('button', { name: 'Maximize', exact: true })).toBeVisible();
     }
     for (const viewport of [{ width: 800, height: 650 }, { width: 390, height: 700 }, { width: 320, height: 420 }]) {
       await page.setViewportSize(viewport);
@@ -192,8 +192,8 @@ for (const html of [false, true]) {
       if (html && viewport.width === 800) {
         await body.evaluate((element) => { element.scrollTop = element.scrollHeight * 0.5; });
         const narrowParagraph = await firstParagraph();
-        for (const action of ['Maximize', 'Restore']) {
-          await view.getByRole('button', { name: `${action} message view` }).click();
+        for (const name of ['Maximize', 'Restore message view']) {
+          await view.getByRole('button', { name, exact: true }).click();
           await expect.poll(firstParagraph).toBeGreaterThanOrEqual(narrowParagraph - 1);
           await expect.poll(firstParagraph).toBeLessThanOrEqual(narrowParagraph + 1);
         }

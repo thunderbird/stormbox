@@ -12,9 +12,12 @@ const props = defineProps<{
 defineEmits<{
   toggle: [];
 }>();
-const label = computed(() => props.surface === 'composer'
-  ? (props.maximized ? t('maximizeButton.restoreComposer') : t('maximizeButton.maximizeComposer'))
-  : (props.maximized ? t('maximizeButton.restoreMessageView') : t('maximizeButton.maximizeMessageView')));
+const label = computed(() => {
+  if (!props.maximized) return t('maximizeButton.maximize');
+  return props.surface === 'composer'
+    ? t('maximizeButton.restoreComposer')
+    : t('maximizeButton.restoreMessageView');
+});
 </script>
 
 <template>

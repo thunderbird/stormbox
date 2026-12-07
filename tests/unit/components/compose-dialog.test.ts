@@ -132,15 +132,15 @@ describe('ComposeDialog rich text integration', () => {
     const before = JSON.stringify(composeStore.draft);
     const touchSession = vi.spyOn(composeStore, 'touchSession');
 
-    for (const action of ['Maximize', 'Restore']) {
-      const button = wrapper.get(`[aria-label="${action} composer"]`);
-      expect(button.attributes('title')).toBe(`${action} composer`);
+    for (const label of ['Maximize', 'Restore composer']) {
+      const button = wrapper.get(`[aria-label="${label}"]`);
+      expect(button.attributes('title')).toBe(label);
       const pointerDown = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
       button.element.dispatchEvent(pointerDown);
       expect(pointerDown.defaultPrevented).toBe(true);
       await button.trigger('click');
       expect(wrapper.get('.compose-dialog').classes('compose-dialog--maximized'))
-        .toBe(action === 'Maximize');
+        .toBe(label === 'Maximize');
       expect(wrapper.get('.editor').element).toBe(editor);
       expect(document.activeElement).toBe(editor);
       expect(selection.anchorNode).toBe(text);
@@ -155,7 +155,7 @@ describe('ComposeDialog rich text integration', () => {
     const firstId = composeStore.activeSessionId!;
     await wrapper.setProps({ sessionId: firstId });
     const editor = wrapper.get('.editor').element;
-    await wrapper.get('[aria-label="Maximize composer"]').trigger('click');
+    await wrapper.get('[aria-label="Maximize"]').trigger('click');
     await wrapper.get(SPOTLIGHT_TARGETS.composeMinimize).trigger('click');
     await nextTick();
     expect(wrapper.get('.compose-dialog').isVisible()).toBe(false);
