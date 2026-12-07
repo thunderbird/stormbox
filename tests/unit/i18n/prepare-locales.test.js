@@ -52,6 +52,16 @@ it('validates external catalogs before replacing the generated assets', () => {
     expect(existsSync(join(output, 'fr.json'))).toBe(false);
     expect(existsSync(join(output, 'de.json'))).toBe(true);
 
+    const emptySource = join(project, 'empty-l10n');
+    mkdirSync(emptySource);
+    const englishOnly = prepare('--from', emptySource);
+    expect(englishOnly.stderr).toBe('');
+    expect(englishOnly.status).toBe(0);
+    expect(englishOnly.stdout).toContain('Using bundled English');
+    expect(existsSync(output)).toBe(false);
+
+    expect(prepare('--from', source, '--locale', 'de').status).toBe(0);
+    expect(existsSync(join(output, 'de.json'))).toBe(true);
     expect(prepare('--clear').status).toBe(0);
     expect(existsSync(output)).toBe(false);
   } finally {

@@ -32,8 +32,12 @@ function prepareLocales() {
     }))
     .filter(({ file }) => fs.existsSync(file));
   if (catalogs.length === 0) {
-    const locale = values.locale ?? '<locale>';
-    throw new Error(`No Stormbox catalogs found at ${path.join(checkout, locale, 'stormbox', 'messages.json')}`);
+    if (values.locale) {
+      throw new Error(`No Stormbox catalog found at ${path.join(checkout, values.locale, 'stormbox', 'messages.json')}`);
+    }
+    fs.rmSync(outputDirectory, { recursive: true, force: true });
+    console.log('No Stormbox catalogs found. Using bundled English.');
+    return;
   }
 
   const stagingDirectory = fs.mkdtempSync(path.join(localesDirectory, '.generated-'));

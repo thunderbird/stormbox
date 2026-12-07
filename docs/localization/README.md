@@ -32,4 +32,4 @@ Start or restart the dev server with `VITE_LOCALE=fr npm run dev` inside the dev
 
 Omit `--locale` to import every available Stormbox catalog. Each successful import replaces the staged catalogs. Use `npm run l10n:prepare -- --clear` to remove them.
 
-For GitHub deployments, set `STORMBOX_L10N_COMMIT` to the full SHA of a commit in `thundermail-l10n` that contains Stormbox catalogs. Set it as a repository variable or per deployment environment. The deploy job checks out that commit and runs the same import before building. With the variable unset, the job builds with the bundled English catalog alone.
+GitHub deployments check out `thundermail-l10n` from `main` and run the same importer before building. If the checkout contains no Stormbox catalogs, the deployment uses bundled English. A regular local build can run with only the Stormbox checkout.
