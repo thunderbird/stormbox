@@ -266,7 +266,8 @@ describe('ContactDetailPane', () => {
 
     expect(wrapper.text()).toContain('Reading photo…');
     expect(wrapper.emitted('dirtyChange')?.at(-1)).toEqual([true]);
-    const save = wrapper.findAll('button').find((button) => button.text() === 'Save contact');
+    const save = wrapper.findAll('button').find((button) => button.text() === 'Save');
+    expect(save?.attributes('title')).toBe('Save');
     expect(save?.attributes()).toHaveProperty('disabled');
     const name = wrapper.get('input[autocomplete="name"]');
     await name.setValue('Temporary name');

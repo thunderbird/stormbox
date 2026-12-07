@@ -178,6 +178,8 @@ describe('ScheduleSendDialog picker validation', () => {
     const wrapper = mountScheduleDialog();
     await nextTick();
     const close = wrapper.get('.schedule-dialog__close').element as HTMLButtonElement;
+    expect(close.getAttribute('aria-label')).toBe('Close');
+    expect(close.title).toBe('Close');
     const submit = wrapper.get('.schedule-dialog__submit').element as HTMLButtonElement;
 
     submit.focus();

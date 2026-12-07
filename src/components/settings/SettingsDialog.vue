@@ -95,7 +95,8 @@ onBeforeUnmount(() => {
           <button
             type="button"
             class="settings-dialog__close"
-            :aria-label="t('settingsDialog.closeSettings')"
+            :aria-label="t('common.close')"
+            :title="t('common.close')"
             @click="emit('close')"
           >
             <X :size="18" :stroke-width="2" aria-hidden="true" />

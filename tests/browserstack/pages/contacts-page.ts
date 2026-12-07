@@ -375,7 +375,7 @@ export class ContactsPage {
   }
 
   private async saveContact(name: string): Promise<void> {
-    const save = this.contactForm.getByRole('button', { name: 'Save contact' });
+    const save = this.contactForm.getByRole('button', { name: 'Save', exact: true });
     if (this.onAndroid) {
       // Android's keyboard can shrink the editor viewport while its sticky footer is in view.
       await this.page.evaluate(() => {
@@ -551,13 +551,13 @@ export class ContactsPage {
     console.log(`creating address book: ${name}`);
     await this.openList();
     await this.openRail();
-    await this.tap(this.page.getByRole('button', { name: 'Create address book' }));
+    await this.tap(this.page.getByRole('button', { name: 'Add address book', exact: true }));
     // The Android rail stays over the new-book form until its drawer is closed.
     await this.closeRailOnPhone();
     await this.bookForm.getByLabel('Name', { exact: true }).fill(name);
     await this.bookForm.getByLabel(/Description/).fill(description);
     await expect(this.bookForm.getByLabel('Set as default')).not.toBeChecked();
-    await this.tap(this.bookForm.getByRole('button', { name: 'Save address book' }));
+    await this.tap(this.bookForm.getByRole('button', { name: 'Save', exact: true }));
     await expect(this.page.locator('.address-book-detail__display-name')).toHaveText(name);
     await expect(this.bookDetails).toContainText(description);
   }
@@ -570,7 +570,7 @@ export class ContactsPage {
     await this.bookForm.getByLabel('Name', { exact: true }).fill(renamed);
     await this.bookForm.getByLabel(/Description/).fill(description);
     await expect(this.bookForm.getByLabel('Set as default')).not.toBeChecked();
-    await this.tap(this.bookForm.getByRole('button', { name: 'Save address book' }));
+    await this.tap(this.bookForm.getByRole('button', { name: 'Save', exact: true }));
     await expect(this.page.locator('.address-book-detail__display-name')).toHaveText(renamed);
     await expect(this.bookDetails).toContainText(description);
     await this.openRail();

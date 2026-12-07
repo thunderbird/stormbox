@@ -882,8 +882,8 @@ function closeMessageView() {
           class="message-view__action message-view__action--view-mode"
           :disabled="!canForceLightBody"
           :aria-pressed="forceLightBody"
-          :title="forceLightBody ? t('messageView.viewThisMessageInDarkMode') : t('messageView.viewThisMessageInLightMode')"
-          :aria-label="forceLightBody ? t('messageView.viewThisMessageInDarkMode') : t('messageView.viewThisMessageInLightMode')"
+          :title="forceLightBody ? t('messageView.viewMessageInDarkMode') : t('messageView.viewMessageInLightMode')"
+          :aria-label="forceLightBody ? t('messageView.viewMessageInDarkMode') : t('messageView.viewMessageInLightMode')"
           @click="toggleBodyLightMode"
         >
           <Moon v-if="forceLightBody" :size="16" :stroke-width="1.75" />

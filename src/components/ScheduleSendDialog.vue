@@ -302,8 +302,8 @@ onBeforeUnmount(() => {
           <button
             type="button"
             class="schedule-dialog__close"
-            :aria-label="t('scheduleSendDialog.closeScheduleDialog')"
-            :title="t('scheduleSendDialog.close')"
+            :aria-label="t('common.close')"
+            :title="t('common.close')"
             :disabled="busy"
             @click="close"
           >×</button>

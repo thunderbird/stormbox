@@ -69,7 +69,7 @@ test('Firefox smoke exposes ordered address-book controls', async ({
   await waitForShellReady(page);
   await goToContacts(page);
 
-  const create = page.getByRole('button', { name: 'Create address book' });
+  const create = page.getByRole('button', { name: 'Add address book', exact: true });
   const newContact = page.getByRole('button', { name: 'New Contact' });
   await expect(create).toBeEnabled();
   await expect(newContact).toBeVisible();
@@ -102,12 +102,12 @@ test('Chromium manages metadata and confirms permanent deletion', async ({
     await waitForShellReady(page);
     await goToContacts(page);
 
-    await page.getByRole('button', { name: 'Create address book' }).click();
+    await page.getByRole('button', { name: 'Add address book', exact: true }).click();
     const form = page.locator('.address-book-detail__editor');
     await expect(form).toBeVisible();
     await form.getByLabel('Name').fill(name);
     await form.getByLabel(/Description/).fill('Initial description');
-    await form.getByRole('button', { name: 'Save address book' }).click();
+    await form.getByRole('button', { name: 'Save', exact: true }).click();
     await waitForPendingMutations(page);
     await expect(page.locator('.address-book-detail__display-name'))
       .toHaveText(name);
@@ -116,7 +116,7 @@ test('Chromium manages metadata and confirms permanent deletion', async ({
     await headerActions.getByRole('button', { name: 'Edit address book' }).click();
     await form.getByLabel(/Description/).fill('Updated description');
     await form.getByLabel('Set as default').check();
-    await form.getByRole('button', { name: 'Save address book' }).click();
+    await form.getByRole('button', { name: 'Save', exact: true }).click();
     await waitForPendingMutations(page);
 
     const railBook = page.locator('.contacts-rail__book').filter({ hasText: name });

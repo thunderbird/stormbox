@@ -75,7 +75,6 @@ function listProps(
     ? []
     : [contactEntry(contact(1, sourceAddressbookId))];
   return {
-    addLabel: 'Add contact',
     addressbooks,
     emptyMessage: 'Empty',
     entries: rows,
@@ -103,15 +102,17 @@ describe('address book directory controls', () => {
 
     expect(headerButtons.map((button) =>
       button.attributes('aria-label') || button.text().trim()))
-      .toEqual(['Create address book', 'New Contact']);
-    expect(headerButtons[0].attributes('title')).toBe('Create address book');
+      .toEqual(['Add address book', 'New Contact']);
+    expect(headerButtons[0].attributes('title')).toBe('Add address book');
+    expect(headerButtons[0].text()).toBe('');
+    expect(headerButtons[1].attributes('title')).toBe('Create a new contact');
     expect(headerButtons[0].attributes('disabled')).toBeUndefined();
 
     await wrapper.setProps({
       canCreateAddressBook: false,
       kind: 'trash',
     });
-    expect(wrapper.get('[aria-label="Create address book"]').attributes('disabled'))
+    expect(wrapper.get('[aria-label="Add address book"]').attributes('disabled'))
       .toBeDefined();
     expect(wrapper.get('.contacts-rail__create').attributes('disabled')).toBeDefined();
   });

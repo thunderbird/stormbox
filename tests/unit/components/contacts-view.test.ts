@@ -1093,7 +1093,10 @@ describe('ContactsView directory shell', () => {
     expect(wrapper.get('[aria-selected="true"]').attributes('data-entry-key'))
       .toBe('identity:100');
 
-    await buttonWithText(wrapper, 'Add identity').trigger('click');
+    const newIdentity = buttonWithText(wrapper, 'New Identity');
+    expect(newIdentity.attributes('title')).toBe('Create a new identity');
+    await newIdentity.trigger('click');
+    expect(buttonWithText(wrapper, 'Save').attributes('title')).toBe('Save');
     await wrapper.get('input[autocomplete="name"]').setValue('New Alias');
     await wrapper.get('input[type="email"]').setValue('new@example.com');
     await wrapper.get('.identity-detail__editor').trigger('submit');
@@ -1118,7 +1121,7 @@ describe('ContactsView directory shell', () => {
 
     await buttonContainingText(wrapper, 'Identities').trigger('click');
     await settle();
-    await buttonWithText(wrapper, 'Add identity').trigger('click');
+    await buttonWithText(wrapper, 'New Identity').trigger('click');
     await settle();
     const nameInput = wrapper.get('.identity-detail__editor input[autocomplete="name"]').element;
     expect(document.activeElement).toBe(nameInput);
@@ -1386,7 +1389,7 @@ describe('ContactsView directory shell', () => {
 
     await option(wrapper, 'contact:1').trigger('click');
     await settle();
-    await wrapper.get('[aria-label="Create address book"]').trigger('click');
+    await wrapper.get('[aria-label="Add address book"]').trigger('click');
     await nextTick();
 
     expect(wrapper.find('.address-book-detail__editor').exists()).toBe(true);

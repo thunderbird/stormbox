@@ -78,6 +78,15 @@ describe('AddressBookDetailPane', () => {
       },
     });
     expect(wrapper.find('[data-address-book-subscription]').exists()).toBe(false);
+    const save = wrapper.get('button[type="submit"]');
+    expect(save.text()).toBe('Save');
+    expect(save.attributes('title')).toBe('Save');
+    store.saving = true;
+    await nextTick();
+    expect(save.text()).toBe('Saving…');
+    expect(save.attributes('title')).toBe('Saving…');
+    store.saving = false;
+    await nextTick();
 
     await wrapper.get('form').trigger('submit');
     await nextTick();

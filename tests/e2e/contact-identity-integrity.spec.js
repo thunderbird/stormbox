@@ -275,7 +275,7 @@ test.describe('Contact and identity integrity', () => {
       await affiliation.getByLabel('Department').fill('Research');
       await affiliation.getByLabel('Job title').fill('Principal Engineer');
       await affiliation.getByLabel('Role').fill('Reviewer');
-      await form.getByRole('button', { name: 'Save contact' }).click();
+      await form.getByRole('button', { name: 'Save', exact: true }).click();
       await expect(page.locator('.contact-detail').getByRole('heading', { name })).toBeVisible();
       await waitForPendingMutations(page);
 
@@ -408,7 +408,7 @@ test.describe('Contact and identity integrity', () => {
         }
         await row.getByLabel('Email addresses value').fill(address);
       }
-      await form.getByRole('button', { name: 'Save contact' }).click();
+      await form.getByRole('button', { name: 'Save', exact: true }).click();
       await expect(form).toHaveCount(0, { timeout: 30_000 });
       await waitForPendingMutations(page);
 
@@ -462,7 +462,7 @@ test.describe('Contact and identity integrity', () => {
       await middleRow
         .getByLabel('Email addresses value')
         .fill(editedMiddleEmail);
-      await form.getByRole('button', { name: 'Save contact' }).click();
+      await form.getByRole('button', { name: 'Save', exact: true }).click();
       await expect(form).toHaveCount(0, { timeout: 30_000 });
       await waitForPendingMutations(page);
 
@@ -479,7 +479,7 @@ test.describe('Contact and identity integrity', () => {
       await editedMiddleRow
         .getByRole('button', { name: 'Remove email' })
         .click();
-      await form.getByRole('button', { name: 'Save contact' }).click();
+      await form.getByRole('button', { name: 'Save', exact: true }).click();
       await expect(form).toHaveCount(0, { timeout: 30_000 });
       await waitForPendingMutations(page);
 
@@ -560,7 +560,7 @@ test.describe('Contact and identity integrity', () => {
       await page.getByRole('button', { name: 'Contacts', exact: true }).click();
       await expect(page.locator('.contacts')).toBeVisible({ timeout: 30_000 });
       await page.getByRole('button', { name: /^Identities/ }).click();
-      await page.getByRole('button', { name: 'Add identity' }).click();
+      await page.getByRole('button', { name: 'New Identity', exact: true }).click();
 
       const form = page.locator('.identity-detail__editor');
       await expect(form.getByLabel('Display name', { exact: true })).toBeFocused();
@@ -580,7 +580,7 @@ test.describe('Contact and identity integrity', () => {
         { base64: PNG_BASE64, name: 'signature.png', type: 'image/png' },
       ]);
       await expect(signature.locator('img[src^="data:image/png;base64,"]')).toHaveCount(1);
-      await form.getByRole('button', { name: 'Save identity' }).click();
+      await form.getByRole('button', { name: 'Save', exact: true }).click();
       await expect(form).toHaveCount(0, { timeout: 30_000 });
 
       let wireIdentity;
@@ -620,7 +620,7 @@ test.describe('Contact and identity integrity', () => {
         .getByRole('button', { name: 'Edit', exact: true })
         .click();
       await form.getByLabel('Display name', { exact: true }).fill(editedIdentityName);
-      await form.getByRole('button', { name: 'Save identity' }).click();
+      await form.getByRole('button', { name: 'Save', exact: true }).click();
       await expect(form).toHaveCount(0, { timeout: 30_000 });
       await expect.poll(async () => (await directIdentity(jmap, alias))?.name, {
         timeout: 30_000,
@@ -808,11 +808,11 @@ test.describe('Contact and identity integrity', () => {
       await expect(page.locator('.contacts')).toBeVisible({ timeout: 30_000 });
       await page.getByRole('button', { name: /^Identities/ }).click();
       await expect(page.getByRole('heading', { name: 'Identities' })).toBeVisible();
-      await page.getByRole('button', { name: 'Add identity' }).click();
+      await page.getByRole('button', { name: 'New Identity', exact: true }).click();
       const form = page.locator('.contacts__form');
       await form.locator('input[type="text"]').fill('Alias E2E');
       await form.locator('input[type="email"]').fill(alias);
-      await form.getByRole('button', { name: 'Save identity' }).click();
+      await form.getByRole('button', { name: 'Save', exact: true }).click();
 
       await expect.poll(async () => {
         const ids = await identityIds(jmap, alias);
@@ -830,7 +830,7 @@ test.describe('Contact and identity integrity', () => {
         .getByRole('button', { name: 'Edit', exact: true })
         .click();
       await form.locator('input[type="text"]').fill('Alias E2E Updated');
-      await form.getByRole('button', { name: 'Save identity' }).click();
+      await form.getByRole('button', { name: 'Save', exact: true }).click();
       await expect(aliasRow).toContainText('Alias E2E Updated');
 
       await page.getByRole('button', { name: 'Mail', exact: true }).click();
@@ -907,11 +907,11 @@ test.describe('Contact and identity integrity', () => {
       await page.getByRole('button', { name: 'Contacts', exact: true }).click();
       await expect(page.locator('.contacts')).toBeVisible({ timeout: 30_000 });
       await page.getByRole('button', { name: /^Identities/ }).click();
-      await page.getByRole('button', { name: 'Add identity' }).click();
+      await page.getByRole('button', { name: 'New Identity', exact: true }).click();
       const form = page.locator('.contacts__form');
       await form.locator('input[type="text"]').fill('Unavailable Address');
       await form.locator('input[type="email"]').fill(address);
-      await form.getByRole('button', { name: 'Save identity' }).click();
+      await form.getByRole('button', { name: 'Save', exact: true }).click();
 
       await expect(form).toBeVisible();
       await expect(page.locator('.store-error-toast')).toContainText(
@@ -987,7 +987,7 @@ test.describe('Contact and identity integrity', () => {
       // run would find a clean queue and read that as proof of a state it
       // never actually observed.
       const parked = firstParkedSighting(page, name);
-      await form.getByRole('button', { name: /^save contact$/i }).click();
+      await form.getByRole('button', { name: 'Save', exact: true }).click();
 
       // The server has the card even though this account could not read it
       // back, which is the state the requirement is about.

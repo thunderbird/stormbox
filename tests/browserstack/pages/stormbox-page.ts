@@ -125,7 +125,7 @@ export class StormboxPage {
     this.settingsGearButton = page.locator('[data-settings-gear]');
     this.settingsMenuItem = page.getByRole('menuitem', { name: /^settings$/i });
     this.settingsDialog = page.getByRole('dialog', { name: /^settings$/i });
-    this.settingsCloseButton = this.settingsDialog.getByRole('button', { name: /^close settings$/i });
+    this.settingsCloseButton = this.settingsDialog.getByRole('button', { name: 'Close', exact: true });
     this.systemThemeToggle = this.settingsDialog.locator('[data-system-theme-toggle]');
     this.showWelcomeButton = this.settingsDialog.getByRole('button', { name: /^show welcome$/i });
     this.messageListHeader = page.locator('.msg-list__header');

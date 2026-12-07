@@ -115,7 +115,7 @@ async function defineTag(page, name) {
     keyword = (await readDefinitions(page))?.find((definition) => definition.name === name)?.keyword ?? null;
     return keyword;
   }).not.toBeNull();
-  await page.getByRole('button', { name: 'Close tags', exact: true }).click();
+  await manager.getByRole('button', { name: 'Close', exact: true }).click();
   // The settings write drains before the caller tags anything, so its
   // refresh cannot land on top of the next optimistic keyword.
   await waitForPendingMutations(page);
@@ -224,7 +224,7 @@ test.describe('Tag message e2e', () => {
       await screenshot('07-mobile-manager');
       await page.setViewportSize({ width: 1280, height: 800 });
 
-      await page.getByRole('button', { name: 'Close tags', exact: true }).click();
+      await manager.getByRole('button', { name: 'Close', exact: true }).click();
       await waitForPendingMutations(page);
       await expect.poll(() => readRemoteDefinitions(page, jmap), { timeout: 30_000 }).toEqual(await readDefinitions(page));
       await page.reload();
@@ -237,7 +237,7 @@ test.describe('Tag message e2e', () => {
       await screenshot('08-delete-hover');
       await entry.locator('[data-action="delete"]').click();
       await expect(entry).toHaveCount(0);
-      await page.getByRole('button', { name: 'Close tags', exact: true }).click();
+      await manager.getByRole('button', { name: 'Close', exact: true }).click();
       await expectRowTags(rowFor(page, subject), [keyword]);
       await page.getByRole('button', { name: 'Manage Tags', exact: true }).click();
       await manager.locator(`[data-tag-editor-adopt="${keyword}"]`).click();
@@ -251,7 +251,7 @@ test.describe('Tag message e2e', () => {
         expect.objectContaining({ keyword, name: renamed }),
       ]));
       await screenshot('09-adopted');
-      await page.getByRole('button', { name: 'Close tags', exact: true }).click();
+      await manager.getByRole('button', { name: 'Close', exact: true }).click();
       await rowFor(page, subject).locator('.msg-list__open').click();
       await page.locator(`[data-message-tags] [data-tag-keyword="${keyword}"] .tag-chip__remove`).click();
       await waitForPendingMutations(page);

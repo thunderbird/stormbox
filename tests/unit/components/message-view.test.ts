@@ -896,6 +896,8 @@ describe('MessageView HTML body rendering', () => {
     const toggle = wrapper.find('.message-view__action--view-mode');
     expect(toggle.exists()).toBe(true);
     expect(toggle.attributes('aria-pressed')).toBe('false');
+    expect(toggle.attributes('aria-label')).toBe('View message in light mode');
+    expect(toggle.attributes('title')).toBe('View message in light mode');
 
     // Default dark view: the adapter has stripped the hard-coded colours.
     let srcdoc = wrapper.find('iframe.message-view__html-frame').attributes('srcdoc') ?? '';
@@ -907,7 +909,10 @@ describe('MessageView HTML body rendering', () => {
     await nextTick();
     await nextTick();
 
-    expect(wrapper.find('.message-view__action--view-mode').attributes('aria-pressed')).toBe('true');
+    const restoreToggle = wrapper.get('.message-view__action--view-mode');
+    expect(restoreToggle.attributes('aria-pressed')).toBe('true');
+    expect(restoreToggle.attributes('aria-label')).toBe('View message in dark mode');
+    expect(restoreToggle.attributes('title')).toBe('View message in dark mode');
     srcdoc = wrapper.find('iframe.message-view__html-frame').attributes('srcdoc') ?? '';
     expect(srcdoc).toContain('color-scheme: light');
     expect(srcdoc).toMatch(/#ffffff/i);

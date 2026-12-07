@@ -139,8 +139,8 @@ function onInvalidDrop(event: DragEvent): void {
       <AppButton
         class="contacts-rail__create-book"
         :disabled="!canCreateAddressBook"
-        :title="t('contactsRail.createAddressBook')"
-        :aria-label="t('contactsRail.createAddressBook')"
+        :title="t('contactsRail.addAddressBook')"
+        :aria-label="t('contactsRail.addAddressBook')"
         @click="emit('createAddressBook')"
       >
         <span class="contacts-rail__create-book-icon" aria-hidden="true">
@@ -154,6 +154,7 @@ function onInvalidDrop(event: DragEvent): void {
       </AppButton>
       <AppButton
         class="contacts-rail__create"
+        :title="t('contactsRail.createNewContact')"
         :disabled="kind === 'trash'"
         @click="emit('addContact')"
       >

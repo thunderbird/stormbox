@@ -414,7 +414,7 @@ test.describe('Contacts + Junk whitelist e2e', () => {
       await form.locator('input[type="email"]').first().fill(email1);
       await form.getByRole('button', { name: /^add email$/i }).click();
       await form.locator('input[type="email"]').nth(1).fill(email2);
-      await form.getByRole('button', { name: /^save contact$/i }).click();
+      await form.getByRole('button', { name: 'Save', exact: true }).click();
 
       const row = page.locator('.contacts__row').filter({ hasText: name });
       await expect(row).toBeVisible({ timeout: 30_000 });
@@ -449,7 +449,7 @@ test.describe('Contacts + Junk whitelist e2e', () => {
       await editForm.locator('input[type="text"]').first().fill(editedName);
       await editForm.getByRole('button', { name: /^add email$/i }).click();
       await editForm.locator('input[type="email"]').nth(2).fill(email3);
-      await editForm.getByRole('button', { name: /^save contact$/i }).click();
+      await editForm.getByRole('button', { name: 'Save', exact: true }).click();
 
       const editedRow = page.locator('.contacts__row').filter({ hasText: editedName });
       await expect(editedRow).toBeVisible({ timeout: 30_000 });

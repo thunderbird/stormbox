@@ -101,6 +101,8 @@ const signatureTouched = ref(false);
 const operationId = ref(createIdentityOperationId());
 
 const editing = computed(() => props.mode === 'create' || props.mode === 'edit');
+const saveLabel = computed(() =>
+  contactsStore.saving ? t('identityDetailPane.saving') : t('common.save'));
 const title = computed(() => {
   if (props.mode === 'create') return t('identityDetailPane.newIdentity');
   if (props.mode === 'edit') return t('identityDetailPane.editIdentity');
@@ -530,8 +532,9 @@ defineExpose({ focusDetail, save });
         <AppButton
           form-action="submit"
           :disabled="contactsStore.saving || hasValidationErrors"
+          :title="saveLabel"
         >
-          {{ contactsStore.saving ? t('identityDetailPane.saving') : t('identityDetailPane.saveIdentity') }}
+          {{ saveLabel }}
         </AppButton>
       </footer>
     </form>

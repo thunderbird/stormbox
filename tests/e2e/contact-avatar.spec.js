@@ -110,7 +110,7 @@ test.describe('Contact avatars', () => {
         'src',
         `data:image/png;base64,${PNG_BASE64}`,
       );
-      await form.getByRole('button', { name: 'Save contact' }).click();
+      await form.getByRole('button', { name: 'Save', exact: true }).click();
       await waitForPendingMutations(page);
 
       await filter.fill(email);
@@ -145,7 +145,7 @@ test.describe('Contact avatars', () => {
         `data:image/gif;base64,${GIF_BASE64}`,
       );
       await page.locator('.contact-detail__editor')
-        .getByRole('button', { name: 'Save contact' }).click();
+        .getByRole('button', { name: 'Save', exact: true }).click();
       await expect(page.locator('.contact-detail__editor')).toBeHidden({ timeout: 30_000 });
       await waitForPendingMutations(page);
 
@@ -182,7 +182,7 @@ test.describe('Contact avatars', () => {
       await page.locator('.contact-detail__editor')
         .getByRole('button', { name: 'Remove', exact: true }).click();
       await page.locator('.contact-detail__editor')
-        .getByRole('button', { name: 'Save contact' }).click();
+        .getByRole('button', { name: 'Save', exact: true }).click();
       await expect(page.locator('.contact-detail__editor')).toBeHidden({ timeout: 30_000 });
       await waitForPendingMutations(page);
 

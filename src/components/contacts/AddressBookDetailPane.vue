@@ -63,6 +63,8 @@ const setAsDefault = ref(false);
 const structuredError = ref<AddressBookError | null>(null);
 
 const editing = computed(() => props.mode === 'create' || props.mode === 'edit');
+const saveLabel = computed(() =>
+  contactsStore.saving ? t('addressBookDetailPane.saving') : t('common.save'));
 const title = computed(() => {
   if (props.mode === 'create') return t('addressBookDetailPane.createAddressBook');
   if (props.mode === 'edit') return t('addressBookDetailPane.editAddressBook');
@@ -295,8 +297,9 @@ defineExpose({ focusDetail, save });
           class="address-book-detail__save"
           form-action="submit"
           :disabled="contactsStore.saving"
+          :title="saveLabel"
         >
-          {{ contactsStore.saving ? t('addressBookDetailPane.saving') : t('addressBookDetailPane.saveAddressBook') }}
+          {{ saveLabel }}
         </AppButton>
       </footer>
     </form>

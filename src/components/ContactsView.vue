@@ -259,9 +259,6 @@ const listTitle = computed(() => {
     : t('contactsView.allContacts');
 });
 
-const addLabel = computed(() =>
-  kind.value === 'identities' ? t('contactsView.addIdentity') : t('contactsView.addContact'));
-
 const emptyMessage = computed(() => {
   if (props.filterQuery.trim()) return t('contactsView.noMatches');
   if (kind.value === 'identities') return t('contactsView.noIdentitiesYet');
@@ -1153,7 +1150,6 @@ defineExpose({
       <template #list>
         <DirectoryList
           ref="directoryListEl"
-          :add-label="addLabel"
           :addressbooks="addressbooks"
           :can-delete-selection="canDeleteSelection"
           :can-drag-contacts="canDragContacts"

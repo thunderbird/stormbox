@@ -57,7 +57,8 @@ onBeforeUnmount(() => {
           <button
             type="button"
             class="tag-manager__close"
-            :aria-label="t('tagManagerDialog.closeTags')"
+            :aria-label="t('common.close')"
+            :title="t('common.close')"
             @click="emit('close')"
           >
             <X :size="18" :stroke-width="2" aria-hidden="true" />

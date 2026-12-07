@@ -82,6 +82,8 @@ const fieldErrors = ref<Record<string, string>>({});
 const photoReading = ref(false);
 let photoReadGeneration = 0;
 const editing = computed(() => props.mode === 'create' || props.mode === 'edit');
+const saveLabel = computed(() =>
+  contactsStore.saving ? t('contactDetailPane.saving') : t('common.save'));
 const preferredEmail = computed(() =>
   model.value.emails.find((email) => email.isPreferred)?.value
     ?? model.value.emails.find((email) => email.value.trim())?.value
@@ -427,8 +429,9 @@ defineExpose({ focusDetail, save });
           <AppButton
             form-action="submit"
             :disabled="contactsStore.saving || photoReading"
+            :title="saveLabel"
           >
-            {{ contactsStore.saving ? t('contactDetailPane.saving') : t('contactDetailPane.saveContact') }}
+            {{ saveLabel }}
           </AppButton>
         </div>
       </footer>

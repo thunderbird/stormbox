@@ -98,8 +98,6 @@
     "identities": "Identities",
     "trash": "Trash",
     "allContacts": "All contacts",
-    "addIdentity": "Add identity",
-    "addContact": "Add contact",
     "noMatches": "No matches.",
     "noIdentitiesYet": "No identities yet.",
     "trashIsEmpty": "Trash is empty.",
@@ -385,8 +383,8 @@
     "replyAll": "Reply All",
     "forward": "Forward",
     "tags": "Tags",
-    "viewThisMessageInDarkMode": "View this message in dark mode",
-    "viewThisMessageInLightMode": "View this message in light mode",
+    "viewMessageInDarkMode": "View message in dark mode",
+    "viewMessageInLightMode": "View message in light mode",
     "canceling": "Canceling…",
     "cancelSend": "Cancel send",
     "messageHeader": "Message header",
@@ -495,8 +493,6 @@
     "theTimeZoneCouldNotBeSyncedTryAgain": "The time zone could not be synced. Try again.",
     "chooseADateAndTime": "Choose a date and time",
     "currentTimeZone": "Current time zone: {zone}",
-    "closeScheduleDialog": "Close schedule dialog",
-    "close": "Close",
     "sendDateAndTime": "Send date and time",
     "timeZone": "Time zone",
     "timeZone2": "Time zone: {value1}",
@@ -614,7 +610,6 @@
     "thisIsAlreadyTheDefaultAddressBook": "This is already the default address book.",
     "cancel": "Cancel",
     "saving": "Saving…",
-    "saveAddressBook": "Save address book",
     "personal": "Personal",
     "theMailServerDoesNotAllowThisAddressBook": "The mail server does not allow this address book to be edited.",
     "notSet": "(not set)",
@@ -666,8 +661,7 @@
     "optional": "Optional",
     "emailIsOptional": "Email is optional.",
     "cancel": "Cancel",
-    "saving": "Saving…",
-    "saveContact": "Save contact"
+    "saving": "Saving…"
   },
   "contactDetailsView": {
     "noName": "(no name)",
@@ -759,7 +753,7 @@
     "thisAddressBookCannotAcceptThoseContacts": "This address book cannot accept those contacts",
     "chooseADifferentWritableAddressBook": "Choose a different writable address book",
     "addressBooks": "Address books",
-    "createAddressBook": "Create address book",
+    "addAddressBook": "Add address book",
     "newContact": "New Contact",
     "allContacts": "All contacts",
     "manage": "Manage",
@@ -767,7 +761,8 @@
     "trash": "Trash",
     "personal": "Personal",
     "moveHere": "Move here",
-    "movingContactToPlural": "Moving {count} contact to {addressBook} | Moving {count} contacts to {addressBook}"
+    "movingContactToPlural": "Moving {count} contact to {addressBook} | Moving {count} contacts to {addressBook}",
+    "createNewContact": "Create a new contact"
   },
   "directoryList": {
     "noAddressBook": "No address book",
@@ -796,7 +791,9 @@
     "trashedContact": "trashed contact",
     "identities": "identities",
     "identity": "identity",
-    "contactItem": "contact"
+    "contactItem": "contact",
+    "newIdentity": "New Identity",
+    "createNewIdentity": "Create a new identity"
   },
   "identityAddressRepeater": {
     "replyToAddresses": "Reply-To addresses",
@@ -834,7 +831,6 @@
     "hTMLAndPlainTextMustEachBeUnder2": "HTML and plain text must each be under 2,048 bytes.",
     "cancel": "Cancel",
     "saving": "Saving…",
-    "saveIdentity": "Save identity",
     "emailAddress": "Email address",
     "replyToAddresses": "Reply-To addresses",
     "notSet": "(not set)",
@@ -880,7 +876,6 @@
     "newMessage": "new message",
     "quickFilter": "Quick Filter",
     "settings": "Settings",
-    "closeSettings": "Close settings",
     "keyboardShortcuts": "Keyboard shortcuts",
     "followSystemTheme": "Follow system theme",
     "matchYourDeviceSLightOrDarkSettingOff": "Match your device's light or dark setting. Off adds a light/dark button to the top bar.",
@@ -955,8 +950,7 @@
     "movedDown": "{name} moved down, now {position} of {total}."
   },
   "tagManagerDialog": {
-    "tags": "Tags",
-    "closeTags": "Close tags"
+    "tags": "Tags"
   },
   "featureSpotlightScripts": {
     "weekendPlans": "Weekend plans",
@@ -1499,7 +1493,9 @@
     "mebibytes": "MiB",
     "progressTitle": "{label}…",
     "unnamedFolder": "(unnamed)",
-    "attachment": "attachment"
+    "attachment": "attachment",
+    "close": "Close",
+    "save": "Save"
   },
   "storageUsageBar": {
     "of": "{value1}% of {value2}"

@@ -44,7 +44,6 @@ export interface ContactMoveTarget {
 }
 
 const props = withDefaults(defineProps<{
-  addLabel: string;
   addressbooks?: AddressbookRow[];
   canDeleteSelection?: boolean;
   canDragContacts?: boolean;
@@ -513,12 +512,13 @@ onBeforeUnmount(endContactDrag);
           <AppButton
             v-if="listKind === 'identities'"
             class="contacts__add"
+            :title="t('directoryList.createNewIdentity')"
             @click="emit('add')"
           >
             <template #iconLeft>
               <Plus :size="16" :stroke-width="2" aria-hidden="true" />
             </template>
-            {{ addLabel }}
+            {{ t('directoryList.newIdentity') }}
           </AppButton>
         </div>
       </template>

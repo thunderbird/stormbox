@@ -167,7 +167,7 @@ async function verifyIdentityEditorWidth(page, width) {
     const richEditor = element.querySelector('.rich-text-editor');
     const toolbar = element.querySelector('.compose-toolbar');
     const save = Array.from(element.querySelectorAll('button'))
-      .find((button) => button.textContent?.includes('Save identity'));
+      .find((button) => button.textContent?.trim() === 'Save');
     return {
       documentOverflow: document.documentElement.scrollWidth
         - document.documentElement.clientWidth,
@@ -205,7 +205,7 @@ test.describe('C504 browser review regressions', () => {
       await patchPrincipalEmails('addItem', alias);
       await page.getByRole('button', { name: 'Contacts', exact: true }).click();
       await page.getByRole('button', { name: /^Identities/ }).click();
-      await page.getByRole('button', { name: 'Add identity' }).click();
+      await page.getByRole('button', { name: 'New Identity', exact: true }).click();
       const form = page.locator('.identity-detail__editor');
       await form.getByLabel('Display name', { exact: true }).fill('C504 ZWSP probe');
       await form.getByLabel('Email', { exact: true }).fill(alias);
@@ -223,7 +223,7 @@ test.describe('C504 browser review regressions', () => {
         }));
       });
       expect(await editor.textContent()).toContain('\u200B');
-      await form.getByRole('button', { name: 'Save identity' }).evaluate((button) => {
+      await form.getByRole('button', { name: 'Save', exact: true }).evaluate((button) => {
         button.click();
       });
       await expect(form).toHaveCount(0);

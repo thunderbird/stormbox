@@ -377,7 +377,9 @@ describe('settings gear and dialog', () => {
     expect(dialog()).toBeNull();
 
     const panel = await openSettings(wrapper);
-    (panel.querySelector('[aria-label="Close settings"]') as HTMLButtonElement).click();
+    const close = panel.querySelector<HTMLButtonElement>('[aria-label="Close"]')!;
+    expect(close.title).toBe('Close');
+    close.click();
     await nextTick();
     expect(dialog()).toBeNull();
   });

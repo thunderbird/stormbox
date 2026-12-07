@@ -162,7 +162,9 @@ describe('TagManagerDialog', () => {
     expect(dialog()).toBeNull();
 
     const panel = await openTagManager();
-    (panel.querySelector('[aria-label="Close tags"]') as HTMLButtonElement).click();
+    const close = panel.querySelector<HTMLButtonElement>('[aria-label="Close"]')!;
+    expect(close.title).toBe('Close');
+    close.click();
     await nextTick();
     expect(dialog()).toBeNull();
 
