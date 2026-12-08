@@ -10,7 +10,9 @@ information but omits Stormbox's IndexedDB cache. Sharing the context preserves
 that cache so later cases can skip unchanged Contacts Trash shard downloads.
 The context inherits the project's authentication and device options and closes
 after the suite. A worker restart creates a fresh context and repeats the initial
-cache population. Android retains the SDK's per-test page and UI sign-in flow.
+cache population. Android and iPad Safari use the per-test page and UI sign-in flow.
+The opt-in iPad Contacts run opens a separate BrowserStack session per test
+because iOS sessions support one browser context.
 
 These tests are not for the local Stormbox stack. The local-stack integration tests live in `../e2e` and retain their own JMAP helper, database reads, local stack setup, and cache assertions. The BrowserStack JMAP helper connects only to a deployed stage or production Thundermail account using that dedicated test account's app password.
 
@@ -23,9 +25,6 @@ cd tests/browserstack
 npm install
 npx playwright install
 ```
-
-Note: If installing the playwright browsers fails (hangs at 100%), this is due to a known playwright/test 1.59 issue and 
-Node 24:16+. The issue is fixed in playwright/test 1.60 however we cannot use 1.60 because it is not supported on BrowserStack. The workaround for this issue is to use Node 24:15 or BELOW.
 
 Choose a target environment, then copy the matching example file:
 
@@ -70,7 +69,12 @@ npm run e2e:browserstack:desktop:firefox:smoke
 npm run e2e:browserstack:desktop:chrome:smoke
 npm run e2e:browserstack:desktop:safari:smoke
 npm run e2e:browserstack:mobile:android:chrome:smoke
+npm run e2e:browserstack:mobile:ipad:safari:smoke
 ```
+
+The iPad smoke run uses the SDK's default page and context for its single test.
+It checks external link destinations and new-tab attributes because BrowserStack
+allows only one Playwright page per iOS session.
 
 ## Entire Suite Local Runs
 
@@ -94,4 +98,11 @@ npm run e2e:browserstack:desktop:safari
 npm run e2e:browserstack:mobile:android:chrome
 ```
 
-Desktop runs authenticate once in `tests/auth.desktop.ts` and save `test-results/.auth/user.json`. Android mobile runs sign in through the UI for each test because BrowserStack mobile contexts cannot use the saved desktop auth state.
+Desktop runs authenticate once in `tests/auth.desktop.ts` and save `test-results/.auth/user.json`. Android and iPad Safari sign in through the UI for each test.
+
+## Opt-in iPad Safari runs
+
+```bash
+npm run e2e:browserstack:mobile:ipad:safari:contacts
+npm run e2e:browserstack:mobile:ipad:safari:folder-management
+```
