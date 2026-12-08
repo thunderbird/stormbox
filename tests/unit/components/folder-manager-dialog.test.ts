@@ -234,7 +234,8 @@ describe('FolderManagerDialog cascading subscription toggles', () => {
       makeFolder(6, { name: 'Junk Mail', role: 'junk' }),
       makeFolder(7, { name: 'Deleted Items', role: 'trash' }),
     ];
-    const defaults = ['Inbox', 'Drafts', 'Scheduled', 'Sent Items', 'Archives', 'Junk Mail', 'Deleted Items'];
+    const rawNames = ['Inbox', 'Drafts', 'Scheduled', 'Sent Items', 'Archives', 'Junk Mail', 'Deleted Items'];
+    const defaults = ['Inbox', 'Drafts', 'Scheduled', 'Sent Items', 'Archives', 'Spam', 'Trash'];
 
     const wrapper = mountDialog();
     await nextTick();
@@ -249,16 +250,17 @@ describe('FolderManagerDialog cascading subscription toggles', () => {
       .findAll('.folder-subs__item')
       .map((el) => el.text().replace(/\s+/g, ' ').trim());
     const rootIdx = itemTexts.findIndex((t) => t.includes('Top Level'));
-    for (const name of defaults) {
+    for (const [index, name] of defaults.entries()) {
+      const rawName = rawNames[index];
       const idx = itemTexts.findIndex((t) => t.includes(name));
       expect(idx, `${name} sits above Top Level`).toBeLessThan(rootIdx);
       expect(itemTexts[idx], name).toContain('always shown');
-      expect(subSwitch(wrapper, name).exists(), `${name} switch`).toBe(false);
-      expect(selectBox(wrapper, name).exists(), `${name} checkbox`).toBe(false);
-      expect(editButton(wrapper, name).exists(), `${name} edit`).toBe(false);
-      expect(wrapper.find(`[data-folder-star="${name}"]`).exists(), `${name} star`).toBe(false);
+      expect(subSwitch(wrapper, rawName).exists(), `${name} switch`).toBe(false);
+      expect(selectBox(wrapper, rawName).exists(), `${name} checkbox`).toBe(false);
+      expect(editButton(wrapper, rawName).exists(), `${name} edit`).toBe(false);
+      expect(wrapper.find(`[data-folder-star="${rawName}"]`).exists(), `${name} star`).toBe(false);
       // Default folders still host child folders.
-      expect(wrapper.find(`[data-folder-add="${name}"]`).exists(), `${name} add child`).toBe(true);
+      expect(wrapper.find(`[data-folder-add="${rawName}"]`).exists(), `${name} add child`).toBe(true);
     }
   });
 
@@ -283,13 +285,13 @@ describe('FolderManagerDialog cascading subscription toggles', () => {
     // The Inbox subtree stays inside the default block; the user
     // folders that follow it are still the ones under Top Level.
     expect(renderedNames(wrapper)).toEqual([
-      'Inbox', 'Receipts', 'Old', 'Drafts', 'Sent Items', 'Deleted Items', 'Projects', 'Reports',
+      'Inbox', 'Receipts', 'Old', 'Drafts', 'Sent Items', 'Trash', 'Projects', 'Reports',
     ]);
     const itemTexts = wrapper
       .findAll('.folder-subs__item')
       .map((el) => el.text().replace(/\s+/g, ' ').trim());
     const rootIdx = itemTexts.findIndex((t) => t.includes('Top Level'));
-    for (const name of ['Inbox', 'Receipts', 'Old', 'Drafts', 'Sent Items', 'Deleted Items']) {
+    for (const name of ['Inbox', 'Receipts', 'Old', 'Drafts', 'Sent Items', 'Trash']) {
       expect(itemTexts.findIndex((t) => t.includes(name)), `${name} above Top Level`)
         .toBeLessThan(rootIdx);
     }

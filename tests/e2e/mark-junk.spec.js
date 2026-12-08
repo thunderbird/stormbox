@@ -97,7 +97,7 @@ test.describe('Mark as junk e2e', () => {
       await expectRowSoon(page, subject);
       await openMessageBySubject(page, subject);
 
-      const junkButton = page.locator('.message-view__header [title="Junk"]');
+      const junkButton = page.locator('.message-view__header [title="Spam"]');
       await expect(junkButton).toBeVisible({ timeout: 30_000 });
       await junkButton.click();
 
@@ -106,7 +106,7 @@ test.describe('Mark as junk e2e', () => {
       // either one satisfying a bare locator is not what this asserts.
       await expect(
         page.locator('.store-error-toast__item--success')
-          .filter({ hasText: /marked as junk/i }),
+          .filter({ hasText: /marked as spam/i }),
       ).toBeVisible({ timeout: 30_000 });
 
       // The message leaves the Inbox list.
@@ -181,11 +181,11 @@ test.describe('Mark as junk e2e', () => {
       await expect(page.locator('.msg-list__count'))
         .toHaveText(/^3 selected/, { timeout: 5_000 });
 
-      await page.locator('.msg-list__bulk-actions [title="Junk"]').click();
+      await page.locator('.msg-list__bulk-actions [title="Spam"]').click();
 
       await expect(
         page.locator('.store-error-toast__item--success')
-          .filter({ hasText: /marked 3 messages as junk/i }),
+          .filter({ hasText: /marked 3 messages as spam/i }),
       ).toBeVisible({ timeout: 30_000 });
 
       // Every selected message leaves the Inbox list.

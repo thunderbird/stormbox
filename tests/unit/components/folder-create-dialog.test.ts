@@ -88,6 +88,22 @@ describe('FolderCreateDialog', () => {
     expect(labels.filter((l) => l === 'Top Level')).toHaveLength(1);
   });
 
+  it('distinguishes a localized role name from an ordinary folder with the same visible name', () => {
+    const mailStore = useMailStore();
+    seed(mailStore);
+    mailStore.folders.push(
+      makeFolder(40, { name: 'Deleted Items', role: 'trash' }),
+      makeFolder(41, { name: 'Trash' }),
+    );
+
+    const wrapper = mountDialog();
+    const role = wrapper.get('[data-folder-parent-option="40"]');
+    const ordinary = wrapper.get('[data-folder-parent-option="41"]');
+    expect(role.text()).toBe('Trash (Deleted Items)');
+    expect(ordinary.text()).toBe('Trash');
+    wrapper.unmount();
+  });
+
   it('submits the trimmed name and selected parent, closing on success', async () => {
     const mailStore = useMailStore();
     seed(mailStore);

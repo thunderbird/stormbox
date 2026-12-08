@@ -22,6 +22,8 @@ import sentIcon from '../assets/icons/tb-folder-sent.svg?raw';
 import spamIcon from '../assets/icons/tb-folder-spam.svg?raw';
 import trashIcon from '../assets/icons/tb-folder-trash.svg?raw';
 
+import { i18n } from '../i18n';
+import { t } from '../i18n/messages';
 import type { MailboxRole } from '../constants/states';
 
 export const ROLE_ICON: Partial<Record<MailboxRole, string>> = {
@@ -64,6 +66,28 @@ export interface FolderPresentationInput {
   name?: string | null;
   role?: MailboxRole | null;
   is_starred?: 0 | 1 | null;
+}
+
+const ROLE_NAMES: Partial<Record<MailboxRole, { aliases: string[]; key: string }>> = {
+  inbox: { aliases: ['inbox'], key: 'folderNames.inbox' },
+  drafts: { aliases: ['drafts', 'draft'], key: 'folderNames.drafts' },
+  scheduled: { aliases: ['scheduled'], key: 'folderNames.scheduled' },
+  sent: { aliases: ['sent', 'sent mail', 'sent items', 'outbox'], key: 'folderNames.sent' },
+  archive: { aliases: ['archive', 'archives'], key: 'folderNames.archive' },
+  junk: { aliases: ['spam', 'junk', 'junk mail', 'junk email', 'bulk'], key: 'folderNames.spam' },
+  trash: { aliases: ['trash', 'bin', 'deleted', 'deleted items'], key: 'folderNames.trash' },
+};
+
+/** Localize recognized default names for the folder's role. */
+export function folderDisplayName({ name, role }: FolderPresentationInput): string {
+  if (!name) return t('common.unnamedFolder');
+  const match = role && Object.hasOwn(ROLE_NAMES, role) ? ROLE_NAMES[role] : undefined;
+  if (!match || !match.aliases.includes(name.toLowerCase())) return name;
+  if (role === 'junk' || role === 'trash') return t(match.key);
+
+  const locale = i18n.global.locale.value;
+  const te = i18n.global.te as (key: string, locale: string) => boolean;
+  return locale.split('-')[0] !== 'en' && te(match.key, locale) ? t(match.key) : name;
 }
 
 export function defaultFolderKey(name: string | null | undefined): string {
@@ -121,7 +145,7 @@ export function folderSortKey(folder: FolderPresentationInput): number {
 
 /**
  * True for folders that should appear in the role-anchored main
- * group (Inbox/Drafts/Scheduled/Sent/Archive/Trash/Junk) of the
+ * group (Inbox/Drafts/Scheduled/Sent/Archive/Spam/Trash) of the
  * folder tree.
  */
 export function isMainFolder(folder: FolderPresentationInput): boolean {
@@ -150,6 +174,22 @@ export interface FolderTreeNodeInput extends FolderPresentationInput {
   id: number;
   parent_id?: number | null;
   is_deleted?: 0 | 1 | null;
+}
+
+/** Distinguish a localized role name that matches another option in the same group. */
+export function folderPickerNames<T extends FolderTreeNodeInput>(entries: Array<{ folder: T; depth: number }>) {
+  const counts = new Map<string, number>();
+  const options = entries.map((entry) => {
+    const name = folderDisplayName(entry.folder);
+    counts.set(name, (counts.get(name) ?? 0) + 1);
+    return { ...entry, name };
+  });
+  return options.map(({ name, ...option }) => ({
+    ...option,
+    name: option.folder.name && option.folder.name !== name && (counts.get(name) ?? 0) > 1
+      ? t('folderNames.withServerName', { name, serverName: option.folder.name })
+      : name,
+  }));
 }
 
 /**

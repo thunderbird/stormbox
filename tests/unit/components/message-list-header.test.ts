@@ -387,7 +387,7 @@ describe('bulk row overflow', () => {
     expect(head.find('.msg-list__filters').exists()).toBe(false);
 
     expect(moreItems(wrapper)).toEqual([
-      'Archive', 'Mark as junk', 'Star', 'Tag…', 'Mark as read', 'Mark as unread', 'Refresh', 'Add column',
+      'Archive', 'Mark as spam', 'Star', 'Tag…', 'Mark as read', 'Mark as unread', 'Refresh', 'Add column',
     ]);
     expect(wrapper.find('.msg-list__more-heading').text()).toBe('Inbox');
 
@@ -404,7 +404,7 @@ describe('bulk row overflow', () => {
     const inline = header(wrapper).findAll('.msg-list__bulk-actions .msg-list__bulk-action')
       .map((button) => button.attributes('aria-label'));
     expect(inline).toEqual(['Archive', 'Delete', 'Star', 'Clear selection']);
-    expect(moreItems(wrapper)).toEqual(['Mark as junk', 'Tag…', 'Mark as read', 'Mark as unread', 'Refresh', 'Add column']);
+    expect(moreItems(wrapper)).toEqual(['Mark as spam', 'Tag…', 'Mark as read', 'Mark as unread', 'Refresh', 'Add column']);
   });
 
   it('shows every action inline when the width is unknown or wide', async () => {
@@ -415,7 +415,7 @@ describe('bulk row overflow', () => {
     const inline = header(wrapper).findAll('.msg-list__bulk-actions .msg-list__bulk-action')
       .map((button) => button.attributes('aria-label'));
     expect(inline).toEqual([
-      'Archive', 'Mark as junk', 'Delete', 'Star', 'Tag selected messages', 'Mark as read', 'Mark as unread',
+      'Archive', 'Mark as spam', 'Delete', 'Star', 'Tag selected messages', 'Mark as read', 'Mark as unread',
       'Clear selection',
     ]);
     // Refresh and + still sit in the menu while rows are checked.

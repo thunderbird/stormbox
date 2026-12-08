@@ -28,8 +28,8 @@ export const TIMEOUT_60_SECONDS = 60_000;
 export const FOLDER_NAMES_TO_EXERCISE = [
   'Inbox',
   'Drafts',
-  'Sent Items',
-  'Archives',
-  'Junk Mail',
-  'Deleted Items',
+  'Sent',
+  'Archive',
+  'Spam',
+  'Trash',
 ];

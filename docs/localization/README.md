@@ -5,8 +5,10 @@ Put every app-written string people read or hear in [the English catalog](../../
 Keep these values in code or data:
 
 - HTML, CSS, URLs, identifiers, protocol values, and keyboard bindings.
-- Standalone brand names and fixed values the app writes, such as default tag names and generated contact or identity copy names. Pass user and server data through as supplied. Use stable values when comparing or parsing data.
+- Standalone brand names and fixed values the app writes, such as stored default tag names and generated contact or identity copy names. Use stable values when comparing or parsing data.
 - Developer diagnostics that the UI never displays.
+
+Translate a folder's display name only when its server role and stored name match a recognized pair. Use Spam and Trash as the English and fallback labels for recognized junk and trash names. For the other roles, use the stored name in English or when the active locale has no translation. Show the stored name in the rename field. Translate a tag's display name only when its stored name exactly matches one of the five default names, regardless of its keyword. Keep other tag names verbatim. Never save a translation back to the server or settings.
 
 Write complete messages with punctuation. Give each new placeholder a name that describes its value and pass that name to `t`. Translators keep placeholder names and can move them. For example, `tagDefinitionsEditor.movedUp` contains `"{name} moved up, now {position} of {total}."` and the code passes `{ name, position, total }` to `t`. A translation can use the order `"{position} of {total} — {name} moved up."`
 

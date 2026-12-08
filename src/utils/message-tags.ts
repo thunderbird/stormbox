@@ -103,14 +103,23 @@ export const SYSTEM_KEYWORDS: ReadonlySet<string> = new Set([
   '$sievefailed',
 ]);
 
-/** Thunderbird's default tags: keywords, names and colors (MK-6.1). */
-export const DEFAULT_MESSAGE_TAGS: ReadonlyArray<MessageTagDefinition> = [
-  { keyword: '$label1', name: 'Important', color: '#FF0000', order: 0 },
-  { keyword: '$label2', name: 'Work', color: '#FF9900', order: 1 },
-  { keyword: '$label3', name: 'Personal', color: '#009900', order: 2 },
-  { keyword: '$label4', name: 'To Do', color: '#3333FF', order: 3 },
-  { keyword: '$label5', name: 'Later', color: '#993399', order: 4 },
+/** Thunderbird's default tags (MK-6.1). */
+const DEFAULT_TAGS = [
+  { keyword: '$label1', name: 'Important', color: '#FF0000', label: () => t('defaultTags.important') },
+  { keyword: '$label2', name: 'Work', color: '#FF9900', label: () => t('defaultTags.work') },
+  { keyword: '$label3', name: 'Personal', color: '#009900', label: () => t('defaultTags.personal') },
+  { keyword: '$label4', name: 'To Do', color: '#3333FF', label: () => t('defaultTags.toDo') },
+  { keyword: '$label5', name: 'Later', color: '#993399', label: () => t('defaultTags.later') },
 ];
+
+export const DEFAULT_MESSAGE_TAGS: ReadonlyArray<MessageTagDefinition> = DEFAULT_TAGS.map(
+  ({ keyword, name, color }, order) => ({ keyword, name, color, order }),
+);
+const DEFAULT_TAG_LABELS = new Map(DEFAULT_TAGS.map(({ name, label }) => [name, label]));
+
+export function tagDisplayName(name: string): string {
+  return DEFAULT_TAG_LABELS.get(name)?.() ?? name;
+}
 
 /**
  * Colors offered to new tags, in the order they are handed out. The
@@ -289,7 +298,7 @@ export function resolveTag(
   const normalized = normalizeKeyword(keyword);
   const definition = definitions.find((d) => normalizeKeyword(d.keyword) === normalized);
   if (definition) {
-    return { keyword: normalized, name: definition.name, color: definition.color, defined: true };
+    return { keyword: normalized, name: tagDisplayName(definition.name), color: definition.color, defined: true };
   }
   return { keyword: normalized, name: normalized, color: null, defined: false };
 }
@@ -309,7 +318,7 @@ export function resolveMessageTags(
     const keyword = normalizeKeyword(definition.keyword);
     if (!present.has(keyword)) continue;
     present.delete(keyword);
-    out.push({ keyword, name: definition.name, color: definition.color, defined: true });
+    out.push({ keyword, name: tagDisplayName(definition.name), color: definition.color, defined: true });
   }
   for (const keyword of present) {
     out.push({ keyword, name: keyword, color: null, defined: false });

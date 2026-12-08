@@ -18,7 +18,7 @@ import {
   test,
 } from './helpers/shared-session.js';
 import { localStackEnabled, selfEmail, skipLocalStackMessage } from './helpers/stack-env.js';
-import { expectRowSoon, waitForPendingMutations } from './helpers/ui.js';
+import { expectRowSoon, waitForPendingMutations, waitForPrimaryFolderId } from './helpers/ui.js';
 
 test.skip(!localStackEnabled, skipLocalStackMessage);
 
@@ -53,9 +53,10 @@ function tagNode(page, keyword = PERSONAL) {
 }
 
 async function openFolder(page, folder) {
-  await page.locator('.folder-node').filter({ hasText: folder.name }).first()
-    .locator('.folder-node__button').click();
-  await expect(page.locator('.msg-list')).toHaveAttribute('aria-label', `${folder.name} messages, column 1`);
+  const folderId = await waitForPrimaryFolderId(page, folder.id);
+  const node = page.locator(`[data-folder-id="${folderId}"]`);
+  await node.locator('.folder-node__button').click();
+  await expect(node).toHaveClass(/is-current/);
 }
 
 async function openTag(page, keyword = PERSONAL) {
@@ -153,7 +154,7 @@ test.describe('Tag view e2e', () => {
       }
       await expect(inboxRow.locator('.msg-list__item')).toHaveAttribute('draggable', 'false');
       await inboxRow.locator('.msg-list__open').click();
-      for (const label of ['Archive', 'Delete', 'Mark as junk']) {
+      for (const label of ['Archive', 'Delete', 'Mark as spam']) {
         await expect(page.locator(`.message-view__action[aria-label="${label}"]`)).toBeVisible();
       }
       await waitForPendingMutations(page);
@@ -171,7 +172,7 @@ test.describe('Tag view e2e', () => {
   });
 
   for (const surface of ['bulk', 'reading pane']) {
-    for (const [role, label] of [['archive', 'Archive'], ['trash', 'Delete'], ['junk', 'Mark as junk']]) {
+    for (const [role, label] of [['archive', 'Archive'], ['trash', 'Delete'], ['junk', 'Mark as spam']]) {
       test(`${surface} files tagged messages from different folders into ${role}`, async ({ sharedPage: page }, testInfo) => {
         const jmap = await connectJmap();
         const mailboxes = await listMailboxes(jmap);
@@ -213,7 +214,7 @@ test.describe('Tag view e2e', () => {
           }
           if (role === 'junk') {
             await expect(page.locator('.store-error-toast__item--success .store-error-toast__message'))
-              .toHaveText(surface === 'bulk' ? 'Marked 2 messages as junk' : 'Marked as junk');
+              .toHaveText(surface === 'bulk' ? 'Marked 2 messages as spam' : 'Marked as spam');
           }
           for (const [i, id] of ids.entries()) {
             await expect.poll(async () => Object.keys(await getEmailMailboxIds(jmap, id) ?? {}))

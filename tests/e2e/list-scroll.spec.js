@@ -13,8 +13,8 @@ import {
 } from './helpers/stack-env.js';
 import {
   attachConsoleTail,
-  escapeRegExp,
   trackConsole,
+  waitForPrimaryFolderId,
   waitForShellReady,
 } from './helpers/ui.js';
 
@@ -46,12 +46,15 @@ import {
 test.skip(!localStackEnabled, skipLocalStackMessage);
 
 test.describe('Large folder scroll renders rows, no orphan placeholders', () => {
+  let archiveMailboxId;
+
   // Idempotent: pays the ~7 s seed cost once on a fresh account
   // (or after a tmpfs Stalwart wipe), no-ops on a populated one.
   // Replaces the previous reliance on a separate stack:seed step.
   test.beforeAll(async () => {
     const jmap = await connectJmap();
     const archive = await ensureArchiveMailbox(jmap);
+    archiveMailboxId = archive.id;
     await ensureArchivePopulated(jmap, {
       archiveMailboxId: archive.id,
       fromEmail: selfEmail(),
@@ -64,37 +67,10 @@ test.describe('Large folder scroll renders rows, no orphan placeholders', () => 
 
     await loginViaOidc(page);
     await waitForShellReady(page);
-    await page.waitForFunction(() => !!window.__repo, { timeout: 30_000 });
-
-    const target = await page.evaluate(async () => {
-      const accounts = await globalThis.__repo.listAccounts();
-      const account = accounts[0];
-      const folders = await globalThis.__repo.listFolders(account.id);
-      const big = folders
-        .filter((f) => Number(f.total_emails ?? 0) > 1000 && !f.is_deleted)
-        .sort((a, b) => Number(b.total_emails) - Number(a.total_emails));
-      const folder = big[0];
-      return folder ? { name: folder.name, total: Number(folder.total_emails) } : null;
-    });
-    // The describe-level beforeAll guarantees a >1000-msg Archive
-    // exists, but the client may not have synced its folder
-    // counts yet on a freshly-seeded account. Fail loud rather
-    // than silently skipping.
-    if (!target) {
-      throw new Error(
-        'no folder over 1000 messages visible to client; expected ensureArchivePopulated to seed Archive',
-      );
-    }
 
     try {
-      // hasText would do a substring match, which collides when
-      // multiple folders share a prefix (e.g. seed-mail.mjs creates
-      // both a role:archive "Archive" and a user-folder "Archives"
-      // — both >1000 messages after a re-seed). Use the accessible
-      // name with a regex anchored to the row's count suffix to
-      // pick the exact folder we sized off.
-      const exactName = new RegExp(`^${escapeRegExp(target.name)}\\s*\\d`);
-      await page.getByRole('button', { name: exactName }).first().click();
+      const folderId = await waitForPrimaryFolderId(page, archiveMailboxId, 1001);
+      await page.locator(`[data-folder-id="${folderId}"] .folder-node__button`).click();
       const scroller = page.locator('.msg-list__scroller');
       await scroller.waitFor({ state: 'visible' });
       // Wait for the first page of rows to render so we know the

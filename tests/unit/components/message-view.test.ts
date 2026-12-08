@@ -176,7 +176,7 @@ describe('MessageView with a sparse messages array', () => {
     expect(actions.map((button) => button.attributes('title'))).toEqual([
       'Back',
       'Archive (A)',
-      'Junk',
+      'Spam',
       'Delete (Del)',
       'Reply (R)',
       'Reply All (Shift+R)',
@@ -186,7 +186,7 @@ describe('MessageView with a sparse messages array', () => {
     ]);
     expect(
       actions.map((button) => button.attributes('aria-label')),
-    ).toEqual(['Back', 'Archive', 'Mark as junk', 'Delete', 'Reply', 'Reply All', 'Forward', 'Tag', 'Maximize']);
+    ).toEqual(['Back', 'Archive', 'Mark as spam', 'Delete', 'Reply', 'Reply All', 'Forward', 'Tag', 'Maximize']);
 
     useSettingsStore().settings = { shortcutScheme: 'thunderbird' };
     await nextTick();
@@ -237,7 +237,7 @@ describe('MessageView with a sparse messages array', () => {
     const titles = wrapper
       .findAll('.message-view__header .message-view__action')
       .map((button) => button.attributes('title'));
-    expect(titles).not.toContain('Junk');
+    expect(titles).not.toContain('Spam');
     expect(titles).not.toContain('Whitelist sender and move to Inbox');
   });
 
@@ -269,10 +269,10 @@ describe('MessageView with a sparse messages array', () => {
       .findAll('.message-view__header .message-view__action')
       .map((button) => button.attributes('title'));
     expect(titles).not.toContain('Archive (A)');
-    expect(titles).toContain('Junk');
+    expect(titles).toContain('Spam');
 
     const junkSpy = vi.spyOn(mailStore, 'junkMessages').mockResolvedValue({ succeeded: 1, failed: 0, skipped: 0 });
-    await wrapper.find('.message-view__header [aria-label="Mark as junk"]').trigger('click');
+    await wrapper.find('.message-view__header [aria-label="Mark as spam"]').trigger('click');
     expect(junkSpy).toHaveBeenCalledWith([42], { sourceFolderId: 2 });
   });
 
@@ -324,7 +324,7 @@ describe('MessageView with a sparse messages array', () => {
     const wrapper = mount(MessageView);
     await nextTick();
 
-    await wrapper.find('.message-view__header [aria-label="Mark as junk"]').trigger('click');
+    await wrapper.find('.message-view__header [aria-label="Mark as spam"]').trigger('click');
 
     expect(junkSpy).toHaveBeenCalledWith([42], { sourceFolderId: null });
   });

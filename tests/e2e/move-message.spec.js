@@ -69,7 +69,7 @@ test.describe('Move message e2e', () => {
       await expect(sourceRow).toBeVisible({ timeout: 30_000 });
 
       const archiveFolder = page.locator('.folder-node')
-        .filter({ hasText: new RegExp(`^\\s*${archive.name}`, 'i') })
+        .filter({ has: page.getByText(archive.name, { exact: true }) })
         .first();
       await expect(archiveFolder).toBeVisible({ timeout: 30_000 });
 

@@ -1890,7 +1890,7 @@ describe('tag views (MK-3.4)', () => {
       if (role === 'junk') {
         expect(inserts.some((input) => input.mutationType === MUTATION_TYPE.SET_KEYWORDS
           && JSON.parse(input.requestJson).add.includes('$junk'))).toBe(true);
-        expect(mailStore.notice).toBe('Marked 2 messages as junk');
+        expect(mailStore.notice).toBe('Marked 2 messages as spam');
       }
     } finally { release(); }
   });
@@ -2183,7 +2183,7 @@ describe('whitelistSenders (bulk Not junk)', () => {
     expect(result).toEqual({ succeeded: 0, failed: 1, skipped: 0 });
     expect(insertCalls).toEqual([]);
     expect(mailStore.error).toBe(
-      'Not junk is available only for your primary account.',
+      'Not Spam is available only for your primary account.',
     );
   });
 
@@ -2304,7 +2304,7 @@ describe('junkMessages (mark as junk)', () => {
 
     // Rows leave the current view and a success notice is shown.
     expect(mailStore.messages.map((r) => r?.id)).toEqual([]);
-    expect(mailStore.notice).toBe('Marked 2 messages as junk');
+    expect(mailStore.notice).toBe('Marked 2 messages as spam');
   });
 
   it('surfaces an error when no junk folder is configured', async () => {
@@ -2318,7 +2318,7 @@ describe('junkMessages (mark as junk)', () => {
     const result = await mailStore.junkMessages([10]);
 
     expect(result).toEqual({ succeeded: 0, failed: 0, skipped: 0 });
-    expect(mailStore.error).toBe('No junk folder is configured.');
+    expect(mailStore.error).toBe('No spam folder is configured.');
   });
 });
 

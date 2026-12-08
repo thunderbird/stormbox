@@ -32,6 +32,7 @@ vi.mock('@tanstack/vue-virtual', () => ({
 }));
 
 import FolderTree from '../../../src/components/FolderTree.vue';
+import { i18n, setLocaleMessages } from '../../../src/i18n';
 import { useAuthStore } from '../../../src/stores/auth-store';
 import { useMailStore } from '../../../src/stores/mail-store';
 
@@ -77,6 +78,26 @@ beforeEach(() => {
 });
 
 describe('FolderTree collapse/expand', () => {
+  it('localizes a role alias and a default tag, and shows an ordinary folder name verbatim', () => {
+    const mailStore = useMailStore();
+    seedFolders(mailStore);
+    mailStore.folders.push(
+      makeFolder(30, { name: 'Deleted Items', role: 'trash' }),
+      makeFolder(31, { name: 'Trash' }),
+    );
+    setLocaleMessages('de', { defaultTags: { work: 'Dienstlich' }, folderNames: { trash: 'Papierkorb' } });
+    i18n.global.locale.value = 'de';
+    const wrapper = mount(FolderTree);
+    try {
+      expect(wrapper.get('[data-folder-id="30"] .folder-node__name').text()).toBe('Papierkorb');
+      expect(wrapper.get('[data-folder-id="31"] .folder-node__name').text()).toBe('Trash');
+      expect(wrapper.get('[data-tag-view="$label2"]').text()).toContain('Dienstlich');
+    } finally {
+      wrapper.unmount();
+      i18n.global.locale.value = 'en';
+    }
+  });
+
   it('starts fully collapsed: only top-level folders render, subfolders are hidden', async () => {
     const mailStore = useMailStore();
     seedFolders(mailStore);

@@ -370,7 +370,7 @@ test.describe('Reply audience, Cc/Bcc and threading', () => {
     const mine = [];
     const theirs = [];
     try {
-      await clickFolder(page, sent.name);
+      await clickFolder(page, 'Sent');
       await clickFolder(page, 'Inbox');
       await page.keyboard.press('c');
       await expect(page.locator('.compose-dialog')).toBeVisible({ timeout: 10_000 });
@@ -418,7 +418,7 @@ test.describe('Reply audience, Cc/Bcc and threading', () => {
         .toEqual([selfEmail().toLowerCase()]);
 
       // ...and the detail view shows it from the cached address rows.
-      await clickFolder(page, sent.name);
+      await clickFolder(page, 'Sent');
       await openMessageBySubject(page, subject);
       const bccRow = page.locator('.message-view__metadata-row')
         .filter({ hasText: /^Bcc/ });

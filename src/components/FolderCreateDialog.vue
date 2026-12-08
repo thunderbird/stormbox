@@ -9,7 +9,7 @@ import { useMailStore } from '../stores/mail-store';
 import { closeContainingDropdown } from '../utils/dropdown';
 import { folderCapabilities } from '../utils/folder-capabilities';
 import { isComposingKeyEvent } from '../utils/keyboard';
-import { flattenFolderTree } from '../utils/folder-presentation';
+import { flattenFolderTree, folderPickerNames } from '../utils/folder-presentation';
 import AppDropdown from './AppDropdown.vue';
 
 const props = withDefaults(
@@ -60,10 +60,10 @@ const parentOptions = computed<ParentOption[]>(() => {
     if (isOwn) {
       options.push({ id: null, get label() { return t('folderCreateDialog.topLevel'); }, group });
     }
-    for (const entry of rows) {
+    for (const entry of folderPickerNames(rows)) {
       options.push({
         id: entry.folder.id,
-        label: `${'\u00a0'.repeat(entry.depth * 3)}${entry.folder.name || t('common.unnamedFolder')}`,
+        label: `${'\u00a0'.repeat(entry.depth * 3)}${entry.name}`,
         group,
       });
     }

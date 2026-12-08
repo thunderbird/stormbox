@@ -290,7 +290,7 @@ describe('MessageList bulk actions header', () => {
     const actions = wrapper.findAll('.msg-list__bulk-actions .msg-list__bulk-action');
     expect(actions.map((button) => button.attributes('title'))).toEqual([
       'Archive',
-      'Junk',
+      'Spam',
       'Delete',
       'Star',
       'Tag',
@@ -333,7 +333,7 @@ describe('MessageList bulk actions header', () => {
     const titles = wrapper
       .findAll('.msg-list__bulk-actions .msg-list__bulk-action')
       .map((button) => button.attributes('title'));
-    expect(titles).toEqual(['Junk', 'Delete', 'Star', 'Tag', 'Mark as read', 'Mark as unread', 'Clear selection']);
+    expect(titles).toEqual(['Spam', 'Delete', 'Star', 'Tag', 'Mark as read', 'Mark as unread', 'Clear selection']);
     wrapper.unmount();
   });
 
@@ -351,7 +351,7 @@ describe('MessageList bulk actions header', () => {
     const titles = wrapper
       .findAll('.msg-list__bulk-actions .msg-list__bulk-action')
       .map((button) => button.attributes('title'));
-    expect(titles).not.toContain('Junk');
+    expect(titles).not.toContain('Spam');
     expect(titles).not.toContain('Whitelist senders and move to Inbox');
     wrapper.unmount();
   });
@@ -402,7 +402,7 @@ describe('MessageList bulk actions header', () => {
     const actions = wrapper.findAll('.msg-list__bulk-actions .msg-list__bulk-action');
     expect(actions.map((button) => button.attributes('title'))).toEqual([
       'Archive',
-      'Junk',
+      'Spam',
       'Delete',
       'Star',
       'Tag',
@@ -428,7 +428,7 @@ describe('MessageList bulk actions header', () => {
     const seenSpy = vi.spyOn(mailStore, 'markManySeen').mockResolvedValue(2);
 
     await wrapper.find('.msg-list__bulk-actions [title="Archive"]').trigger('click');
-    await wrapper.find('.msg-list__bulk-actions [title="Junk"]').trigger('click');
+    await wrapper.find('.msg-list__bulk-actions [title="Spam"]').trigger('click');
     await wrapper.find('.msg-list__bulk-actions [title="Delete"]').trigger('click');
     await wrapper.find('.msg-list__bulk-actions [title="Mark as read"]').trigger('click');
     await wrapper.find('.msg-list__bulk-actions [title="Mark as unread"]').trigger('click');

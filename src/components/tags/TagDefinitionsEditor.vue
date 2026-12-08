@@ -29,6 +29,7 @@ import {
   randomTagColor,
   normalizeKeyword,
   SYSTEM_KEYWORDS,
+  tagDisplayName,
   tagNameError,
 } from '../../utils/message-tags';
 
@@ -54,39 +55,51 @@ const rootEl = ref<HTMLElement | null>(null);
 const status = ref('');
 
 /** Runs a settings write; a rejection is logged and reported, never thrown into the UI. */
-async function run(action: () => Promise<unknown>, failure: string): Promise<boolean> {
+async function run(action: () => Promise<unknown>, failure: string, announcement = `${failure}.`): Promise<boolean> {
   try {
     await action();
     return true;
   } catch (error) {
     console.warn(`[tags] ${failure}`, error);
-    status.value = `${failure}.`;
+    status.value = announcement;
     return false;
   }
 }
 
 // ----- names: a draft per tag, committed on blur or Enter --------------
-// Drafts keep a half-typed or invalid name across unrelated re-renders.
-const nameDrafts = ref<Record<string, string>>({});
+// Only edited fields have drafts, so displaying a translation cannot save it.
+const nameDrafts = ref(new Map<string, string>());
 watch(definitions, (next) => {
-  const drafts: Record<string, string> = {};
-  for (const definition of next) {
-    drafts[definition.keyword] = nameDrafts.value[definition.keyword] ?? definition.name;
+  const keywords = new Set(next.map(({ keyword }) => keyword));
+  for (const keyword of nameDrafts.value.keys()) {
+    if (!keywords.has(keyword)) nameDrafts.value.delete(keyword);
   }
-  nameDrafts.value = drafts;
-}, { immediate: true });
+});
+
+function editName(keyword: string, event: Event) {
+  nameDrafts.value.set(keyword, (event.target as HTMLInputElement).value);
+}
+
+function nameError(keyword: string) {
+  const draft = nameDrafts.value.get(keyword);
+  return draft === undefined ? null : tagNameError(draft);
+}
 
 async function commitName(keyword: string) {
   const definition = definitions.value.find((d) => d.keyword === keyword);
-  if (!definition) return;
-  const name = (nameDrafts.value[keyword] ?? '').trim();
-  if (tagNameError(nameDrafts.value[keyword] ?? '')) return;
-  if (name === definition.name) {
-    nameDrafts.value[keyword] = definition.name;
-    return;
+  const draft = nameDrafts.value.get(keyword);
+  if (!definition || draft === undefined || tagNameError(draft)) return;
+  const name = draft.trim();
+  if (name !== definition.name && name !== tagDisplayName(definition.name)) {
+    const pending = t('tagDefinitionsEditor.renamePending');
+    const saved = await run(
+      () => updateTag(keyword, { name }),
+      t('tagDefinitionsEditor.renamingTheTagFailed'),
+      pending,
+    );
+    if (saved && status.value === pending) status.value = '';
   }
-  const ok = await run(() => updateTag(keyword, { name }), t('tagDefinitionsEditor.renamingTheTagFailed'));
-  if (!ok) nameDrafts.value[keyword] = definition.name;
+  if (nameDrafts.value.get(keyword) === draft) nameDrafts.value.delete(keyword);
 }
 
 async function commitColor(keyword: string, event: Event) {
@@ -138,7 +151,7 @@ async function move(keyword: string, direction: -1 | 1) {
   const atEdge = direction === -1 ? index === 0 : index === definitions.value.length - 1;
   // The activated button disables at the edge; hand focus to its sibling.
   (rowButton(keyword, atEdge ? (direction === -1 ? 'down' : 'up') : label))?.focus();
-  const position = { name: definition.name, position: index + 1, total: definitions.value.length };
+  const position = { name: tagDisplayName(definition.name), position: index + 1, total: definitions.value.length };
   status.value = direction === -1
     ? t('tagDefinitionsEditor.movedUp', position)
     : t('tagDefinitionsEditor.movedDown', position);
@@ -154,7 +167,7 @@ async function remove(keyword: string) {
   await nextTick();
   const target = next ? rowButton(next.keyword, 'delete') : rootEl.value?.querySelector<HTMLElement>('[data-tag-editor-name]');
   target?.focus();
-  status.value = t('tagDefinitionsEditor.tagDeletedMessagesKeepTheKeyword', { value1: definition.name, value2: definition.keyword });
+  status.value = t('tagDefinitionsEditor.tagDeletedMessagesKeepTheKeyword', { value1: tagDisplayName(definition.name), value2: definition.keyword });
 }
 
 // ----- keywords already on cached messages --------------------------------
@@ -270,16 +283,17 @@ async function adopt(keyword: string) {
           class="tag-editor__color"
           type="color"
           :value="definition.color"
-          :aria-label="t('tagDefinitionsEditor.colorOf', { value1: definition.name })"
+          :aria-label="t('tagDefinitionsEditor.colorOf', { value1: tagDisplayName(definition.name) })"
           @change="commitColor(definition.keyword, $event)"
         >
         <input
-          v-model="nameDrafts[definition.keyword]"
           class="tag-editor__name"
           type="text"
-          :aria-label="t('tagDefinitionsEditor.nameOf', { value1: definition.name })"
-          :aria-invalid="tagNameError(nameDrafts[definition.keyword] ?? '') ? true : undefined"
+          :value="nameDrafts.get(definition.keyword) ?? tagDisplayName(definition.name)"
+          :aria-label="t('tagDefinitionsEditor.nameOf', { value1: tagDisplayName(definition.name) })"
+          :aria-invalid="nameError(definition.keyword) ? true : undefined"
           :aria-describedby="`tag-keyword-${index} tag-name-error-${index}`"
+          @input="editName(definition.keyword, $event)"
           @blur="commitName(definition.keyword)"
           @keydown.enter="!isComposingKeyEvent($event) && ($event.target as HTMLInputElement).blur()"
         >
@@ -299,8 +313,8 @@ async function adopt(keyword: string) {
           class="tag-editor__icon-btn"
           data-action="up"
           :disabled="index === 0"
-          :aria-label="t('tagDefinitionsEditor.moveUp', { value1: definition.name })"
-          :title="t('tagDefinitionsEditor.moveUp', { value1: definition.name })"
+          :aria-label="t('tagDefinitionsEditor.moveUp', { value1: tagDisplayName(definition.name) })"
+          :title="t('tagDefinitionsEditor.moveUp', { value1: tagDisplayName(definition.name) })"
           @click="move(definition.keyword, -1)"
         >
           <ArrowUp :size="15" :stroke-width="1.75" aria-hidden="true" />
@@ -310,8 +324,8 @@ async function adopt(keyword: string) {
           class="tag-editor__icon-btn"
           data-action="down"
           :disabled="index === definitions.length - 1"
-          :aria-label="t('tagDefinitionsEditor.moveDown', { value1: definition.name })"
-          :title="t('tagDefinitionsEditor.moveDown', { value1: definition.name })"
+          :aria-label="t('tagDefinitionsEditor.moveDown', { value1: tagDisplayName(definition.name) })"
+          :title="t('tagDefinitionsEditor.moveDown', { value1: tagDisplayName(definition.name) })"
           @click="move(definition.keyword, 1)"
         >
           <ArrowDown :size="15" :stroke-width="1.75" aria-hidden="true" />
@@ -320,13 +334,13 @@ async function adopt(keyword: string) {
           type="button"
           class="tag-editor__icon-btn tag-editor__icon-btn--danger"
           data-action="delete"
-          :aria-label="t('tagDefinitionsEditor.deleteTag', { value1: definition.name })"
-          :title="t('tagDefinitionsEditor.deleteTagMessagesKeepTheKeyword', { value1: definition.name })"
+          :aria-label="t('tagDefinitionsEditor.deleteTag', { value1: tagDisplayName(definition.name) })"
+          :title="t('tagDefinitionsEditor.deleteTagMessagesKeepTheKeyword', { value1: tagDisplayName(definition.name) })"
           @click="remove(definition.keyword)"
         >
           <Trash2 :size="15" :stroke-width="1.75" aria-hidden="true" />
         </button>
-        <span :id="`tag-name-error-${index}`" class="tag-editor__validation" role="status">{{ tagNameError(nameDrafts[definition.keyword] ?? '') }}</span>
+        <span :id="`tag-name-error-${index}`" class="tag-editor__validation" role="status">{{ nameError(definition.keyword) }}</span>
       </li>
     </ol>
 

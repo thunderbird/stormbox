@@ -1,13 +1,69 @@
 import { describe, it, expect } from 'vitest';
 
+import type { MailboxRole } from '../../../src/constants/states';
+import { i18n, setLocaleMessages } from '../../../src/i18n';
 import {
   DEFAULT_FOLDER_COLOR,
   folderBadgeCount,
   folderCompare,
+  folderDisplayName,
   folderPresentation,
   folderSortKey,
   isMainFolder,
 } from '../../../src/utils/folder-presentation';
+
+describe('folderDisplayName', () => {
+  it('keeps English server names except recognized spam and trash names', () => {
+    expect(folderDisplayName({ role: 'archive', name: 'Archives' })).toBe('Archives');
+    expect(folderDisplayName({ role: 'archive', name: 'Archive' })).toBe('Archive');
+    expect(folderDisplayName({ role: 'sent', name: 'Sent Items' })).toBe('Sent Items');
+    expect(folderDisplayName({ role: 'junk', name: 'Junk Mail' })).toBe('Spam');
+    expect(folderDisplayName({ role: 'trash', name: 'Deleted Items' })).toBe('Trash');
+    expect(folderDisplayName({ role: null, name: 'Deleted Items' })).toBe('Deleted Items');
+  });
+
+  it('keeps server names in regional English locales', () => {
+    setLocaleMessages('en-GB', { folderNames: { archive: 'Archive' } });
+    i18n.global.locale.value = 'en-GB';
+    try {
+      expect(folderDisplayName({ role: 'archive', name: 'Archives' })).toBe('Archives');
+    } finally {
+      i18n.global.locale.value = 'en';
+    }
+  });
+
+  it('localizes only default names that match the folder role', () => {
+    setLocaleMessages('de', { folderNames: { trash: 'Papierkorb', spam: 'Spam', sent: 'Gesendet', archive: 'Archiv' } });
+    i18n.global.locale.value = 'de';
+    try {
+      expect(folderDisplayName({ role: 'trash', name: 'Deleted Items' })).toBe('Papierkorb');
+      expect(folderDisplayName({ role: 'junk', name: 'JUNK MAIL' })).toBe('Spam');
+      expect(folderDisplayName({ role: 'sent', name: 'Sent Items' })).toBe('Gesendet');
+      expect(folderDisplayName({ role: 'archive', name: 'Archives' })).toBe('Archiv');
+      expect(folderDisplayName({ role: null, name: 'Trash' })).toBe('Trash');
+      expect(folderDisplayName({ role: 'trash', name: 'Archive' })).toBe('Archive');
+      expect(folderDisplayName({ role: 'trash', name: 'Project Trash' })).toBe('Project Trash');
+    } finally {
+      i18n.global.locale.value = 'en';
+    }
+  });
+
+  it('uses server names and the requested spam and trash labels when translations are missing', () => {
+    setLocaleMessages('fr', {});
+    i18n.global.locale.value = 'fr';
+    try {
+      expect(folderDisplayName({ role: 'archive', name: 'Archives' })).toBe('Archives');
+      expect(folderDisplayName({ role: 'junk', name: 'Junk Mail' })).toBe('Spam');
+      expect(folderDisplayName({ role: 'trash', name: 'Deleted Items' })).toBe('Trash');
+    } finally {
+      i18n.global.locale.value = 'en';
+    }
+  });
+
+  it('uses the stored name for an unrecognized server role', () => {
+    expect(folderDisplayName({ role: 'constructor' as MailboxRole, name: 'Trash' })).toBe('Trash');
+  });
+});
 
 describe('folderBadgeCount', () => {
   it('badges unread mail for ordinary folders', () => {

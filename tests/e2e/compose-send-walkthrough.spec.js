@@ -343,7 +343,7 @@ test.describe('Compose, send and autocomplete walkthrough', () => {
           bodyText: 'Original message body for the reply paths.',
         });
         mine.push(id);
-        await clickFolder(page, sent.name);
+        await clickFolder(page, 'Sent');
         await page.waitForTimeout(800);
         await clickFolder(page, 'Inbox');
         await page.waitForTimeout(800);
@@ -479,7 +479,7 @@ test.describe('Compose, send and autocomplete walkthrough', () => {
       });
 
       await test.step('It is filed in Sent locally, on the server, and in the UI', async () => {
-        await clickFolder(page, sent.name);
+        await clickFolder(page, 'Sent');
         await expect.poll(
           async () => page.locator('.msg-list__item').filter({ hasText: subjects.to }).count(),
           { timeout: 30_000, message: 'sent message should appear in Sent' },
