@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
 import {
-  FOLDER_NAMES_TO_EXERCISE,
+  FOLDER_LABELS_TO_EXERCISE,
   STORMBOX_BASE_URL,
   ACCTS_OIDC_PWORD,
   ACCTS_OIDC_EMAIL,
@@ -125,7 +125,7 @@ export class StormboxPage {
     this.settingsGearButton = page.locator('[data-settings-gear]');
     this.settingsMenuItem = page.getByRole('menuitem', { name: /^settings$/i });
     this.settingsDialog = page.getByRole('dialog', { name: /^settings$/i });
-    this.settingsCloseButton = this.settingsDialog.getByRole('button', { name: 'Close', exact: true });
+    this.settingsCloseButton = this.settingsDialog.getByRole('button', { name: /^close(?: settings)?$/i });
     this.systemThemeToggle = this.settingsDialog.locator('[data-system-theme-toggle]');
     this.showWelcomeButton = this.settingsDialog.getByRole('button', { name: /^show welcome$/i });
     this.messageListHeader = page.locator('.msg-list__header');
@@ -562,12 +562,12 @@ export class StormboxPage {
     }
     await expect(this.mailboxesNav).toBeVisible();
 
-    for (const folderName of FOLDER_NAMES_TO_EXERCISE) {
-      await this.clickFolder(folderName);
+    for (const folderLabel of FOLDER_LABELS_TO_EXERCISE) {
+      await this.clickFolder(folderLabel);
       await this.page.waitForTimeout(TIMEOUT_2_SECONDS / 2);
     }
 
-    await this.clickFolder('Inbox');
+    await this.clickFolder(/^Inbox$/i);
     await this.page.waitForTimeout(TIMEOUT_2_SECONDS / 2);
   }
 
@@ -578,9 +578,8 @@ export class StormboxPage {
     await expect(this.manageFoldersSearchInput).toBeVisible();
 
     // verify default folders (we already expanded the folders list in openManageFoldersDialog)
-    for (const folderName of FOLDER_NAMES_TO_EXERCISE) {
-      await expect(this.manageFoldersDialog.getByText(folderName, { exact: true }).first()).toBeVisible();
-      //await expect(this.page.locator('.folder-subs__name', { hasText: folderName })).toBeVisible();
+    for (const folderLabel of FOLDER_LABELS_TO_EXERCISE) {
+      await expect(this.manageFoldersDialog.getByText(folderLabel).first()).toBeVisible();
     }
 
     // finished, close the manage folders dialog
@@ -626,9 +625,9 @@ export class StormboxPage {
     await expect(this.showFolderListButton).toBeVisible();
   }
 
-  private async clickFolder(folderName: string) {
-    const folderButton = this.mailboxesNav.getByRole('button', {
-      name: new RegExp(`^${this.escapeRegExp(folderName)}\\b`, 'i'),
+  private async clickFolder(folderLabel: RegExp) {
+    const folderButton = this.mailboxesNav.getByRole('button').filter({
+      has: this.page.getByText(folderLabel),
     });
     await expect(folderButton).toBeVisible({ timeout: TIMEOUT_30_SECONDS });
     await folderButton.click();
