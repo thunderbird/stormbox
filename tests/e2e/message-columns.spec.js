@@ -20,7 +20,6 @@ import {
   skipLocalStackMessage,
 } from './helpers/stack-env.js';
 import {
-  escapeRegExp,
   expectRowSoon,
   readRecentMutations,
   readViewCacheForFolderRole,
@@ -79,20 +78,18 @@ async function removeExtraColumns(page) {
   await expect(page.locator('.msg-columns .msg-list')).toHaveCount(1);
 }
 
-/** Add a second column and bind it to `mailbox` through the dropdown. */
-async function addColumnFor(page, mailbox) {
+/** Add a second column and select the folder by its display name. */
+async function addColumnFor(page, displayName) {
   await columnRegion(page, 0).locator('.msg-list__add-column').click();
   const second = columnRegion(page, 1);
   const trigger = second.locator('.msg-list__folder-trigger');
   await expect(trigger).toBeFocused();
   await trigger.click();
-  await second.locator('.msg-list__folder-menu [role="option"]')
-    .filter({ hasText: new RegExp(`^\\s*${escapeRegExp(mailbox.name)}\\s*$`, 'i') })
-    .first()
-    .click();
+  await second.locator('.msg-list__folder-menu')
+    .getByRole('option', { name: displayName, exact: true }).click();
   await expect(second).toHaveAttribute(
     'aria-label',
-    new RegExp(`^${escapeRegExp(mailbox.name)} messages, column 2$`, 'i'),
+    `${displayName} messages, column 2`,
   );
   return second;
 }
@@ -145,14 +142,12 @@ test.describe('Message list columns e2e', () => {
       const menu = second.locator('.msg-list__folder-menu');
       await expect(menu).toBeVisible();
       await expect(menu).toHaveAttribute('role', 'listbox');
-      const archiveOption = menu.locator('[role="option"]')
-        .filter({ hasText: new RegExp(`^\\s*${escapeRegExp(archive.name)}\\s*$`, 'i') })
-        .first();
+      const archiveOption = menu.getByRole('option', { name: 'Archive', exact: true });
       await expect(archiveOption.locator('svg')).toBeVisible();
       await archiveOption.click();
       await expect(second).toHaveAttribute(
         'aria-label',
-        new RegExp(`^${escapeRegExp(archive.name)} messages, column 2$`, 'i'),
+        'Archive messages, column 2',
       );
       await expect(trigger).toBeFocused();
       // The folder list still highlights the primary column's folder.
@@ -225,7 +220,7 @@ test.describe('Message list columns e2e', () => {
       const restored = columnRegion(page, 1);
       await expect(restored).toHaveAttribute(
         'aria-label',
-        new RegExp(`^${escapeRegExp(archive.name)} messages, column 2$`, 'i'),
+        'Archive messages, column 2',
       );
       await expect(rowIn(restored, subject)).toBeVisible({ timeout: 30_000 });
       await expect(columnRegion(page, 0)).toHaveAttribute('aria-label', /^Inbox messages, column 1$/i);
@@ -271,7 +266,7 @@ test.describe('Message list columns e2e', () => {
       await expectRowSoon(page, inboxSubject);
 
       const primary = columnRegion(page, 0);
-      const second = await addColumnFor(page, archive);
+      const second = await addColumnFor(page, 'Archive');
       // The column restores the folder's remembered scroll position; the
       // new row sits at the top of a large folder.
       await second.locator('.msg-list__scroller').evaluate((el) => { el.scrollTop = 0; });
@@ -336,7 +331,7 @@ test.describe('Message list columns e2e', () => {
       await expect(columnRegion(page, 0)).toHaveAttribute('aria-label', /^Inbox messages, column 1$/i);
       await expect(columnRegion(page, 1)).toHaveAttribute(
         'aria-label',
-        new RegExp(`^${escapeRegExp(archive.name)} messages, column 2$`, 'i'),
+        'Archive messages, column 2',
       );
 
       // Two-pane layout with both columns squeezed to their minimum: the

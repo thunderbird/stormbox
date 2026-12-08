@@ -13,8 +13,8 @@ import {
 } from './helpers/stack-env.js';
 import {
   attachConsoleTail,
-  escapeRegExp,
   trackConsole,
+  waitForPrimaryFolderId,
   waitForShellReady,
 } from './helpers/ui.js';
 
@@ -39,6 +39,25 @@ test.skip(!localStackEnabled, skipLocalStackMessage);
 // viewport shows ~12-15 rows at 64px; 25 guarantees we move well past
 // the bottom edge while staying inside the first loaded page (~100).
 const STEPS = 25;
+
+let archiveMailboxId;
+
+test.beforeAll(async () => {
+  const jmap = await connectJmap();
+  const archive = await ensureArchiveMailbox(jmap);
+  archiveMailboxId = archive.id;
+  await ensureArchivePopulated(jmap, {
+    archiveMailboxId,
+    fromEmail: selfEmail(),
+  });
+});
+
+async function openSeededArchive(page) {
+  await loginViaOidc(page);
+  await waitForShellReady(page);
+  const folderId = await waitForPrimaryFolderId(page, archiveMailboxId, 1001);
+  await page.locator(`[data-folder-id="${folderId}"] .folder-node__button`).click();
+}
 
 function focusedRowReport(page) {
   return page.evaluate(() => {
@@ -102,38 +121,12 @@ function cursorReport(page) {
 }
 
 test.describe('Keyboard navigation keeps the focused row in view', () => {
-  test.beforeAll(async () => {
-    const jmap = await connectJmap();
-    const archive = await ensureArchiveMailbox(jmap);
-    await ensureArchivePopulated(jmap, {
-      archiveMailboxId: archive.id,
-      fromEmail: selfEmail(),
-    });
-  });
-
   test('J shortcut drags the viewport to follow the selection', async ({ page }, testInfo) => {
     const consoleLines = [];
     trackConsole(page, consoleLines);
 
-    await loginViaOidc(page);
-    await waitForShellReady(page);
-    await page.waitForFunction(() => !!window.__repo, { timeout: 30_000 });
-
-    const target = await page.evaluate(async () => {
-      const accounts = await globalThis.__repo.listAccounts();
-      const folders = await globalThis.__repo.listFolders(accounts[0].id);
-      const big = folders
-        .filter((f) => Number(f.total_emails ?? 0) > 1000 && !f.is_deleted)
-        .sort((a, b) => Number(b.total_emails) - Number(a.total_emails));
-      return big[0] ? { name: big[0].name } : null;
-    });
-    if (!target) {
-      throw new Error('no folder over 1000 messages visible to client');
-    }
-
     try {
-      const exactName = new RegExp(`^${escapeRegExp(target.name)}\\s*\\d`);
-      await page.getByRole('button', { name: exactName }).first().click();
+      await openSeededArchive(page);
       const scroller = page.locator('.msg-list__scroller');
       await scroller.waitFor({ state: 'visible' });
       await page.locator('.msg-list__item').first().waitFor({ state: 'visible' });
@@ -182,25 +175,8 @@ test.describe('Keyboard navigation keeps the focused row in view', () => {
     const consoleLines = [];
     trackConsole(page, consoleLines);
 
-    await loginViaOidc(page);
-    await waitForShellReady(page);
-    await page.waitForFunction(() => !!window.__repo, { timeout: 30_000 });
-
-    const target = await page.evaluate(async () => {
-      const accounts = await globalThis.__repo.listAccounts();
-      const folders = await globalThis.__repo.listFolders(accounts[0].id);
-      const big = folders
-        .filter((f) => Number(f.total_emails ?? 0) > 1000 && !f.is_deleted)
-        .sort((a, b) => Number(b.total_emails) - Number(a.total_emails));
-      return big[0] ? { name: big[0].name } : null;
-    });
-    if (!target) {
-      throw new Error('no folder over 1000 messages visible to client');
-    }
-
     try {
-      const exactName = new RegExp(`^${escapeRegExp(target.name)}\\s*\\d`);
-      await page.getByRole('button', { name: exactName }).first().click();
+      await openSeededArchive(page);
       const scroller = page.locator('.msg-list__scroller');
       await scroller.waitFor({ state: 'visible' });
       await page.locator('.msg-list__item').first().waitFor({ state: 'visible' });
@@ -243,11 +219,7 @@ test.describe('Keyboard navigation keeps the focused row in view', () => {
 });
 
 test('row controls enter a visible row after manual scrolling', async ({ page }) => {
-  await loginViaOidc(page);
-  await waitForShellReady(page);
-  await page.waitForFunction(() => !!window.__repo);
-  const archive = await ensureArchiveMailbox(await connectJmap());
-  await page.getByRole('button', { name: new RegExp(`^${escapeRegExp(archive.name)}\\s*\\d`) }).first().click();
+  await openSeededArchive(page);
   const grid = page.getByRole('grid', { name: 'Messages', exact: true });
   await expect(grid.locator('[role="row"]').first()).toBeVisible();
   await grid.evaluate((element) => { element.scrollTop = 64 * 40; });
