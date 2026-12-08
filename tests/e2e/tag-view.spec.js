@@ -18,7 +18,7 @@ import {
   test,
 } from './helpers/shared-session.js';
 import { localStackEnabled, selfEmail, skipLocalStackMessage } from './helpers/stack-env.js';
-import { expectRowSoon, waitForPendingMutations } from './helpers/ui.js';
+import { expectRowSoon, waitForPendingMutations, waitForPrimaryFolderId } from './helpers/ui.js';
 
 test.skip(!localStackEnabled, skipLocalStackMessage);
 
@@ -53,13 +53,10 @@ function tagNode(page, keyword = PERSONAL) {
 }
 
 async function openFolder(page, folder) {
-  const displayName = {
-    inbox: 'Inbox', drafts: 'Drafts', scheduled: 'Scheduled', sent: 'Sent', archive: 'Archive', trash: 'Trash', junk: 'Spam',
-  }[folder.role];
-  if (!displayName) throw new Error(`No expected display name for folder role: ${folder.role}`);
-  await page.locator('.folder-node').filter({ hasText: displayName }).first()
-    .locator('.folder-node__button').click();
-  await expect(page.locator('.msg-list')).toHaveAttribute('aria-label', `${displayName} messages, column 1`);
+  const folderId = await waitForPrimaryFolderId(page, folder.id);
+  const node = page.locator(`[data-folder-id="${folderId}"]`);
+  await node.locator('.folder-node__button').click();
+  await expect(node).toHaveClass(/is-current/);
 }
 
 async function openTag(page, keyword = PERSONAL) {

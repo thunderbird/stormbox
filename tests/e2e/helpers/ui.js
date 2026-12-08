@@ -20,6 +20,19 @@ export async function clickFolder(page, name) {
   ).toContain(name.toLowerCase());
 }
 
+export async function waitForPrimaryFolderId(page, remoteId, minimumMessages = 0) {
+  const match = await page.waitForFunction(async ({ id, minimum }) => {
+    if (!window.__repo) return null;
+    const accounts = await window.__repo.listAccounts();
+    const account = accounts.find((row) => row.is_primary);
+    if (!account) return null;
+    const folders = await window.__repo.listFolders(account.id);
+    return folders.find((folder) =>
+      folder.remote_id === id && !folder.is_deleted && Number(folder.total_emails ?? 0) >= minimum)?.id;
+  }, { id: remoteId, minimum: minimumMessages }, { timeout: WAIT_MS });
+  return match.jsonValue();
+}
+
 export async function waitForShellReady(page) {
   await expect(page.locator('.shell')).toBeVisible({ timeout: WAIT_MS });
 }

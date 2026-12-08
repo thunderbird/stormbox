@@ -917,6 +917,7 @@
   },
   "tagDefinitionsEditor": {
     "renamingTheTagFailed": "Renaming the tag failed",
+    "renamePending": "The new tag name is shown here. Stormbox will retry saving it.",
     "recoloringTheTagFailed": "Recoloring the tag failed",
     "addingTheTagFailed": "Adding the tag failed",
     "reorderingTheTagsFailed": "Reordering the tags failed",
@@ -1487,7 +1488,8 @@
     "sent": "Sent",
     "archive": "Archive",
     "spam": "Spam",
-    "trash": "Trash"
+    "trash": "Trash",
+    "withServerName": "{name} ({serverName})"
   },
   "defaultTags": {
     "important": "Important",

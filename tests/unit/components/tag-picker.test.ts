@@ -15,6 +15,7 @@ import MessageListRow from '../../../src/components/MessageListRow.vue';
 import MessageTagChip from '../../../src/components/MessageTagChip.vue';
 import TagPickerDropdown from '../../../src/components/TagPickerDropdown.vue';
 import TagPickerPanel from '../../../src/components/TagPickerPanel.vue';
+import { i18n, setLocaleMessages } from '../../../src/i18n';
 import { DEFAULT_MESSAGE_TAGS } from '../../../src/utils/message-tags';
 
 const definitions = DEFAULT_MESSAGE_TAGS;
@@ -33,6 +34,21 @@ function checked(wrapper: ReturnType<typeof mount>) {
 }
 
 describe('TagPickerPanel', () => {
+  it('localizes the displayed tag name and emits its original keyword', async () => {
+    setLocaleMessages('de', { defaultTags: { work: 'Dienstlich' } });
+    i18n.global.locale.value = 'de';
+    const wrapper = mount(TagPickerPanel, { props: { definitions, targets: [row(1, '{}')] } });
+    try {
+      const work = wrapper.get('[data-tag-keyword="$label2"]');
+      expect(work.text()).toContain('Dienstlich');
+      await work.trigger('click');
+      expect(wrapper.emitted('toggle')).toEqual([['$label2', true]]);
+    } finally {
+      wrapper.unmount();
+      i18n.global.locale.value = 'en';
+    }
+  });
+
   it('has no find field, and offers Remove All Tags first only while a target carries a tag', async () => {
     const wrapper = mount(TagPickerPanel, {
       props: { definitions, targets: [row(1, '{"$label2":true}'), row(2, '{"receipts":true,"$seen":true}')] },

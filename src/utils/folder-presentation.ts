@@ -79,7 +79,7 @@ const ROLE_NAMES: Partial<Record<MailboxRole, { aliases: string[]; label: () => 
 
 /** Localize recognized default names for the folder's role. */
 export function folderDisplayName({ name, role }: FolderPresentationInput): string {
-  const match = role && ROLE_NAMES[role];
+  const match = role && Object.hasOwn(ROLE_NAMES, role) ? ROLE_NAMES[role] : undefined;
   if (name && match && match.aliases.includes(name.toLowerCase())) return match.label();
   return name || t('common.unnamedFolder');
 }
@@ -168,6 +168,22 @@ export interface FolderTreeNodeInput extends FolderPresentationInput {
   id: number;
   parent_id?: number | null;
   is_deleted?: 0 | 1 | null;
+}
+
+/** Distinguish a localized role name that matches another option in the same group. */
+export function folderPickerNames<T extends FolderTreeNodeInput>(entries: Array<{ folder: T; depth: number }>) {
+  const counts = new Map<string, number>();
+  const options = entries.map((entry) => {
+    const name = folderDisplayName(entry.folder);
+    counts.set(name, (counts.get(name) ?? 0) + 1);
+    return { ...entry, name };
+  });
+  return options.map(({ name, ...option }) => ({
+    ...option,
+    name: option.folder.name && option.folder.name !== name && (counts.get(name) ?? 0) > 1
+      ? t('folderNames.withServerName', { name, serverName: option.folder.name })
+      : name,
+  }));
 }
 
 /**

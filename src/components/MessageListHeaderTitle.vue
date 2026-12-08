@@ -5,7 +5,9 @@ import { computed, ref } from 'vue';
 import { useMenuKeyboard } from '../composables/useMenuKeyboard';
 import { useMailStore } from '../stores/mail-store';
 import { closeContainingDropdown } from '../utils/dropdown';
-import { flattenFolderTree, folderDisplayName, folderPresentation } from '../utils/folder-presentation';
+import {
+  flattenFolderTree, folderDisplayName, folderPickerNames, folderPresentation,
+} from '../utils/folder-presentation';
 import type { FolderRow } from '../types';
 import AppDropdown from './AppDropdown.vue';
 
@@ -42,6 +44,7 @@ const folderTone = computed(() => (props.folder ? folderPresentation(props.folde
 interface FolderOption {
   folder: FolderRow;
   depth: number;
+  name: string;
   icon: string;
   color: string;
 }
@@ -52,8 +55,8 @@ interface FolderOptionGroup {
 }
 
 function optionsFor(rows: FolderRow[]): FolderOption[] {
-  return flattenFolderTree(rows.filter((row) => Number(row.is_deleted) !== 1))
-    .map(({ folder: row, depth }) => ({ folder: row, depth, ...folderPresentation(row) }));
+  return folderPickerNames(flattenFolderTree(rows))
+    .map((option) => ({ ...option, ...folderPresentation(option.folder) }));
 }
 
 // The folders the folder list shows (system folders plus subscribed
@@ -164,7 +167,7 @@ defineExpose({ focusTrigger });
           @click="pickFolder(option.folder.id, $event)"
         >
           <span class="msg-list__folder-option-icon" aria-hidden="true" v-html="option.icon" />
-          <span class="msg-list__folder-option-name">{{ folderDisplayName(option.folder) }}</span>
+          <span class="msg-list__folder-option-name">{{ option.name }}</span>
         </button>
       </div>
     </div>

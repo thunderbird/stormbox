@@ -27,6 +27,13 @@ test('preserves the English interface and renders an injected test catalog', asy
           'Verfassen Sie unbesorgt Nachrichten, behalten Sie Ihre Kontakte im Blick und organisieren Sie Ihre E-Mails wie in Thunderbird.',
       },
     });
+    setLocaleMessages('fr', {
+      welcomeModal: {
+        welcomeToThundermail: 'Bienvenue dans Thundermail',
+        composeWithConfidenceKeepYourContactsCloseAndOrganize:
+          'Rédigez vos messages en toute confiance, gardez vos contacts à portée de main et organisez vos courriels comme dans Thunderbird.',
+      },
+    });
     i18n.global.locale.value = 'de';
   });
   await expect(dialog.getByRole('heading', { name: 'Einstellungen' })).toBeVisible();
@@ -53,6 +60,10 @@ test('preserves the English interface and renders an injected test catalog', asy
   const titleRight = await title.evaluate((heading) => heading.getBoundingClientRect().right);
   expect(titleRight).toBeLessThan(closeLeft);
 
+  await page.setViewportSize({ width: 821, height: 720 });
+  expect(await title.evaluate((heading) => heading.getBoundingClientRect().right))
+    .toBeLessThan(await closeWelcome.evaluate((button) => button.getBoundingClientRect().left));
+
   await page.setViewportSize({ width: 1280, height: 900 });
   const desktopTitle = await title.evaluate((heading) => {
     const lineHeight = parseFloat(getComputedStyle(heading).lineHeight);
@@ -70,8 +81,20 @@ test('preserves the English interface and renders an injected test catalog', asy
   const getStarted = welcome.getByRole('button', { name: 'Get Started', exact: true });
   await getStarted.scrollIntoViewIfNeeded();
   await expect(getStarted).toBeInViewport({ ratio: 1 });
-  await getStarted.click();
-  await expect(welcome).toBeHidden();
+
+  await page.setViewportSize({ width: 240, height: 421 });
+  await page.evaluate(async () => {
+    const { i18n } = await import('/src/i18n/index.ts');
+    i18n.global.locale.value = 'fr';
+  });
+  const frenchWelcome = page.getByRole('dialog', { name: 'Bienvenue dans Thundermail' });
+  expect(await frenchWelcome.evaluate((panel) =>
+    getComputedStyle(panel).overflowY === 'auto' && panel.scrollHeight > panel.clientHeight)).toBe(true);
+  const frenchGetStarted = frenchWelcome.getByRole('button', { name: 'Get Started', exact: true });
+  await frenchGetStarted.scrollIntoViewIfNeeded();
+  await expect(frenchGetStarted).toBeInViewport({ ratio: 1 });
+  await frenchGetStarted.click();
+  await expect(frenchWelcome).toBeHidden();
   await page.evaluate(async () => {
     const { i18n } = await import('/src/i18n/index.ts');
     i18n.global.locale.value = 'en';

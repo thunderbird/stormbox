@@ -64,6 +64,7 @@ function toggle() {
       'is-drop-invalid': dropStateValue === 'invalid',
     }"
     :style="style"
+    :data-folder-id="folder.id"
     :data-tour="tourHook"
     @dragenter="onFolderDragEnter?.(folder, $event)"
     @dragover="onFolderDragOver?.(folder, $event)"

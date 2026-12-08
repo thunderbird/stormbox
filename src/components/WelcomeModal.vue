@@ -304,7 +304,7 @@ onBeforeUnmount(() => {
 }
 
 .welcome__hero {
-  padding: 32px 52px 14px;
+  padding: 32px 56px 14px;
 }
 
 /* Logo and text are centred together as one unit; the lockup shrinks to its
@@ -612,7 +612,7 @@ kbd {
   }
 }
 
-@media (max-height: 420px) {
+@media (max-height: 420px), (max-width: 560px) and (max-height: 560px) {
   .welcome__panel {
     grid-template-rows: max-content max-content max-content;
     overflow-y: auto;

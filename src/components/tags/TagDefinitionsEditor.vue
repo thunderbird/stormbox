@@ -55,13 +55,13 @@ const rootEl = ref<HTMLElement | null>(null);
 const status = ref('');
 
 /** Runs a settings write; a rejection is logged and reported, never thrown into the UI. */
-async function run(action: () => Promise<unknown>, failure: string): Promise<boolean> {
+async function run(action: () => Promise<unknown>, failure: string, announcement = `${failure}.`): Promise<boolean> {
   try {
     await action();
     return true;
   } catch (error) {
     console.warn(`[tags] ${failure}`, error);
-    status.value = `${failure}.`;
+    status.value = announcement;
     return false;
   }
 }
@@ -91,7 +91,13 @@ async function commitName(keyword: string) {
   if (!definition || draft === undefined || tagNameError(draft)) return;
   const name = draft.trim();
   if (name !== definition.name && name !== tagDisplayName(definition.name)) {
-    await run(() => updateTag(keyword, { name }), t('tagDefinitionsEditor.renamingTheTagFailed'));
+    const pending = t('tagDefinitionsEditor.renamePending');
+    const saved = await run(
+      () => updateTag(keyword, { name }),
+      t('tagDefinitionsEditor.renamingTheTagFailed'),
+      pending,
+    );
+    if (saved && status.value === pending) status.value = '';
   }
   if (nameDrafts.value.get(keyword) === draft) nameDrafts.value.delete(keyword);
 }

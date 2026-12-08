@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 
+import type { MailboxRole } from '../../../src/constants/states';
 import { i18n, setLocaleMessages } from '../../../src/i18n';
 import {
   DEFAULT_FOLDER_COLOR,
@@ -25,6 +26,10 @@ describe('folderDisplayName', () => {
     } finally {
       i18n.global.locale.value = 'en';
     }
+  });
+
+  it('uses the stored name for an unrecognized server role', () => {
+    expect(folderDisplayName({ role: 'constructor' as MailboxRole, name: 'Trash' })).toBe('Trash');
   });
 });
 

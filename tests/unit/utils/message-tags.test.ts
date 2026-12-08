@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { resolveSetting, SETTING_DEFAULTS } from '../../../src/constants/settings';
+import { i18n, setLocaleMessages } from '../../../src/i18n';
 import {
   DEFAULT_MESSAGE_TAGS,
   deriveTagKeyword,
@@ -233,6 +234,23 @@ describe('resolveTag / resolveMessageTags (MK-6.5)', () => {
     const tags = resolveMessageTags('{"receipts":true,"work":true,"todo":true,"$seen":true}', definitions);
     expect(tags.map((t) => t.keyword)).toEqual(['todo', 'work', 'receipts']);
     expect(tags[2]).toMatchObject({ defined: false, color: null });
+  });
+
+  it('resolves exact stock names in the active locale independently of keyword', () => {
+    setLocaleMessages('de', { defaultTags: { work: 'Dienstlich' } });
+    i18n.global.locale.value = 'de';
+    try {
+      const tags = [
+        { ...definitions[0], keyword: 'custom' },
+        { ...DEFAULT_MESSAGE_TAGS[1], name: 'work', order: 2 },
+      ];
+      expect(resolveTag('custom', tags)?.name).toBe('Dienstlich');
+      expect(resolveTag('$label2', tags)?.name).toBe('work');
+      expect(resolveMessageTags('{"custom":true,"$label2":true}', tags).map(({ name }) => name))
+        .toEqual(['Dienstlich', 'work']);
+    } finally {
+      i18n.global.locale.value = 'en';
+    }
   });
 
   it('sorts definitions by order, then name', () => {
