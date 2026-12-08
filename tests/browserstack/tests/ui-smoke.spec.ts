@@ -1,12 +1,14 @@
 import { test } from '@playwright/test';
 
 import {
+  IPAD_SAFARI_PROJECT,
   PLAYWRIGHT_TAG_DESKTOP,
   PLAYWRIGHT_TAG_DESKTOP_SMOKE,
   PLAYWRIGHT_TAG_MOBILE,
   PLAYWRIGHT_TAG_MOBILE_SMOKE
 } from '../const/constants';
 
+import { reportIpadSessionStatus } from '../helpers/browserstack-test';
 import { StormboxPage } from '../pages/stormbox-page';
 
 let stormbox: StormboxPage;
@@ -16,12 +18,15 @@ test.describe('stormbox ui smoke', {
   tag: [PLAYWRIGHT_TAG_DESKTOP, PLAYWRIGHT_TAG_DESKTOP_SMOKE, PLAYWRIGHT_TAG_MOBILE, PLAYWRIGHT_TAG_MOBILE_SMOKE],
 }, () => {
   test.beforeEach(async ({ page }, testInfo) => {
-    mobile = testInfo.project.name.toLowerCase().includes('android');
-    stormbox = new StormboxPage(page);
-    await stormbox.navigate();
+    const projectName = testInfo.project.name;
+    mobile = projectName === IPAD_SAFARI_PROJECT || projectName.toLowerCase().includes('android');
+    stormbox = new StormboxPage(page, projectName);
+    await test.step('open Stormbox', () => stormbox.navigate(projectName), {
+      timeout: projectName === IPAD_SAFARI_PROJECT ? 75_000 : 0,
+    });
 
     // make sure browser has required dependencies; i.e. sharedworker is supported on Android Chrome 148+ only
-    const missing = await stormbox.missingRequiredBrowserFeatures();
+    const missing = await test.step('check required browser features', () => stormbox.missingRequiredBrowserFeatures());
     test.skip(
       missing.length > 0,
       `Stormbox cannot run in this mobile browser. Missing: ${missing.join(', ')}.`,
@@ -29,7 +34,7 @@ test.describe('stormbox ui smoke', {
 
     // on mobile we need to sign in each time (desktop uses auth.desktop and saves context)
     if (mobile) {
-      await stormbox.signInIfNeeded(testInfo.project.name);
+      await test.step('sign in to Stormbox', () => stormbox.signInIfNeeded(projectName));
     }
   });
 
@@ -45,5 +50,12 @@ test.describe('stormbox ui smoke', {
     await test.step('exercise common stormbox ui controls', async () => {
       await stormbox.exerciseCommonUiControls(testInfo.project.name);
     });
+  });
+
+  test.afterEach(async ({ page }, testInfo) => {
+    // Report the iOS result before the SDK closes its smoke session.
+    if (testInfo.project.name === IPAD_SAFARI_PROJECT) {
+      await reportIpadSessionStatus(page, testInfo);
+    }
   });
 });

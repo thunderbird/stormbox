@@ -1,10 +1,12 @@
-import { test, expect } from '@playwright/test';
+import { expect } from '@playwright/test';
 
 import {
+  IPAD_SAFARI_PROJECT,
   PLAYWRIGHT_TAG_DESKTOP,
   PLAYWRIGHT_TAG_MOBILE,
 } from '../const/constants';
 
+import { ipadFolderManagementEnabled, test } from '../helpers/browserstack-test';
 import { deleteFoldersByPrefix } from '../helpers/jmap-client';
 
 import { StormboxPage } from '../pages/stormbox-page';
@@ -12,13 +14,22 @@ import { StormboxPage } from '../pages/stormbox-page';
 
 let stormbox: StormboxPage;
 let mobile: boolean = false;
+let mayHaveCreatedFolders = false;
 const fNamePrefix: string = `E2E-${Date.now()}`;
 
 test.describe('stormbox folder management', {
   tag: [PLAYWRIGHT_TAG_DESKTOP, PLAYWRIGHT_TAG_MOBILE],
 }, () => {
+  test.beforeAll(({}, testInfo) => {
+    test.skip(
+      testInfo.project.name === IPAD_SAFARI_PROJECT && !ipadFolderManagementEnabled,
+      'Use the opt-in iPad Safari folder management npm script.',
+    );
+  });
+
   test.beforeEach(async ({ page }, testInfo) => {
-    stormbox = new StormboxPage(page);
+    mayHaveCreatedFolders = false;
+    stormbox = new StormboxPage(page, testInfo.project.name);
     mobile = testInfo.project.name.toLowerCase().includes('android');
 
     // The BrowserStack-only JMAP client connects directly to the deployed
@@ -35,7 +46,7 @@ test.describe('stormbox folder management', {
       `Stormbox cannot run in this mobile browser. Missing: ${missing.join(', ')}.`,
     );
 
-    await stormbox.navigate();
+    await stormbox.navigate(testInfo.project.name);
     // ensure app is booted and signed in (on mobile we need to sign in each time, desktop uses auth.desktop and saves context)
     await stormbox.signInIfNeeded(testInfo.project.name);
   });
@@ -46,6 +57,8 @@ test.describe('stormbox folder management', {
     await test.step('add folder (top-level)', async () => {
       await stormbox.openManageFoldersDialog(testInfo.project.name);
       const fName: string = `${fNamePrefix}-A`;
+      // A folder can be created even if the add action later throws.
+      mayHaveCreatedFolders = true;
       await stormbox.addFolder(fName, 'Top Level', false, testInfo.project.name);
 
       // now verify the new folder exists
@@ -178,9 +191,9 @@ test.describe('stormbox folder management', {
       await stormbox.manageFoldersRenameNameInput.fill(newFName);
       await stormbox.manageFoldersMoveRenameSaveBtn.click({ force: onAndroid });
 
-      await expect(
+      await stormbox.expectHidden(
         page.locator('.folder-subs__name').getByText(origFName, { exact: true })
-      ).not.toBeVisible();
+      );
 
       await expect(
         page.locator('.folder-subs__name').getByText(newFName, { exact: true })
@@ -269,7 +282,7 @@ test.describe('stormbox folder management', {
 
       // verify new folder is now not visible (because it's under Inbox which is not expanded)
       await stormbox.showFolderList(testInfo.project.name);
-      await expect(folderLocator).not.toBeVisible();
+      await stormbox.expectHidden(folderLocator);
 
       // expand Inbox folder and verify folder is now under there
       await stormbox.foldersPanelExpandInboxBtn.click({ force: onAndroid });
@@ -278,6 +291,8 @@ test.describe('stormbox folder management', {
   });
 
   test.afterEach('delete folders', async ({ page }, testInfo) => {
+    if (testInfo.project.name === IPAD_SAFARI_PROJECT && !mayHaveCreatedFolders) return;
+
     // let's delete all the folders this test has created; will only run once (NOT after each test.step)
     console.log('test clean-up: deleting all folders the test created');
     await stormbox.delFoldersWithGivenPrefix(fNamePrefix, testInfo.project.name);
