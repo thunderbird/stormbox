@@ -25,11 +25,11 @@ export const TIMEOUT_10_SECONDS = 10_000;
 export const TIMEOUT_30_SECONDS = 30_000;
 export const TIMEOUT_60_SECONDS = 60_000;
 
-export const FOLDER_NAMES_TO_EXERCISE = [
-  'Inbox',
-  'Drafts',
-  'Sent',
-  'Archive',
-  'Spam',
-  'Trash',
+export const FOLDER_LABELS_TO_EXERCISE = [
+  /^Inbox$/i,
+  /^Drafts$/i,
+  /^Sent(?: Items)?$/i,
+  /^Archives?$/i,
+  /^(?:Spam|Junk Mail)$/i,
+  /^(?:Trash|Deleted Items)$/i,
 ];
