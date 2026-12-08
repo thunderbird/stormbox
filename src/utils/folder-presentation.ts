@@ -22,6 +22,7 @@ import sentIcon from '../assets/icons/tb-folder-sent.svg?raw';
 import spamIcon from '../assets/icons/tb-folder-spam.svg?raw';
 import trashIcon from '../assets/icons/tb-folder-trash.svg?raw';
 
+import { i18n } from '../i18n';
 import { t } from '../i18n/messages';
 import type { MailboxRole } from '../constants/states';
 
@@ -67,21 +68,26 @@ export interface FolderPresentationInput {
   is_starred?: 0 | 1 | null;
 }
 
-const ROLE_NAMES: Partial<Record<MailboxRole, { aliases: string[]; label: () => string }>> = {
-  inbox: { aliases: ['inbox'], label: () => t('folderNames.inbox') },
-  drafts: { aliases: ['drafts', 'draft'], label: () => t('folderNames.drafts') },
-  scheduled: { aliases: ['scheduled'], label: () => t('folderNames.scheduled') },
-  sent: { aliases: ['sent', 'sent mail', 'sent items', 'outbox'], label: () => t('folderNames.sent') },
-  archive: { aliases: ['archive', 'archives'], label: () => t('folderNames.archive') },
-  junk: { aliases: ['spam', 'junk', 'junk mail', 'junk email', 'bulk'], label: () => t('folderNames.spam') },
-  trash: { aliases: ['trash', 'bin', 'deleted', 'deleted items'], label: () => t('folderNames.trash') },
+const ROLE_NAMES: Partial<Record<MailboxRole, { aliases: string[]; key: string }>> = {
+  inbox: { aliases: ['inbox'], key: 'folderNames.inbox' },
+  drafts: { aliases: ['drafts', 'draft'], key: 'folderNames.drafts' },
+  scheduled: { aliases: ['scheduled'], key: 'folderNames.scheduled' },
+  sent: { aliases: ['sent', 'sent mail', 'sent items', 'outbox'], key: 'folderNames.sent' },
+  archive: { aliases: ['archive', 'archives'], key: 'folderNames.archive' },
+  junk: { aliases: ['spam', 'junk', 'junk mail', 'junk email', 'bulk'], key: 'folderNames.spam' },
+  trash: { aliases: ['trash', 'bin', 'deleted', 'deleted items'], key: 'folderNames.trash' },
 };
 
 /** Localize recognized default names for the folder's role. */
 export function folderDisplayName({ name, role }: FolderPresentationInput): string {
+  if (!name) return t('common.unnamedFolder');
   const match = role && Object.hasOwn(ROLE_NAMES, role) ? ROLE_NAMES[role] : undefined;
-  if (name && match && match.aliases.includes(name.toLowerCase())) return match.label();
-  return name || t('common.unnamedFolder');
+  if (!match || !match.aliases.includes(name.toLowerCase())) return name;
+  if (role === 'junk' || role === 'trash') return t(match.key);
+
+  const locale = i18n.global.locale.value;
+  const te = i18n.global.te as (key: string, locale: string) => boolean;
+  return locale.split('-')[0] !== 'en' && te(match.key, locale) ? t(match.key) : name;
 }
 
 export function defaultFolderKey(name: string | null | undefined): string {

@@ -142,12 +142,12 @@ test.describe('Message list columns e2e', () => {
       const menu = second.locator('.msg-list__folder-menu');
       await expect(menu).toBeVisible();
       await expect(menu).toHaveAttribute('role', 'listbox');
-      const archiveOption = menu.getByRole('option', { name: 'Archive', exact: true });
+      const archiveOption = menu.getByRole('option', { name: archive.name, exact: true });
       await expect(archiveOption.locator('svg')).toBeVisible();
       await archiveOption.click();
       await expect(second).toHaveAttribute(
         'aria-label',
-        'Archive messages, column 2',
+        `${archive.name} messages, column 2`,
       );
       await expect(trigger).toBeFocused();
       // The folder list still highlights the primary column's folder.
@@ -220,7 +220,7 @@ test.describe('Message list columns e2e', () => {
       const restored = columnRegion(page, 1);
       await expect(restored).toHaveAttribute(
         'aria-label',
-        'Archive messages, column 2',
+        `${archive.name} messages, column 2`,
       );
       await expect(rowIn(restored, subject)).toBeVisible({ timeout: 30_000 });
       await expect(columnRegion(page, 0)).toHaveAttribute('aria-label', /^Inbox messages, column 1$/i);
@@ -266,7 +266,7 @@ test.describe('Message list columns e2e', () => {
       await expectRowSoon(page, inboxSubject);
 
       const primary = columnRegion(page, 0);
-      const second = await addColumnFor(page, 'Archive');
+      const second = await addColumnFor(page, archive.name);
       // The column restores the folder's remembered scroll position; the
       // new row sits at the top of a large folder.
       await second.locator('.msg-list__scroller').evaluate((el) => { el.scrollTop = 0; });
@@ -331,7 +331,7 @@ test.describe('Message list columns e2e', () => {
       await expect(columnRegion(page, 0)).toHaveAttribute('aria-label', /^Inbox messages, column 1$/i);
       await expect(columnRegion(page, 1)).toHaveAttribute(
         'aria-label',
-        'Archive messages, column 2',
+        `${archive.name} messages, column 2`,
       );
 
       // Two-pane layout with both columns squeezed to their minimum: the

@@ -235,7 +235,7 @@ describe('FolderManagerDialog cascading subscription toggles', () => {
       makeFolder(7, { name: 'Deleted Items', role: 'trash' }),
     ];
     const rawNames = ['Inbox', 'Drafts', 'Scheduled', 'Sent Items', 'Archives', 'Junk Mail', 'Deleted Items'];
-    const defaults = ['Inbox', 'Drafts', 'Scheduled', 'Sent', 'Archive', 'Spam', 'Trash'];
+    const defaults = ['Inbox', 'Drafts', 'Scheduled', 'Sent Items', 'Archives', 'Spam', 'Trash'];
 
     const wrapper = mountDialog();
     await nextTick();
@@ -285,13 +285,13 @@ describe('FolderManagerDialog cascading subscription toggles', () => {
     // The Inbox subtree stays inside the default block; the user
     // folders that follow it are still the ones under Top Level.
     expect(renderedNames(wrapper)).toEqual([
-      'Inbox', 'Receipts', 'Old', 'Drafts', 'Sent', 'Trash', 'Projects', 'Reports',
+      'Inbox', 'Receipts', 'Old', 'Drafts', 'Sent Items', 'Trash', 'Projects', 'Reports',
     ]);
     const itemTexts = wrapper
       .findAll('.folder-subs__item')
       .map((el) => el.text().replace(/\s+/g, ' ').trim());
     const rootIdx = itemTexts.findIndex((t) => t.includes('Top Level'));
-    for (const name of ['Inbox', 'Receipts', 'Old', 'Drafts', 'Sent', 'Trash']) {
+    for (const name of ['Inbox', 'Receipts', 'Old', 'Drafts', 'Sent Items', 'Trash']) {
       expect(itemTexts.findIndex((t) => t.includes(name)), `${name} above Top Level`)
         .toBeLessThan(rootIdx);
     }
