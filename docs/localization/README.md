@@ -30,7 +30,7 @@ docker compose -f .devcontainer/docker-compose.yml run --rm --no-deps \
   app npm run l10n:prepare -- --from /l10n --locale fr
 ```
 
-Start or restart the dev server with `VITE_LOCALE=fr npm run dev` inside the dev container. To test a production build, use `VITE_LOCALE=fr npm run build` and `npm run preview`. By default, Stormbox follows the browser's language preferences among English and the languages included in the build. The app loads all imported catalogs at startup. Missing and skipped messages use English. The importer warns and skips invalid messages and catalogs it cannot read or parse.
+Start or restart the dev server with `VITE_LOCALE=fr npm run dev` inside the dev container. To test a production build, use `VITE_LOCALE=fr npm run build` and `npm run preview`. By default, Stormbox reads the display language from the Keycloak ID token before rendering. Reload Stormbox after changing the display language in Thunderbird Accounts. If no supported account preference is available, Stormbox follows the browser's language preferences. The app loads all imported catalogs at startup. Missing and skipped messages use English. The importer warns and skips invalid messages and catalogs it cannot read or parse.
 
 Omit `--locale` to import every available Stormbox catalog. Each successful import replaces the staged catalogs, including when it finds no usable translations. Use `npm run l10n:prepare -- --clear` to remove them.
 
