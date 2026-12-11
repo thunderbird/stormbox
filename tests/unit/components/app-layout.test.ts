@@ -1571,13 +1571,20 @@ describe('App mail layout', () => {
   it('shows the user identity, account settings link, and a log out button in the top-right avatar menu', async () => {
     const authStore = useAuthStore();
     authStore.username = 'alice@example.com';
+    authStore.displayName = 'Alice Walker';
 
     const wrapper = mountApp();
     await flushPromises();
 
     const avatarMenu = wrapper.get('.account-menu');
     expect(avatarMenu.get('.account-menu__button').attributes('aria-label')).toBe('Open account menu');
-    expect(avatarMenu.text()).toContain('alice@example.com');
+    expect(avatarMenu.get('.account-menu__email').text()).toBe('alice@example.com');
+    const avatars = avatarMenu.findAll('.account-menu__avatar');
+    expect(avatars.map((avatar) => avatar.text())).toEqual(['AW', 'AW']);
+
+    authStore.displayName = null;
+    await nextTick();
+    expect(avatars.map((avatar) => avatar.text())).toEqual(['AL', 'AL']);
 
     const settingsLink = avatarMenu.get('.account-menu__item[href]');
     expect(settingsLink.attributes('href')).toBe(ACCOUNTS_URL);

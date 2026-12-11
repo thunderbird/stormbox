@@ -186,11 +186,19 @@ describe('auth-store', () => {
     }));
   });
 
-  it('connects an authenticated startup and clears the redirect guard', async () => {
+  it.each([
+    ['  Taylor Example  ', 'Taylor Example'],
+    ['   ', null],
+    [undefined, null],
+  ])('connects an authenticated startup with name claim %j and clears the redirect guard', async (name, expectedName) => {
     sessionStorage.setItem('stormbox.oidcRedirectPending', '1');
+    const tokens = oidcTokens('initial-token', 1_000);
     const oidc = {
       isUserLoggedIn: true,
-      getTokens: vi.fn().mockResolvedValue(oidcTokens('initial-token', 1_000)),
+      getTokens: vi.fn().mockResolvedValue({
+        ...tokens,
+        decodedIdToken: name === undefined ? tokens.decodedIdToken : { ...tokens.decodedIdToken, name },
+      }),
       subscribeToTokensChange: vi.fn(() => ({ unsubscribeFromTokensChange: vi.fn() })),
     };
     authService.initOidc.mockResolvedValue(oidc);
@@ -200,6 +208,8 @@ describe('auth-store', () => {
     try {
       await authStore.initialize();
       expect(authStore.status).toBe(AUTH_STATE.CONNECTED);
+      expect(authStore.displayName).toBe(expectedName);
+      expect(authStore.username).toBe('tester@example.com');
       expect(sessionStorage.getItem('stormbox.oidcRedirectPending')).toBeNull();
     } finally {
       authStore.$reset();
@@ -503,6 +513,7 @@ describe('auth-store', () => {
     authStore.status = AUTH_STATE.CONNECTED;
     authStore.accountId = 42;
     authStore.username = 'tester@example.com';
+    authStore.displayName = 'Taylor Example';
     authStore.error = 'previous transient';
     authStore.quotaUsedBytes = 1024;
     authStore.quotaHardLimitBytes = 1024 * 1024;
@@ -513,6 +524,7 @@ describe('auth-store', () => {
     expect(authStore.status).toBe(AUTH_STATE.IDLE);
     expect(authStore.accountId).toBeNull();
     expect(authStore.username).toBeNull();
+    expect(authStore.displayName).toBeNull();
     expect(authStore.error).toBeNull();
     expect(authStore.quotaUsedBytes).toBeNull();
     expect(authStore.quotaHardLimitBytes).toBeNull();
