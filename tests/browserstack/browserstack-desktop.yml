@@ -28,7 +28,6 @@ platforms:
   - os: OS X
     osVersion: Sequoia
     browserName: playwright-firefox
-    browserVersion: 139.0
     playwrightConfigOptions:
       name: Firefox-OSX
       setup: 
@@ -40,7 +39,6 @@ platforms:
   - os: OS X
     osVersion: Sequoia
     browserName: playwright-webkit
-    browserVersion: 18.5
     playwrightConfigOptions:
       name: Safari-OSX
       setup: 
@@ -52,7 +50,6 @@ platforms:
   - os: Windows
     osVersion: 11
     browserName: playwright-chromium
-    browserVersion: 138.0
     playwrightConfigOptions:
       name: Chromium-Win11
       setup: 
@@ -96,7 +93,7 @@ framework: playwright
 # and mobile browsers; and therefore must be the same in all of our browserstack-*.yml config files
 # for playwright ver we need one compatible with our desktop and mobile browsers, see:
 # https://www.browserstack.com/docs/automate/playwright/browsers-and-os?fw-lang=nodejs
-browserstack.playwrightVersion: 1.63.0 # must match our client playwright version in package.json
+browserstack.playwrightVersion: 1.65.0 # must match our client playwright version in package.json
 browserstack.playwrightLogs: false # disable playwright logs appearing on browserstack builds as may contain sensitive info like credentials
 # CUSTOM_TAG_<INT>: # <string> (Default: parent folder name of the test file) Custom tag for your test suite
 browserstack.maskBasicAuth: true # mask username and passwords from browserstack session logs

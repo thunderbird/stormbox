@@ -2,6 +2,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 import {
   FOLDER_LABELS_TO_EXERCISE,
+  IPAD_SAFARI_PROJECT,
   STORMBOX_BASE_URL,
   ACCTS_OIDC_PWORD,
   ACCTS_OIDC_EMAIL,
@@ -14,6 +15,14 @@ import {
 const BUG_REPORT_URL_PATTERN = /^https:\/\/github\.com\/thunderbird\/stormbox\/issues\/?$/;
 const FEEDBACK_URL_PATTERN = /^https:\/\/ideas\.tb\.pro\/?$/;
 const QUICK_FILTER_EXERCISE_TEXT = 'Thundermail is awesome';
+const SIGN_IN_SCREEN_SELECTORS = {
+  app: '.account-menu__button[aria-label="Open account menu"]',
+  oidc: '[data-testid="username-input"], input#username, input[name="username"], input[name="email"], input[type="email"]',
+  manual: '.login-card__signin:enabled',
+  error: '.login-card__error',
+};
+type SignInScreen = keyof typeof SIGN_IN_SCREEN_SELECTORS;
+type SignInState<Screen extends SignInScreen> = { screen: Screen; errorText?: string };
 
 export class StormboxPage {
   readonly page: Page;
@@ -88,13 +97,11 @@ export class StormboxPage {
   readonly manageFoldersDialogDeleteNFoldersText: Locator;
   readonly manageFoldersDialogDeleteNFoldersConfirmBtn: Locator;
 
-  constructor(page: Page) {
+  constructor(page: Page, private readonly projectName = 'desktop') {
     this.page = page;
     this.shell = page.locator('.shell');
-    this.signInButton = page.locator('.login-card__signin:enabled');
-    this.oidcUsernameInput = page.locator(
-      '[data-testid="username-input"], input#username, input[name="username"], input[name="email"], input[type="email"]',
-    ).first();
+    this.signInButton = page.locator(SIGN_IN_SCREEN_SELECTORS.manual);
+    this.oidcUsernameInput = page.locator(SIGN_IN_SCREEN_SELECTORS.oidc).first();
     // Desktop keeps the app drawer and the action buttons in the bar; below
     // 640px they collapse into the compact menu's menuitems. Role locators
     // skip hidden elements, so each resolves to the one copy the current
@@ -118,7 +125,7 @@ export class StormboxPage {
     this.giveFeedbackButton = this.headerAction('link', /give feedback/i);
     this.switchToDarkModeButton = this.headerAction('button', /switch to dark mode/i);
     this.switchToLightModeButton = this.headerAction('button', /switch to light mode/i);
-    this.accountMenuButton = page.locator('.account-menu__button[aria-label="Open account menu"]');
+    this.accountMenuButton = page.locator(SIGN_IN_SCREEN_SELECTORS.app);
     this.accountMenuIdentity = page.locator('.account-menu__identity .account-menu__email');
     this.accountSettingsMenuItem = page.getByRole('menuitem', { name: /account settings/i });
     this.logOutMenuItem = page.getByRole('menuitem', { name: /log out/i });
@@ -179,22 +186,25 @@ export class StormboxPage {
       .or(this.page.getByRole('menuitem', { name }));
   }
 
-  async navigate() {
+  async navigate(projectName = 'desktop') {
     expect(STORMBOX_BASE_URL, 'STORMBOX_BASE_URL must be set').toBeTruthy();
 
-    // Onboarding done (specs/010 §3): seeded through the settings store's
-    // pre-sign-in pending patch, which the first settings pull applies.
-    await this.page.addInitScript(() => {
-      const key = 'stormbox.settings.pending.v1';
-      let pending: { anonymous?: Record<string, unknown> };
-      try {
-        pending = JSON.parse(window.localStorage.getItem(key) ?? '{}') ?? {};
-      } catch {
-        pending = {};
-      }
-      pending.anonymous = { ...(pending.anonymous ?? {}), onboarding: { beaconsSeenThrough: 1_000_000 } };
-      window.localStorage.setItem(key, JSON.stringify(pending));
-    });
+    // On iOS, skip the init script and let the test's UI flow dismiss Welcome.
+    if (projectName !== IPAD_SAFARI_PROJECT) {
+      // Onboarding done (specs/010 §3): seeded through the settings store's
+      // pre-sign-in pending patch, which the first settings pull applies.
+      await this.page.addInitScript(() => {
+        const key = 'stormbox.settings.pending.v1';
+        let pending: { anonymous?: Record<string, unknown> };
+        try {
+          pending = JSON.parse(window.localStorage.getItem(key) ?? '{}') ?? {};
+        } catch {
+          pending = {};
+        }
+        pending.anonymous = { ...(pending.anonymous ?? {}), onboarding: { beaconsSeenThrough: 1_000_000 } };
+        window.localStorage.setItem(key, JSON.stringify(pending));
+      });
+    }
     try {
       await this.page.goto(STORMBOX_BASE_URL, {
         waitUntil: 'domcontentloaded',
@@ -221,19 +231,18 @@ export class StormboxPage {
   }
 
   async signInIfNeeded(projectName = 'desktop') {
-    const loginError = this.page.locator('.login-card__error');
-    const entry = await Promise.race([
-      this.accountMenuButton.waitFor({ state: 'visible', timeout: TIMEOUT_30_SECONDS }).then(() => 'app'),
-      this.oidcUsernameInput.waitFor({ state: 'visible', timeout: TIMEOUT_30_SECONDS }).then(() => 'oidc'),
-      this.signInButton.waitFor({ state: 'visible', timeout: TIMEOUT_30_SECONDS }).then(() => 'manual'),
-      loginError.waitFor({ state: 'visible', timeout: TIMEOUT_30_SECONDS }).then(() => 'error'),
-    ]);
-    if (entry === 'app') {
+    const loginError = this.page.locator(SIGN_IN_SCREEN_SELECTORS.error);
+    const isIpad = this.projectName === IPAD_SAFARI_PROJECT;
+    const signInTimeout = isIpad ? TIMEOUT_60_SECONDS : TIMEOUT_30_SECONDS;
+    let state = await this.waitForSignInScreen(['app', 'oidc', 'manual', 'error'], signInTimeout);
+    if (state.screen === 'app') {
       await this.waitForInboxToFinishLoading();
       return;
     }
-    if (entry === 'error') throw new Error(`OIDC startup failed: ${await loginError.textContent()}`);
-    if (entry === 'manual') {
+    if (state.screen === 'error') {
+      throw new Error(`OIDC startup failed: ${state.errorText ?? await loginError.textContent()}`);
+    }
+    if (state.screen === 'manual') {
       let clickError: unknown;
       try {
         // A restored session can show the manual sign-in button briefly, then
@@ -246,32 +255,27 @@ export class StormboxPage {
       } catch (error) {
         clickError = error;
       }
-      let destination: 'app' | 'oidc' | 'error';
       // A failed click is harmless only if sign-in has progressed to Webmail
       // or the Accounts form. Otherwise report the original click failure.
-      const timeout = clickError ? TIMEOUT_10_SECONDS : TIMEOUT_30_SECONDS;
+      const timeout = clickError ? TIMEOUT_10_SECONDS : signInTimeout;
       try {
-        destination = await Promise.race([
-          this.accountMenuButton.waitFor({ state: 'visible', timeout })
-            .then(() => 'app' as const),
-          this.oidcUsernameInput.waitFor({ state: 'visible', timeout })
-            .then(() => 'oidc' as const),
-          loginError.waitFor({ state: 'visible', timeout })
-            .then(() => 'error' as const),
-        ]);
+        state = await this.waitForSignInScreen(['app', 'oidc', 'error'], timeout);
       } catch (error) {
         throw clickError ?? error;
       }
-      if (destination === 'error') {
-        throw new Error(`OIDC startup failed: ${await loginError.textContent()}`);
+      if (state.screen === 'error') {
+        throw new Error(`OIDC startup failed: ${state.errorText ?? await loginError.textContent()}`);
       }
     }
-    if (await this.accountMenuButton.isVisible()) {
+    if (isIpad ? state.screen === 'app' : await this.accountMenuButton.isVisible()) {
       await this.waitForAppUi();
       await this.waitForInboxToFinishLoading();
       return;
     }
     await this.signInToThunderbirdAccount(projectName);
+    if (isIpad) {
+      await this.finishIpadSignIn();
+    }
     await this.waitForAppUi();
     await this.waitForInboxToFinishLoading();
     if (await this.welcomeDialog.isVisible()) {
@@ -282,7 +286,7 @@ export class StormboxPage {
   async assertDesktopUiVisible(projectName = 'desktop') {
     await this.waitForAppUi();
     await expect(this.thundermailMenu).toBeVisible();
-    await expect(this.compactMenuButton).not.toBeVisible();
+    await this.expectHidden(this.compactMenuButton);
     await expect(this.quickFilter).toBeVisible();
     await expect(this.newMessageButton).toBeVisible();
     await expect(this.mailboxesNav).toBeVisible();
@@ -293,7 +297,7 @@ export class StormboxPage {
 
     // on desktop the mail folders are visible by default (and the hide folders button visible)
     await expect(this.hideFolderListButton).toBeVisible();
-    await expect(this.showFolderListButton).not.toBeVisible();
+    await this.expectHidden(this.showFolderListButton);
   }
 
   async assertMobileUiVisible(projectName = 'mobile') {
@@ -303,7 +307,7 @@ export class StormboxPage {
       return;
     }
     await expect(this.compactMenuButton).toBeVisible();
-    await expect(this.thundermailMenu).not.toBeVisible();
+    await this.expectHidden(this.thundermailMenu);
     await expect(this.quickFilter).toBeVisible();
     await expect(this.mailSpaceButton).toBeVisible();
     await expect(this.contactsSpaceButton).toBeVisible();
@@ -312,7 +316,7 @@ export class StormboxPage {
   }
 
   async exerciseCommonUiControls(projectName = 'desktop') {
-    await this.exerciseQuickFilter();
+    await this.exerciseQuickFilter(projectName);
     await this.exerciseThemeToggle(projectName);
     await this.exerciseMessageListControls();
     await this.exerciseFolderListToggle(projectName);
@@ -321,8 +325,8 @@ export class StormboxPage {
     await this.exerciseManageFoldersDialog(projectName);
     await this.exerciseContactsView(projectName);
     await this.exerciseWelcomeModal(projectName);
-    await this.assertExternalLinkOpensInNewTab(this.reportBugButton, BUG_REPORT_URL_PATTERN, projectName);
-    await this.assertExternalLinkOpensInNewTab(this.giveFeedbackButton, FEEDBACK_URL_PATTERN, projectName);
+    await this.assertExternalLink(this.reportBugButton, BUG_REPORT_URL_PATTERN, projectName);
+    await this.assertExternalLink(this.giveFeedbackButton, FEEDBACK_URL_PATTERN, projectName);
   }
 
   private async assertCommonAuthenticatedUiVisible(projectName: string) {
@@ -357,7 +361,7 @@ export class StormboxPage {
 
   async closeManageFoldersDialog() {
     await this.manageFoldersCloseBtn.click();
-    await expect(this.manageFoldersDialog).not.toBeVisible();
+    await this.expectHidden(this.manageFoldersDialog);
   }
 
   async addFolder(fName: string, parentFolder: string, duplicate:boolean, projectName:string = 'desktop') {
@@ -404,12 +408,14 @@ export class StormboxPage {
   async delFoldersWithGivenPrefix(fNamePrefix: string, projectName = 'desktop') {
     // search for all folders with the given prefix and delete them
     const onAndroid = projectName.toLowerCase().includes('android');
+    const onIpad = projectName === IPAD_SAFARI_PROJECT;
+    const testFolderSelector = `input[data-folder-select^="${fNamePrefix}"]`;
     await this.openManageFoldersDialog(projectName);
     await this.manageFoldersSearchInput.fill(fNamePrefix);
 
     // select them all
     var folderCheckboxes = this.manageFoldersDialog.locator(
-      'input[data-folder-select]',
+      onIpad ? testFolderSelector : 'input[data-folder-select]',
     );
 
     const folderCount = await folderCheckboxes.count();
@@ -437,11 +443,16 @@ export class StormboxPage {
       await this.openManageFoldersDialog(projectName);
 
       await this.manageFoldersSearchInput.fill(fNamePrefix);
-      await expect(this.manageFoldersSearchInput).toHaveValue(fNamePrefix);
+      // BrowserStack's iOS bridge supports inputValue but rejects toHaveValue.
+      if (onIpad) {
+        await expect.poll(() => this.manageFoldersSearchInput.inputValue(), {
+          timeout: TIMEOUT_10_SECONDS,
+        }).toBe(fNamePrefix);
+      } else {
+        await expect(this.manageFoldersSearchInput).toHaveValue(fNamePrefix);
+      }
 
-      const remainingTestFolders = this.manageFoldersDialog.locator(
-        `input[data-folder-select^="${fNamePrefix}"]`,
-      );
+      const remainingTestFolders = this.manageFoldersDialog.locator(testFolderSelector);
 
       await expect(remainingTestFolders).toHaveCount(0, {
         timeout: 15_000,
@@ -495,13 +506,18 @@ export class StormboxPage {
     }
   }
 
-  private async exerciseQuickFilter() {
+  private async exerciseQuickFilter(projectName: string) {
+    const verifyValue = projectName !== IPAD_SAFARI_PROJECT;
     await expect(this.quickFilter).toBeVisible();
     await this.quickFilter.fill(QUICK_FILTER_EXERCISE_TEXT);
-    await expect(this.quickFilter).toHaveValue(QUICK_FILTER_EXERCISE_TEXT);
+    if (verifyValue) {
+      await expect(this.quickFilter).toHaveValue(QUICK_FILTER_EXERCISE_TEXT);
+    }
     await this.page.waitForTimeout(TIMEOUT_2_SECONDS / 2);
     await this.quickFilter.fill('');
-    await expect(this.quickFilter).toHaveValue('');
+    if (verifyValue) {
+      await expect(this.quickFilter).toHaveValue('');
+    }
   }
 
   private async exerciseMessageListControls() {
@@ -553,7 +569,7 @@ export class StormboxPage {
     await this.newMessageButton.click();
     await expect(this.composeDialog).toBeVisible();
     await this.closeComposeButton.click();
-    await expect(this.composeDialog).not.toBeVisible();
+    await this.expectHidden(this.composeDialog);
   }
 
   private async exerciseFolderNavigation(projectName: string) {
@@ -602,7 +618,7 @@ export class StormboxPage {
     await expect(this.contactNameInput).toBeVisible();
     await expect(this.contactEmailInput).toBeVisible();
     await this.cancelContactButton.click({ force: projectName.toLowerCase().includes('android')});
-    await expect(this.contactEmailInput).not.toBeVisible();
+    await this.expectHidden(this.contactEmailInput);
     await this.mailSpaceButton.click();
     await this.waitForAppUi();
   }
@@ -621,7 +637,7 @@ export class StormboxPage {
       await this.hideFolderListButton.click();
     }
 
-    await expect(this.mailboxesNav).not.toBeVisible();
+    await this.expectHidden(this.mailboxesNav);
     await expect(this.showFolderListButton).toBeVisible();
   }
 
@@ -631,7 +647,7 @@ export class StormboxPage {
     });
     await expect(folderButton).toBeVisible({ timeout: TIMEOUT_30_SECONDS });
     await folderButton.click();
-    await expect(this.loadingMessageList).not.toBeVisible({ timeout: TIMEOUT_60_SECONDS });
+    await this.expectHidden(this.loadingMessageList, TIMEOUT_60_SECONDS);
   }
 
   private isWideLayout() {
@@ -669,9 +685,17 @@ export class StormboxPage {
     await option.click();
   }
 
-  private async assertExternalLinkOpensInNewTab(link: Locator, expectedUrl: RegExp, projectName: string) {
+  private async assertExternalLink(link: Locator, expectedUrl: RegExp, projectName: string) {
     await this.openHeaderActions(projectName);
     await expect(link).toBeVisible();
+
+    // BrowserStack allows one Playwright page per iOS session.
+    if (projectName === IPAD_SAFARI_PROJECT) {
+      await expect(link).toHaveAttribute('href', expectedUrl);
+      await expect(link).toHaveAttribute('target', '_blank');
+      await this.closeHeaderActions(projectName);
+      return;
+    }
 
     const popupPromise = this.waitForExternalLinkPage();
     // A compact-menu item closes the menu on click.
@@ -788,7 +812,7 @@ export class StormboxPage {
     }
 
     await this.settingsCloseButton.click();
-    await expect(this.settingsDialog).not.toBeVisible();
+    await this.expectHidden(this.settingsDialog);
   }
 
   private async isSystemThemeEnabled() {
@@ -799,14 +823,14 @@ export class StormboxPage {
   private async exerciseWelcomeModal(projectName: string) {
     await this.openSettingsDialog(projectName);
     await this.showWelcomeButton.click();
-    await expect(this.settingsDialog).not.toBeVisible();
+    await this.expectHidden(this.settingsDialog);
     await expect(this.welcomeDialog).toBeVisible();
     await this.dismissWelcomeModal();
   }
 
   private async dismissWelcomeModal() {
     await this.getStartedButton.click();
-    await expect(this.welcomeDialog).not.toBeVisible();
+    await this.expectHidden(this.welcomeDialog);
   }
 
   private async assertThundermailMenuItemsVisible(projectName: string) {
@@ -855,7 +879,65 @@ export class StormboxPage {
   }
 
   private async waitForInboxToFinishLoading() {
-    await expect(this.loadingInboxMessage).not.toBeVisible({ timeout: TIMEOUT_60_SECONDS });
+    await this.expectHidden(this.loadingInboxMessage, TIMEOUT_60_SECONDS);
+  }
+
+  async expectHidden(locator: Locator, timeout?: number) {
+    // On iOS, the BrowserStack bridge can spend the full timeout on negated visibility checks.
+    if (this.projectName === IPAD_SAFARI_PROJECT) {
+      await expect(locator).toBeHidden({ timeout });
+      return;
+    }
+
+    await expect(locator).not.toBeVisible({ timeout });
+  }
+
+  private async waitForSignInScreen<Screen extends SignInScreen>(
+    screens: readonly Screen[],
+    timeout: number,
+  ): Promise<SignInState<Screen>> {
+    if (this.projectName !== IPAD_SAFARI_PROJECT) {
+      return Promise.any(screens.map(async screen => {
+        const locator = this.page.locator(SIGN_IN_SCREEN_SELECTORS[screen]);
+        await (screen === 'oidc' ? locator.first() : locator).waitFor({ state: 'visible', timeout });
+        return { screen };
+      }));
+    }
+
+    let state: SignInState<Screen> | null = null;
+    await expect.poll(async () => {
+      state = await this.readIpadSignInScreen(screens);
+      // An error can clear while Webmail reconnects. Keep polling if its screen disappears.
+      if (state?.screen === 'error') state = await this.readIpadSignInScreen(screens);
+      return state;
+    }, { timeout, message: 'Expected a sign-in screen or the signed-in mailbox' }).toBeTruthy();
+    return state!;
+  }
+
+  private async readIpadSignInScreen<Screen extends SignInScreen>(
+    screens: readonly Screen[],
+  ): Promise<SignInState<Screen> | null> {
+    const candidates = screens.map(screen => ({ screen, selector: SIGN_IN_SCREEN_SELECTORS[screen] }));
+    try {
+      // Capture the visible screen and its error text from the same document.
+      return await this.page.evaluate(candidates => {
+        for (const { screen, selector } of candidates) {
+          const element = document.querySelector(selector);
+          if (!element || window.getComputedStyle(element).visibility !== 'visible') continue;
+          const { width, height } = element.getBoundingClientRect();
+          if (width <= 0 || height <= 0) continue;
+          return screen === 'error' ? { screen, errorText: element.textContent?.trim() ?? '' } : { screen };
+        }
+        // The iPad bridge can serialize an undefined evaluation result as null.
+        return null;
+      }, candidates);
+    } catch (error) {
+      // Navigation can replace the document while Safari is evaluating it.
+      const contextReplaced = error instanceof Error
+        && /execution context was destroyed|cannot find context with specified id/i.test(error.message);
+      if (!contextReplaced) throw error;
+      return null;
+    }
   }
 
   // BrowserStack can time out the goto event even after the login gate or app UI has rendered.
@@ -895,6 +977,40 @@ export class StormboxPage {
     await expect(password).toBeVisible({ timeout: TIMEOUT_30_SECONDS });
     await password.fill(ACCTS_OIDC_PWORD);
     await this.submitThunderbirdAccountSignIn(projectName);
+  }
+
+  private async finishIpadSignIn() {
+    const completion = ['app', 'error'] as const;
+    const state = await this.waitForSignInScreen(completion, TIMEOUT_60_SECONDS);
+    if (state.screen === 'app') return;
+
+    if (!state.errorText?.startsWith('Sign-in did not complete.')) {
+      throw new Error(`OIDC sign-in failed: ${state.errorText || 'No error message was displayed.'}`);
+    }
+
+    const retryScreens = [...completion, 'oidc'] as const;
+    try {
+      await this.page.locator('.login-card__retry').click({ timeout: TIMEOUT_2_SECONDS });
+    } catch (error) {
+      // The retry button may disappear if the sign-in redirect resumes on its own.
+      const current = await this.readIpadSignInScreen(retryScreens);
+      if (current?.screen === 'app') return;
+      if (current?.screen === 'error') {
+        throw new Error(`OIDC sign-in failed: ${current.errorText || state.errorText}`, { cause: error });
+      }
+    }
+
+    const retryState = await this.waitForSignInScreen(retryScreens, TIMEOUT_60_SECONDS);
+    if (retryState.screen === 'app') return;
+    let failureText = retryState.errorText;
+    if (retryState.screen === 'oidc') {
+      await this.signInToThunderbirdAccount(this.projectName);
+      const result = await this.waitForSignInScreen(completion, TIMEOUT_60_SECONDS);
+      if (result.screen === 'app') return;
+      failureText = result.errorText;
+    }
+
+    throw new Error(`OIDC sign-in retry failed: ${failureText || 'No error message was displayed.'}`);
   }
 
   private async submitThunderbirdAccountSignIn(projectName: string) {

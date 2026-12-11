@@ -18,6 +18,7 @@ export const PLAYWRIGHT_TAG_DESKTOP = '@stormbox-desktop';
 export const PLAYWRIGHT_TAG_MOBILE = '@stormbox-mobile';
 export const PLAYWRIGHT_TAG_DESKTOP_SMOKE = '@stormbox-smoke-desktop';
 export const PLAYWRIGHT_TAG_MOBILE_SMOKE = '@stormbox-smoke-mobile';
+export const IPAD_SAFARI_PROJECT = 'ipad-safari';
 
 export const TIMEOUT_2_SECONDS = 2_000;
 export const TIMEOUT_5_SECONDS = 5_000;

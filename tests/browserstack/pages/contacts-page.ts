@@ -2,6 +2,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 import {
   ACCTS_OIDC_EMAIL,
+  IPAD_SAFARI_PROJECT,
   PRIMARY_THUNDERMAIL_EMAIL,
 } from '../const/constants';
 import { StormboxPage } from './stormbox-page';
@@ -142,11 +143,18 @@ export class ContactsPage {
 
   /** The filter change awaits the Contacts navigation guard before Vue applies it. */
   async filter(value: string): Promise<void> {
-    await this.stormbox.quickFilter.fill(value);
-    if (value) {
-      await expect(this.stormbox.quickFilter).not.toHaveClass(/quick-filter__input--empty/);
+    const quickFilter = this.stormbox.quickFilter;
+    await quickFilter.fill(value);
+    if (this.projectName === IPAD_SAFARI_PROJECT) {
+      // BrowserStack's iOS bridge rejects toHaveClass.
+      await expect.poll(async () => {
+        const classes = await quickFilter.getAttribute('class');
+        return classes?.split(/\s+/).includes('quick-filter__input--empty');
+      }).toBe(!value);
+    } else if (value) {
+      await expect(quickFilter).not.toHaveClass(/quick-filter__input--empty/);
     } else {
-      await expect(this.stormbox.quickFilter).toHaveClass(/quick-filter__input--empty/);
+      await expect(quickFilter).toHaveClass(/quick-filter__input--empty/);
     }
     // Android unmounts the list while showing a detail pane.
     if (await this.list.isVisible()) {
@@ -255,7 +263,12 @@ export class ContactsPage {
   }
 
   async reloadAndOpen(): Promise<void> {
-    await this.page.reload();
+    if (this.projectName === IPAD_SAFARI_PROJECT) {
+      // Navigate through the iOS bridge's goto path so it can query the new document.
+      await this.stormbox.navigate(this.projectName);
+    } else {
+      await this.page.reload();
+    }
     await this.stormbox.signInIfNeeded(this.projectName);
     await this.open();
   }
@@ -303,7 +316,11 @@ export class ContactsPage {
     const button = this.bookButton(name);
     // Scroll long rails first; on phones, aria-hidden changes before the drawer settles.
     await button.scrollIntoViewIfNeeded();
-    await expect(button).toBeInViewport({ ratio: 1 });
+    // BrowserStack's Playwright bridge on iOS does not support toBeInViewport.
+    // On iPad, scroll and click, then verify the requested address book loads.
+    if (this.projectName !== IPAD_SAFARI_PROJECT) {
+      await expect(button).toBeInViewport({ ratio: 1 });
+    }
     await this.tap(button);
     await this.closeRailOnPhone();
     await expect(this.listHeading).toHaveText(name);

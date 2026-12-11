@@ -1,11 +1,13 @@
 import { randomUUID } from 'node:crypto';
 
-import { test, type BrowserContext, type Page } from '@playwright/test';
+import { type BrowserContext, type Page } from '@playwright/test';
 
 import {
+  IPAD_SAFARI_PROJECT,
   PLAYWRIGHT_TAG_DESKTOP,
   PLAYWRIGHT_TAG_MOBILE,
 } from '../const/constants';
+import { ipadContactsEnabled, test } from '../helpers/browserstack-test';
 import {
   deleteContactsAndAddressBooksByPrefix,
 } from '../helpers/jmap-client';
@@ -43,7 +45,8 @@ test.describe('stormbox address books and contacts', {
     page: async ({ page }, use, testInfo) => {
       // Keep Android on the SDK's per-test page and UI sign-in path. Its
       // device context does not support desktop browser.newContext().
-      if (testInfo.project.name.toLowerCase().includes('android')) {
+      const projectName = testInfo.project.name;
+      if (projectName === IPAD_SAFARI_PROJECT || projectName.toLowerCase().includes('android')) {
         await use(page);
         return;
       }
@@ -73,7 +76,11 @@ test.describe('stormbox address books and contacts', {
     },
   });
 
-  test.beforeAll(async () => {
+  test.beforeAll(async ({}, testInfo) => {
+    test.skip(
+      testInfo.project.name === IPAD_SAFARI_PROJECT && !ipadContactsEnabled,
+      'Use the opt-in iPad Safari Contacts npm script.',
+    );
     // Sweep cards before books; BrowserStack lanes sharing this account must not overlap.
     await deleteContactsAndAddressBooksByPrefix(CONTACT_PREFIX, BOOK_PREFIX);
   });
@@ -82,14 +89,14 @@ test.describe('stormbox address books and contacts', {
     signedIn = false;
     contactNamesToClean = [];
     bookNamesToClean = [];
-    const stormbox = new StormboxPage(page);
+    const stormbox = new StormboxPage(page, testInfo.project.name);
     contacts = new ContactsPage(page, stormbox, testInfo.project.name);
 
     const missing = await stormbox.missingRequiredBrowserFeatures();
     test.skip(missing.length > 0,
       `Stormbox cannot run in this browser. Missing: ${missing.join(', ')}.`);
 
-    await stormbox.navigate();
+    await stormbox.navigate(testInfo.project.name);
 
     // Android signs in through the UI; desktop projects use their prepared auth state.
     await stormbox.signInIfNeeded(testInfo.project.name);
@@ -112,8 +119,14 @@ test.describe('stormbox address books and contacts', {
 
   test.afterEach(async () => {
     // Remove only this case's artifacts, including any card it moved to Trash.
-    if (signedIn && (contactNamesToClean.length > 0 || bookNamesToClean.length > 0)) {
-      await contacts.cleanUpThroughUi(contactNamesToClean, bookNamesToClean);
+    try {
+      if (signedIn && (contactNamesToClean.length > 0 || bookNamesToClean.length > 0)) {
+        await contacts.cleanUpThroughUi(contactNamesToClean, bookNamesToClean);
+      }
+    } finally {
+      signedIn = false;
+      contactNamesToClean = [];
+      bookNamesToClean = [];
     }
   });
 
