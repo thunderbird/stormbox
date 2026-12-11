@@ -2,7 +2,7 @@ import { createApp } from 'vue';
 import { createPinia } from 'pinia';
 
 import { i18n } from './i18n';
-import { initializeAccountLocale } from './composables/useAccountLocale';
+import { initializeAccountLocale } from './i18n/account-locale';
 import { useAuthStore } from './stores/auth-store';
 import App from './App.vue';
 // services-ui tokens/components first; our own styles win collisions

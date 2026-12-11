@@ -13,7 +13,6 @@ import { Bug, Lightbulb, Moon, Plus, Sun, X } from '@lucide/vue';
 import AppButton from './components/AppButton.vue';
 import mailGlyph from './assets/icons/tb-mail-glyph.svg?raw';
 
-import { useAccountLocale } from './composables/useAccountLocale';
 import { useColumnResize } from './composables/useColumnResize';
 import {
   DIRECTORY_COLUMN_MIN_WIDTHS,
@@ -65,7 +64,6 @@ import SettingsDialog from './components/settings/SettingsDialog.vue';
 import TagManagerDialog from './components/tags/TagManagerDialog.vue';
 
 const authStore = useAuthStore();
-useAccountLocale(authStore);
 const mailStore = useMailStore();
 const columnsStore = useMessageColumnsStore();
 const contactsStore = useContactsStore();
