@@ -33,6 +33,7 @@ interface OidcTokenSnapshot {
   issuedAtTime: number;
   accessTokenExpirationTime: number;
   getServerDateNow: () => number;
+  decodedIdToken?: { name?: string };
 }
 type ConnectAuth = BasicAuth | BearerAuth;
 
@@ -390,6 +391,9 @@ export const useAuthStore = defineStore('auth', () => {
     if (latestBearerAuth && !isAtLeastAsFresh(next, latestBearerAuth)) return;
     const didChange = latestBearerAuth?.token !== next.token;
     latestBearerAuth = next;
+    if (tokenSyncAccountId != null && tokens.decodedIdToken != null) {
+      displayName.value = stringClaim(tokens.decodedIdToken.name)?.trim() ?? null;
+    }
     scheduleTokenRenewal(
       generation,
       oidc,
