@@ -18,7 +18,7 @@ const identityLabel = computed(
   () => authStore.username || authStore.serverHostname || '',
 );
 
-const initials = computed(() => senderInitials(identityLabel.value));
+const initials = computed(() => senderInitials(authStore.displayName || identityLabel.value));
 const avatarStyle = computed(() => senderAvatarStyle(identityLabel.value));
 
 onClickOutside(detailsEl, () => {

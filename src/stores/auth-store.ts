@@ -33,6 +33,7 @@ interface OidcTokenSnapshot {
   issuedAtTime: number;
   accessTokenExpirationTime: number;
   getServerDateNow: () => number;
+  decodedIdToken?: { name?: string };
 }
 type ConnectAuth = BasicAuth | BearerAuth;
 
@@ -102,6 +103,8 @@ export const useAuthStore = defineStore('auth', () => {
   const appPasswordMode = ref(appPasswordRequested());
   const accountId = ref<number | null>(null);
   const username = ref<string | null>(null);
+  /** OIDC ID-token `name` claim. */
+  const displayName = ref<string | null>(null);
   /** OIDC ID-token `email` claim; null for password sign-in. */
   const email = ref<string | null>(null);
   /** OIDC ID-token `recovery_email` claim; null when unavailable. */
@@ -298,12 +301,11 @@ export const useAuthStore = defineStore('auth', () => {
       replaceLocation(staffRedirect);
       return false;
     }
-    const connected = await _connect(
-      initialAuth,
-      emailClaim,
-      emailClaim,
-      recoveryEmailClaim,
-    );
+    const connected = await _connect(initialAuth, emailClaim, {
+      displayName: stringClaim(tokens?.decodedIdToken?.name)?.trim() ?? null,
+      email: emailClaim,
+      recoveryEmail: recoveryEmailClaim,
+    });
     if (!connected || generation !== tokenSyncGeneration || accountId.value == null) {
       if (generation === tokenSyncGeneration) stopTokenSync();
       return false;
@@ -316,6 +318,7 @@ export const useAuthStore = defineStore('auth', () => {
         stopTokenSync();
         accountId.value = null;
         username.value = null;
+        displayName.value = null;
         email.value = null;
         recoveryEmail.value = null;
         clearStorageQuota();
@@ -388,6 +391,9 @@ export const useAuthStore = defineStore('auth', () => {
     if (latestBearerAuth && !isAtLeastAsFresh(next, latestBearerAuth)) return;
     const didChange = latestBearerAuth?.token !== next.token;
     latestBearerAuth = next;
+    if (tokenSyncAccountId != null && tokens.decodedIdToken != null) {
+      displayName.value = stringClaim(tokens.decodedIdToken.name)?.trim() ?? null;
+    }
     scheduleTokenRenewal(
       generation,
       oidc,
@@ -508,9 +514,8 @@ export const useAuthStore = defineStore('auth', () => {
 
   async function _connect(
     auth: ConnectAuth,
-    displayName: string | null,
-    emailClaim: string | null = null,
-    recoveryEmailClaim: string | null = null,
+    loginName: string | null,
+    profile?: { displayName: string | null; email: string | null; recoveryEmail: string | null },
   ): Promise<boolean> {
     if (databaseUnavailable.value) return false;
     status.value = AUTH_STATE.CONNECTING;
@@ -526,9 +531,10 @@ export const useAuthStore = defineStore('auth', () => {
       });
       if (databaseUnavailable.value) return false;
       accountId.value = result.accountId;
-      username.value = displayName;
-      email.value = emailClaim;
-      recoveryEmail.value = recoveryEmailClaim;
+      username.value = loginName;
+      displayName.value = profile?.displayName ?? null;
+      email.value = profile?.email ?? null;
+      recoveryEmail.value = profile?.recoveryEmail ?? null;
       status.value = AUTH_STATE.CONNECTED;
       refreshStorageQuota().catch(() => {});
       return true;
@@ -550,6 +556,7 @@ export const useAuthStore = defineStore('auth', () => {
     stopTokenSync();
     accountId.value = null;
     username.value = null;
+    displayName.value = null;
     email.value = null;
     recoveryEmail.value = null;
     error.value = null;
@@ -582,6 +589,7 @@ export const useAuthStore = defineStore('auth', () => {
     appPasswordMode,
     accountId,
     username,
+    displayName,
     email,
     recoveryEmail,
     isStaff,

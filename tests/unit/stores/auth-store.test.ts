@@ -57,13 +57,13 @@ function makeRepo() {
   };
 }
 
-function oidcTokens(accessToken: string, issuedAtTime: number) {
+function oidcTokens(accessToken: string, issuedAtTime: number, name?: string) {
   return {
     accessToken,
     issuedAtTime,
     accessTokenExpirationTime: issuedAtTime + 60_000,
     getServerDateNow: () => Date.now(),
-    decodedIdToken: { email: 'tester@example.com' },
+    decodedIdToken: { email: 'tester@example.com', ...(name === undefined ? {} : { name }) },
   };
 }
 
@@ -180,17 +180,23 @@ describe('auth-store', () => {
     expect(authStore.appPasswordMode).toBe(true);
     expect(authService.initOidc).not.toHaveBeenCalled();
     expect(authStore.status).toBe(AUTH_STATE.OIDC_READY);
+    authStore.displayName = 'Previous Account';
     await expect(authStore.connectWithPassword({ username: 'tester', password: 'secret' })).resolves.toBe(true);
+    expect(authStore.displayName).toBeNull();
     expect(repo.startSyncAccount).toHaveBeenCalledWith(expect.objectContaining({
       auth: { kind: 'basic', username: 'tester', password: 'secret' },
     }));
   });
 
-  it('connects an authenticated startup and clears the redirect guard', async () => {
+  it.each([
+    ['  Taylor Example  ', 'Taylor Example'],
+    ['   ', null],
+    [undefined, null],
+  ])('connects an authenticated startup with name claim %j and clears the redirect guard', async (name, expectedName) => {
     sessionStorage.setItem('stormbox.oidcRedirectPending', '1');
     const oidc = {
       isUserLoggedIn: true,
-      getTokens: vi.fn().mockResolvedValue(oidcTokens('initial-token', 1_000)),
+      getTokens: vi.fn().mockResolvedValue(oidcTokens('initial-token', 1_000, name)),
       subscribeToTokensChange: vi.fn(() => ({ unsubscribeFromTokensChange: vi.fn() })),
     };
     authService.initOidc.mockResolvedValue(oidc);
@@ -200,6 +206,8 @@ describe('auth-store', () => {
     try {
       await authStore.initialize();
       expect(authStore.status).toBe(AUTH_STATE.CONNECTED);
+      expect(authStore.displayName).toBe(expectedName);
+      expect(authStore.username).toBe('tester@example.com');
       expect(sessionStorage.getItem('stormbox.oidcRedirectPending')).toBeNull();
     } finally {
       authStore.$reset();
@@ -310,12 +318,13 @@ describe('auth-store', () => {
     expect(unsubscribeFromTokensChange).toHaveBeenCalledOnce();
   });
 
-  it('forwards rotated OIDC access tokens to the active JMAP worker', async () => {
+  it('refreshes the display name and forwards rotated OIDC access tokens to the active JMAP worker', async () => {
     let publishTokens: ((tokens: any) => void) | null = null;
     const unsubscribeFromTokensChange = vi.fn();
+    const initialTokens = oidcTokens('initial-token', 1_000, 'Taylor Example');
     const oidc = {
       isUserLoggedIn: true,
-      getTokens: vi.fn().mockResolvedValue(oidcTokens('initial-token', 1_000)),
+      getTokens: vi.fn().mockResolvedValue(initialTokens),
       subscribeToTokensChange: vi.fn((listener) => {
         publishTokens = listener;
         return { unsubscribeFromTokensChange };
@@ -336,7 +345,9 @@ describe('auth-store', () => {
       },
     }));
 
-    publishTokens!(oidcTokens('rotated-token', 2_000));
+    expect(authStore.displayName).toBe('Taylor Example');
+    publishTokens!(oidcTokens('rotated-token', 2_000, 'Alice Walker'));
+    expect(authStore.displayName).toBe('Alice Walker');
     await vi.waitFor(() => {
       expect(repo.updateSyncAccountAuth).toHaveBeenCalledWith(
         42,
@@ -347,6 +358,13 @@ describe('auth-store', () => {
         },
       );
     });
+
+    publishTokens!(initialTokens);
+    expect(authStore.displayName).toBe('Alice Walker');
+    publishTokens!({ ...oidcTokens('access-only-token', 3_000), decodedIdToken: undefined });
+    expect(authStore.displayName).toBe('Alice Walker');
+    publishTokens!(oidcTokens('unnamed-token', 4_000));
+    expect(authStore.displayName).toBeNull();
 
     authStore.$reset();
     expect(unsubscribeFromTokensChange).toHaveBeenCalledOnce();
@@ -477,7 +495,7 @@ describe('auth-store', () => {
   it('does not report a renewable connection when the worker rejects auth updates', async () => {
     const oidc = {
       isUserLoggedIn: true,
-      getTokens: vi.fn().mockResolvedValue(oidcTokens('current-token', 1_000)),
+      getTokens: vi.fn().mockResolvedValue(oidcTokens('current-token', 1_000, 'Taylor Example')),
       subscribeToTokensChange: vi.fn(() => ({
         unsubscribeFromTokensChange: vi.fn(),
       })),
@@ -491,6 +509,7 @@ describe('auth-store', () => {
     await expect(authStore.connectViaOidc()).resolves.toBe(false);
     expect(authStore.status).toBe(AUTH_STATE.FAILED);
     expect(authStore.accountId).toBeNull();
+    expect(authStore.displayName).toBeNull();
     expect(authStore.error).toMatch(/renewable JMAP authentication/i);
   });
 
@@ -503,6 +522,7 @@ describe('auth-store', () => {
     authStore.status = AUTH_STATE.CONNECTED;
     authStore.accountId = 42;
     authStore.username = 'tester@example.com';
+    authStore.displayName = 'Taylor Example';
     authStore.error = 'previous transient';
     authStore.quotaUsedBytes = 1024;
     authStore.quotaHardLimitBytes = 1024 * 1024;
@@ -513,6 +533,7 @@ describe('auth-store', () => {
     expect(authStore.status).toBe(AUTH_STATE.IDLE);
     expect(authStore.accountId).toBeNull();
     expect(authStore.username).toBeNull();
+    expect(authStore.displayName).toBeNull();
     expect(authStore.error).toBeNull();
     expect(authStore.quotaUsedBytes).toBeNull();
     expect(authStore.quotaHardLimitBytes).toBeNull();
