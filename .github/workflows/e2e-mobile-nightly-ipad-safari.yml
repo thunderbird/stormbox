@@ -1,0 +1,44 @@
+name: e2e-mobile-nightly-ipad-safari
+
+concurrency:
+  # All BrowserStack nightlies share the production test account.
+  group: e2e-browserstack-production-account
+  cancel-in-progress: false
+
+on:
+  schedule:
+    # Run after the 08:00 UTC Android tablet lane.
+    - cron: '45 8 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mobile-nightly-ipad-safari:
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include:
+          - suite: smoke
+            label: UI Smoke
+          - suite: contacts
+            label: Contacts
+          - suite: folder-management
+            label: Folder Management
+    uses: ./.github/workflows/e2e-nightly-common.yml
+    with:
+      job_name: prod-mobile-nightly-ipad-safari-${{ matrix.suite }}
+      browserstack_build_name: 'Nightly Webmail ${{ matrix.label }} Tests (iPad Safari): BUILD_INFO'
+      test_step_name: Prod ${{ matrix.label }} Tests on iPad Safari
+      npm_script: e2e:browserstack:mobile:ipad:safari:${{ matrix.suite }}
+    secrets:
+      E2E_ACCTS_OIDC_EMAIL: ${{ secrets.E2E_ACCTS_OIDC_EMAIL }}
+      E2E_ACCTS_OIDC_PWORD: ${{ secrets.E2E_ACCTS_OIDC_PWORD }}
+      E2E_PRIMARY_THUNDERMAIL_EMAIL: ${{ secrets.E2E_PRIMARY_THUNDERMAIL_EMAIL }}
+      E2E_THUNDERMAIL_JMAP_URL: ${{ secrets.E2E_THUNDERMAIL_JMAP_URL }}
+      E2E_THUNDERMAIL_JMAP_USERNAME: ${{ secrets.E2E_THUNDERMAIL_JMAP_USERNAME }}
+      E2E_THUNDERMAIL_JMAP_APP_PASSWORD: ${{ secrets.E2E_THUNDERMAIL_JMAP_APP_PASSWORD }}
+      BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
+      BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
